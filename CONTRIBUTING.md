@@ -103,3 +103,11 @@ Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup command
 ## 日本語
 
 `main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。macOS では `make test` で共通コアも検証できます。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
+
+## Android 版本发布
+
+维护者同步修改 [Android 版本](android/app/build.gradle.kts) 和 [iOS 版本](ios/project.yml)，两端显示版本一致，内部构建号递增。可在 `tools/release/notes/vX.Y.Z.md` 添加版本说明，没有专属说明时使用通用模板。先用 `python3 tools/release/version.py vX.Y.Z` 校验版本，再将目标提交合入 `main`。
+
+推送对应的 `vX.Y.Z` 标签会触发[正式发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，在独立任务中签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、SHA-256 校验文件和 [FFmpeg 重新链接材料](tools/release/RELINK.md)。普通分支推送不会发布，iOS 仅提供源码。
+
+签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。

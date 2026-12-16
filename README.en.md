@@ -1,7 +1,7 @@
 <div align="center">
   <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <p><strong>Real-time bilingual subtitles in the video player and built-in browser</strong></p>
+  <p><strong>On-device AI subtitles, a media library and live translation in the built-in browser</strong></p>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a></p>
   <p>
     <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-167D55?logo=android&amp;logoColor=white">
@@ -11,6 +11,7 @@
     <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
     <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="Total downloads of GitHub release assets" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
+  <p><a href="https://github.com/QRICHQ/Kotolia/releases/latest"><strong>Download for Android</strong></a> · Android 7.0+ · arm64-v8a</p>
   <p align="center">
     <a href="#offline">Offline</a> ·
     <a href="#browser">Browser</a> ·

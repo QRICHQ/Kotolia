@@ -1,0 +1,108 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release tag and ancestry
+        run: |
+          python3 tools/release/version.py "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/main
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/checks.yml
+
+  package:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Prepare SDK and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Build unsigned arm64 release
+        working-directory: android
+        run: ./gradlew --no-daemon --max-workers=2 -PkotoliaAbis=arm64-v8a :app:assembleRelease
+      - name: Collect APK, native link inputs and notices
+        run: |
+          mkdir staging
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk staging/
+          bash tools/release/bundle.sh staging/relink.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release-inputs
+          path: staging/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: android-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release-inputs
+          path: staging/
+      - name: Install signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Sign and verify the APK
+        env:
+          KEYSTORE_DATA: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/key.XXXXXXXX")"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "${KEYSTORE_DATA:?}" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset KEYSTORE_DATA
+          bash tools/release/sign.sh "$GITHUB_REF_NAME" staging/app-release-unsigned.apk dist
+      - name: Publish verified assets and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="$GITHUB_REF_NAME"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$(git rev-parse HEAD)"
+          mv staging/relink.tar.gz "dist/Kotolia-$tag-relink.tar.gz"
+          (cd dist && sha256sum *.apk *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+          notes="tools/release/notes/$tag.md"
+          if [[ ! -f "$notes" ]]; then notes=tools/release/notes/default.md; fi
+          gh release create "$tag" --verify-tag --title "Kotolia $tag" --generate-notes \
+            --notes "$(cat "$notes")" dist/*.apk dist/*.tar.gz dist/SHA256SUMS

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <p><strong>本地播放器与内置浏览器，边看边译，实时生成双语字幕</strong></p>
+  <p><strong>本地 AI 双语字幕与媒体管理，在内置浏览器里也能边看边译</strong></p>
   <p><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a></p>
   <p>
     <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-167D55?logo=android&amp;logoColor=white">
@@ -11,6 +11,7 @@
     <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
     <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="GitHub Releases 附件累计下载次数" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
+  <p><a href="https://github.com/QRICHQ/Kotolia/releases/latest"><strong>下载 Android 版</strong></a> · Android 7.0+ · arm64-v8a</p>
   <p align="center">
     <a href="#offline">离线翻译</a> ·
     <a href="#browser">网页播放</a> ·

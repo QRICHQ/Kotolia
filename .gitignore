@@ -34,3 +34,11 @@ xcuserdata/
 
 # Browser test dependencies
 /node_modules/
+
+# Local signing material
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+keystore.properties

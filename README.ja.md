@@ -1,7 +1,7 @@
 <div align="center">
   <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <p><strong>動画プレーヤーでも内蔵ブラウザでも、見ながら翻訳して二言語字幕をリアルタイム生成</strong></p>
+  <p><strong>端末内の AI で二言語字幕を作成。動画の整理もブラウザでのリアルタイム翻訳もひとつのアプリで</strong></p>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <strong>日本語</strong></p>
   <p>
     <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-167D55?logo=android&amp;logoColor=white">
@@ -11,6 +11,7 @@
     <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
     <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="GitHub Releases の添付ファイルの累計ダウンロード数" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
+  <p><a href="https://github.com/QRICHQ/Kotolia/releases/latest"><strong>Android 版をダウンロード</strong></a> · Android 7.0+ · arm64-v8a</p>
   <p align="center">
     <a href="#offline">オフライン翻訳</a> ·
     <a href="#browser">ブラウザ</a> ·
