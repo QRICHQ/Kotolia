@@ -8,6 +8,8 @@
     <img alt="iOS 16.4+" src="https://img.shields.io/badge/iOS-16.4%2B-24292F?logo=apple&amp;logoColor=white">
     <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-235A96?logo=cplusplus&amp;logoColor=white">
     <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache_2.0-6B50B6"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="GitHub Releases の添付ファイルの累計ダウンロード数" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
   <p align="center">
     <a href="#offline">オフライン翻訳</a> ·
@@ -150,3 +152,14 @@ Xcode で Kotolia ターゲットを選び、Signing & Capabilities で自動署
 ## 📄 ライセンスとブランド
 
 Kotolia 独自のコードと文書には [Apache License 2.0](LICENSE) が適用されます。再配布時は該当する[帰属表示](NOTICE)を維持してください。個人利用や内部テストでは元の名称とアイコンを使用できます。独自のビルドを公開する際は、[ブランドの使用方針](TRADEMARKS.md)に従い、独自のブランドを使うか、事前に書面で許可を得てください。[依存ライブラリ](native/licenses/README.md)と[モデルの重み](native/resources/MODELS_MANIFEST.json)にはそれぞれのライセンスが適用されます。
+
+## ⭐ スター数の推移
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=QRICHQ%2FKotolia&amp;type=date&amp;legend=top-left">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left&amp;theme=dark">
+      <img src="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left" alt="Kotolia の GitHub スター数の推移" width="800">
+    </picture>
+  </a>
+</p>

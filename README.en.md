@@ -8,6 +8,8 @@
     <img alt="iOS 16.4+" src="https://img.shields.io/badge/iOS-16.4%2B-24292F?logo=apple&amp;logoColor=white">
     <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-235A96?logo=cplusplus&amp;logoColor=white">
     <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache_2.0-6B50B6"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="Total downloads of GitHub release assets" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
   <p align="center">
     <a href="#offline">Offline</a> ·
@@ -150,3 +152,14 @@ See [Contributing](CONTRIBUTING.md) for setup, bug reports and pull requests.
 ## 📄 License and branding
 
 Kotolia's original code and documentation are licensed under [Apache 2.0](LICENSE). Preserve applicable [notices](NOTICE) when redistributing. Personal builds and internal tests may retain the name and icons. For public distribution of your own builds, use your own branding or obtain written permission under the [brand policy](TRADEMARKS.md). [Third-party dependencies](native/licenses/README.md) and [model weights](native/resources/MODELS_MANIFEST.json) have separate licenses.
+
+## ⭐ Star history
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=QRICHQ%2FKotolia&amp;type=date&amp;legend=top-left">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left&amp;theme=dark">
+      <img src="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left" alt="GitHub stars for Kotolia over time" width="800">
+    </picture>
+  </a>
+</p>

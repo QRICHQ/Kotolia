@@ -8,6 +8,8 @@
     <img alt="iOS 16.4+" src="https://img.shields.io/badge/iOS-16.4%2B-24292F?logo=apple&amp;logoColor=white">
     <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-235A96?logo=cplusplus&amp;logoColor=white">
     <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/License-Apache_2.0-6B50B6"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
+    <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="GitHub Releases 附件累计下载次数" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
   <p align="center">
     <a href="#offline">离线翻译</a> ·
@@ -150,3 +152,14 @@ open ios/Kotolia.xcodeproj
 ## 📄 许可与品牌
 
 Kotolia 自有源码和文档采用 [Apache License 2.0](LICENSE)。再分发时请保留适用的[署名声明](NOTICE)。个人编译和内部测试可以保留原名称及图标。公开分发自己的版本时，请使用自己的品牌或提前取得书面许可，详见[品牌使用声明](TRADEMARKS.md)。[第三方依赖](native/licenses/README.md)与[模型权重](native/resources/MODELS_MANIFEST.json)各有其许可条款。
+
+## ⭐ Star 趋势
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=QRICHQ%2FKotolia&amp;type=date&amp;legend=top-left">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left&amp;theme=dark">
+      <img src="https://api.star-history.com/chart?repos=QRICHQ/Kotolia&amp;type=date&amp;legend=top-left" alt="Kotolia 的 GitHub Star 数量随时间的变化" width="800">
+    </picture>
+  </a>
+</p>
