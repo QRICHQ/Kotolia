@@ -20,6 +20,7 @@
     <a href="#privacy">隐私</a> ·
     <a href="#project">项目结构</a> ·
     <a href="#build">构建</a> ·
+    <a href="CHANGELOG.md">更新日志</a> ·
     <a href="CONTRIBUTING.md">参与贡献</a>
   </p>
 </div>

@@ -20,6 +20,7 @@
     <a href="#privacy">Privacy</a> ·
     <a href="#project">Project layout</a> ·
     <a href="#build">Build</a> ·
+    <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contribute</a>
   </p>
 </div>

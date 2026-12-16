@@ -1,4 +1,10 @@
-## Kotolia 首个公开版本
+# Kotolia 更新日志
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+### Kotolia 首个公开版本
 
 **Android 7.0 及以上的 64 位 ARM 手机，请下载 `Kotolia-v0.1.0-arm64-v8a.apk`。**
 

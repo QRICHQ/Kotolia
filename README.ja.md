@@ -20,6 +20,7 @@
     <a href="#privacy">プライバシー</a> ·
     <a href="#project">構成</a> ·
     <a href="#build">ビルド</a> ·
+    <a href="CHANGELOG.md">更新履歴</a> ·
     <a href="CONTRIBUTING.md">貢献ガイド</a>
   </p>
 </div>

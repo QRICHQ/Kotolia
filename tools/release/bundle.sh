@@ -11,10 +11,11 @@ tools="$ndk/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-x8
 cp "$base"/core/libkotolia_{core,audio,subtitles}.a \
     "$base"/core/CMakeFiles/kotolia_audio_jni.dir/android/jni.cpp.o \
     "$base"/ffmpeg/lib/lib{avcodec,avformat,avutil,swresample}.a \
-    native/android/exports.map tools/release/relink.sh tools/release/RELINK.md \
+    native/android/exports.map tools/release/relink.sh \
     "native/build/downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" native/scripts/{build.sh,ffmpeg.lock} \
     LICENSE NOTICE "$tmp/"
 cp -R native/licenses "$tmp/"
+mv "$tmp/licenses/RELINK.md" "$tmp/"
 cp native/build/deps/onnxruntime-1.22.0/LICENSE "$tmp/licenses/onnxruntime.txt"
 cp native/build/deps/onnxruntime-1.22.0/ThirdPartyNotices.txt "$tmp/licenses/"
 cp native/build/deps/snap-b13171/LICENSE "$tmp/licenses/snapdragon.txt"

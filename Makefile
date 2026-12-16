@@ -3,6 +3,7 @@
 test: check test-core
 
 check: format-check test-web
+	python3 -B tools/release/test_changelog.py
 	python3 native/tests/localization.py
 
 format:

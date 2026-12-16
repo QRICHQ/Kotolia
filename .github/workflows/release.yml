@@ -22,6 +22,7 @@ jobs:
       - name: Validate release tag and ancestry
         run: |
           python3 tools/release/version.py "$GITHUB_REF_NAME"
+          python3 tools/release/changelog.py "$GITHUB_REF_NAME" > /dev/null
           git merge-base --is-ancestor HEAD origin/main
 
   checks:
@@ -102,7 +103,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$(git rev-parse HEAD)"
           mv staging/relink.tar.gz "dist/Kotolia-$tag-relink.tar.gz"
           (cd dist && sha256sum *.apk *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
-          notes="tools/release/notes/$tag.md"
-          if [[ ! -f "$notes" ]]; then notes=tools/release/notes/default.md; fi
-          gh release create "$tag" --verify-tag --title "Kotolia $tag" --generate-notes \
-            --notes "$(cat "$notes")" dist/*.apk dist/*.tar.gz dist/SHA256SUMS
+          notes="$RUNNER_TEMP/release-notes.md"
+          python3 tools/release/changelog.py "$tag" > "$notes"
+          gh release create "$tag" --verify-tag --title "Kotolia $tag" \
+            --notes-file "$notes" dist/*.apk dist/*.tar.gz dist/SHA256SUMS

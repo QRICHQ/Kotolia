@@ -70,7 +70,7 @@ make check
 | `make format-check` | 只读检查 Git 跟踪的项目源码与文档，检查 UTF-8、换行、行尾空格和制表符缩进 |
 | `make format` | 就地规范换行、文件末尾换行和行尾空白。请检查差异，手动处理缩进和多行文本 |
 | `make test-web` | 用户脚本、资源发现、网页原位播放与控件。使用合成页面 |
-| `make check` | 格式检查、浏览器测试、Android 与 iOS 三语资源校验 |
+| `make check` | 格式检查、浏览器测试、发布说明提取测试、Android 与 iOS 三语资源校验 |
 | `make test-core` | macOS 主机上的共享核心、迁移、字幕、HLS、翻译与诊断回归，需要支持 libx264 和 libopus 的 FFmpeg |
 | `make test` | 依次运行 `make check` 和 `make test-core` |
 
@@ -106,8 +106,17 @@ Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup command
 
 ## Android 版本发布
 
-维护者同步修改 [Android 版本](android/app/build.gradle.kts) 和 [iOS 版本](ios/project.yml)，两端显示版本一致，内部构建号递增。可在 `tools/release/notes/vX.Y.Z.md` 添加版本说明，没有专属说明时使用通用模板。先用 `python3 tools/release/version.py vX.Y.Z` 校验版本，再将目标提交合入 `main`。
+1. 开发时将用户可见的变化记在 [CHANGELOG.md](CHANGELOG.md) 的 `## [Unreleased]` 下。用三级标题区分新增、修复和升级注意事项。
+2. 发版前在 `Unreleased` 下方插入版本标题，例如 `## [0.1.0] - 2026-12-16`。将本次内容放在这个标题下，保留顶部的 `Unreleased` 供下次使用。同步更新 [Android 版本](android/app/build.gradle.kts) 和 [iOS 版本](ios/project.yml)，两端显示版本一致，内部构建号递增。
+3. 在仓库根目录运行以下命令，校验版本并预览 GitHub Release 正文。将示例标签替换为实际版本，确认内容后再合入 `main` 并推送对应标签。
 
-推送对应的 `vX.Y.Z` 标签会触发[正式发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，在独立任务中签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、SHA-256 校验文件和 [FFmpeg 重新链接材料](tools/release/RELINK.md)。普通分支推送不会发布，iOS 仅提供源码。
+```sh
+python3 tools/release/version.py v0.1.0
+python3 tools/release/changelog.py v0.1.0
+```
+
+发布正文只取对应版本标题之后、下一个二级标题之前的内容。版本缺失、重复或正文为空时，工作流会在构建前停止。请将安装说明和升级提醒直接写入对应版本，跨页面链接使用完整网址。
+
+推送对应的 `vX.Y.Z` 标签会触发[正式发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，在独立任务中签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布，iOS 仅提供源码。
 
 签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。
