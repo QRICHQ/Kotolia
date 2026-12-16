@@ -149,6 +149,8 @@ python3 tools/release/changelog.py v0.1.0
 - Linux 运行轻量检查、Android JVM 测试和共享核心回归。三项全部通过后构建 arm64-v8a APK。
 - [iOS 工作流](.github/workflows/ios.yml) 在一台 Mac 上先执行 `make test-ios-unit`，通过后在同一个任务内执行 `make ios-device` 和 `bash tools/release/ios.sh vX.Y.Z dist`，校验并打包未签名 IPA。
 
-两个打包任务均成功后，在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
+Android 打包成功后即独立签名，核对包名、证书、架构、版本和原生库，然后创建 GitHub Release，发布 APK、Android 附件校验文件 `SHA256SUMS` 和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。
+
+iOS 构建与 Android 发布都完成后，独立任务向同一个 Release 追加 `Kotolia-<完整标签>-unsigned.ipa` 和同名 `.sha256` 校验文件，不改动 Android 附件。iOS 构建机排队或测试失败不会阻塞 Android 发布。中间产物保留 7 天。可在原发布记录中选择 **Re-run failed jobs** 重试失败任务。已发布的标签不要移动，已有同名附件只有在摘要一致时才会跳过。
 
 签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。

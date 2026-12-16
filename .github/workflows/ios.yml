@@ -44,5 +44,5 @@ jobs:
           name: ios-unsigned
           path: staging/*.ipa
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           compression-level: 0

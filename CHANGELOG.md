@@ -12,12 +12,12 @@
 ### 安装与升级
 
 - **Android 7.0+ · arm64-v8a** 请下载 `Kotolia-v0.1.1-arm64-v8a.apk`。从 0.1.0 正式版升级时，直接覆盖安装即可。
-- **iOS / iPadOS 16.4+** 首次提供 `Kotolia-v0.1.1-unsigned.ipa`，安装前需自行签名。
-- `SHA256SUMS` 包含文件校验值，`Kotolia-v0.1.1-relink.tar.gz` 提供 FFmpeg 源码、Android 重新链接材料和许可声明。
+- **iOS / iPadOS 16.4+** 构建成功后，`Kotolia-v0.1.1-unsigned.ipa` 和对应的 `.sha256` 文件会补充到本页。IPA 安装前需自行签名。
+- `SHA256SUMS` 包含 Android 附件校验值，`Kotolia-v0.1.1-relink.tar.gz` 提供 FFmpeg 源码、Android 重新链接材料和许可声明。
 
-**English** — Open Settings → About Kotolia to check for stable updates manually. Android users can install the APK over the previous official release. The iOS IPA requires signing before installation.
+**English** — Open Settings → About Kotolia to check for stable updates manually. Android users can install the APK over the previous official release. The unsigned iOS IPA will appear here after its build succeeds. Sign it before installation.
 
-**日本語** — 「設定 → Kotolia について」から正式版の更新を手動で確認できます。Android の旧正式版には APK を上書きインストールできます。iOS 用 IPA はインストール前にご自身で署名してください。
+**日本語** — 「設定 → Kotolia について」から正式版の更新を手動で確認できます。Android の旧正式版には APK を上書きインストールできます。iOS 用 IPA はビルド成功後に追加されます。インストール前にご自身で署名してください。
 
 ## [0.1.0] - 2026-12-16
 
