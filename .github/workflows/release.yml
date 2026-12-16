@@ -36,7 +36,10 @@ jobs:
 
   package:
     needs: checks
-    if: needs.checks.outputs.core_result == 'success'
+    if: >-
+      needs.checks.outputs.quick_result == 'success' &&
+      needs.checks.outputs.android_result == 'success' &&
+      needs.checks.outputs.core_result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -74,7 +77,11 @@ jobs:
           compression-level: 0
 
   ios:
-    needs: package
+    needs: checks
+    if: >-
+      needs.checks.outputs.quick_result == 'success' &&
+      needs.checks.outputs.android_result == 'success' &&
+      needs.checks.outputs.core_result == 'success'
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -96,7 +103,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: ios
+    needs: [package, ios]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: android-release

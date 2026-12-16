@@ -71,8 +71,15 @@ make check
 | `make format` | 就地规范换行、文件末尾换行和行尾空白。请检查差异，手动处理缩进和多行文本 |
 | `make test-web` | 用户脚本、资源发现、网页原位播放与控件。使用合成页面 |
 | `make check` | 格式检查、浏览器测试、发布说明提取测试、Android 与 iOS 三语资源校验 |
-| `make test-core` | macOS 主机上的共享核心、迁移、字幕、HLS、翻译与诊断回归，需要支持 libx264 和 libopus 的 FFmpeg |
+| `make test-core` | Linux 或 macOS 主机上的共享核心、迁移、字幕、HLS、翻译与诊断回归，需要支持 libx264 和 libopus 的 FFmpeg |
 | `make test` | 依次运行 `make check` 和 `make test-core` |
+
+在 Ubuntu 24.04 上可用以下命令验证核心，无需 Android SDK 或 Xcode。
+
+```sh
+sudo apt-get install build-essential cmake curl ca-certificates ffmpeg python3 zlib1g-dev libdigest-sha-perl
+make test-core
+```
 
 改动 Android 时，在 `android/` 运行 `./gradlew :app:testDebugUnitTest :app:assembleDebug`。改动 iOS 时，运行 `make ios-simulator`，打开生成的工程并在 Xcode 中运行 KotoliaTests。修改共享核心时请验证两个客户端。界面修改还应在对应设备或模拟器上检查浅色、深色、窄屏与宽屏布局。
 
@@ -94,14 +101,14 @@ make check
 
 ## 手动检查与缓存
 
-在 GitHub 的 **Actions → Checks → Run workflow** 选择范围。默认是 `quick`，所有选项都先运行轻量检查。
+在 GitHub 的 **Actions → Checks → Run workflow** 选择范围。默认是 `quick`，所有选项都包含轻量检查。云端各组检查独立并行，本地仍按顺序运行。
 
 | 选项 | 额外执行内容 |
 | --- | --- |
 | `quick` | 无 |
 | `android` | Android JVM 单元测试 |
-| `core` | macOS 共享核心回归 |
-| `full` | 依次执行 Android JVM 和 macOS 共享核心回归。正式发版也会强制运行这一组合 |
+| `core` | Ubuntu 24.04 共享核心回归 |
+| `full` | 并行执行 Android JVM 和 Ubuntu 24.04 共享核心回归。正式发版也会强制运行这一组合 |
 | `warm-cache` | 仅限 `main`。在完整检查基础上构建 Android arm64 原生库，供后续发布复用，不签名或发布 |
 
 如果准备连续发版或刚更新 NDK、FFmpeg 等依赖，可在 `main` 手动运行一次 `warm-cache`。不需要定时预热。检查可复用 npm、Gradle 依赖和 Gradle 构建缓存。原生构建按平台、架构、工具链及构建脚本隔离，复用依赖下载、FFmpeg 编译结果和 ccache 编译对象。标签构建只读取 Gradle 和原生缓存，未命中会重新构建。PR 不使用这些缓存。签名任务不使用构建缓存，密钥和 APK 不写入缓存。
@@ -112,13 +119,13 @@ iOS 单元测试和真机运行结果仍需单独说明。
 
 ## English
 
-Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup commands above, then use `make check` for formatting, browser tests and localization. On macOS, `make test` also exercises the shared core. PR checks run only for the current commit after maintainer approval. Full checks run manually or on release. Include reproduction steps, platform test results and any untested areas in your pull request. Keep private media, credentials and personal data out of reports.
+Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup commands above, then use `make check` for formatting, browser tests and localization. On Linux or macOS, `make test` also exercises the shared core. PR checks run only for the current commit after maintainer approval. Full checks run manually or on release. Include reproduction steps, platform test results and any untested areas in your pull request. Keep private media, credentials and personal data out of reports.
 
 <a id="japanese"></a>
 
 ## 日本語
 
-`main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。macOS では `make test` で共通コアも検証できます。PR の軽量チェックは管理者またはメンテナーが承認したコミットに対してのみ行います。全体のテストは手動実行時とリリース時に行います。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
+`main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。Linux または macOS では `make test` で共通コアも検証できます。PR の軽量チェックは管理者またはメンテナーが承認したコミットに対してのみ行います。全体のテストは手動実行時とリリース時に行います。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
 
 ## Android 和 iOS 版本发布
 
@@ -135,6 +142,6 @@ python3 tools/release/changelog.py v0.1.0
 
 支持 `vX.Y.Z` 和带 SemVer 预发布后缀的标签，例如 `v0.2.0-rc.1` 对应 `## [0.2.0-rc.1]`。带后缀的版本自动标记为 GitHub Pre-release，不会成为 Latest。正式版使用独立的无后缀标签和日志条目。暂不接受 `+build` 元数据。
 
-推送对应标签会触发[自动发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，随后使用 Xcode 27.1 或更高版本运行 `make ios-device`，通过 `bash tools/release/ios.sh vX.Y.Z dist` 校验并打包未签名 IPA。最后在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
+推送对应标签会触发[自动发布](.github/workflows/release.yml)。工作流检查标签和提交来源，并行运行轻量检查、Android JVM 测试和 Linux 核心回归。三项全部通过后，Android 和 iOS 并行打包。Android 构建 arm64-v8a APK，iOS 使用 Xcode 27.1 或更高版本运行 `make ios-device`，通过 `bash tools/release/ios.sh vX.Y.Z dist` 校验并打包未签名 IPA。两个打包任务均成功后，在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
 
 签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。

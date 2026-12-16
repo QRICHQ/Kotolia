@@ -13,6 +13,12 @@ on:
         required: true
   workflow_call:
     outputs:
+      quick_result:
+        description: Confirm the lightweight checks ran
+        value: ${{ jobs.check.outputs.result }}
+      android_result:
+        description: Confirm the Android JVM tests ran
+        value: ${{ jobs.android.outputs.result }}
       core_result:
         description: Confirm the full core suite ran before packaging
         value: ${{ jobs.core.outputs.result }}
@@ -60,6 +66,8 @@ jobs:
 
   check:
     name: Formatting, localization and browser tests
+    outputs:
+      result: ${{ steps.quick.outcome }}
     needs: review
     if: >-
       !cancelled() && (needs.review.outputs.approved == 'true' ||
@@ -83,16 +91,20 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run install-browser -- --with-deps
       - run: python3 tools/release/version.py
-      - run: make check
+      - id: quick
+        run: make check
 
   android:
     name: Android JVM tests
-    needs: check
     if: >-
-      !cancelled() && needs.check.result == 'success' && github.event_name != 'pull_request_review' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        (inputs.scope != 'warm-cache' || github.ref == 'refs/heads/main')) ||
+       (github.event_name == 'push' && github.ref_type == 'tag' && inputs.scope == 'full')) &&
       contains(fromJSON('["android","full","warm-cache"]'), inputs.scope)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      result: ${{ steps.jvm.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,6 +119,7 @@ jobs:
       - name: Prepare Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - name: Test without packaging native libraries
+        id: jvm
         working-directory: android
         run: ./gradlew --no-daemon --build-cache :app:testDebugUnitTest -x :app:buildAudio_arm64-v8a
       - name: Install Android NDK for cache warmup
@@ -124,12 +137,12 @@ jobs:
 
   core:
     name: Shared core and database migrations
-    needs: [check, android]
     if: >-
-      !cancelled() && needs.check.result == 'success' && github.event_name != 'pull_request_review' &&
-      (inputs.scope == 'core' || (needs.android.result == 'success' &&
-      contains(fromJSON('["full","warm-cache"]'), inputs.scope)))
-    runs-on: macos-15
+      ((github.event_name == 'workflow_dispatch' &&
+        (inputs.scope != 'warm-cache' || github.ref == 'refs/heads/main')) ||
+       (github.event_name == 'push' && github.ref_type == 'tag' && inputs.scope == 'full')) &&
+      contains(fromJSON('["core","full","warm-cache"]'), inputs.scope)
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       result: ${{ steps.suite.outcome }}
@@ -140,7 +153,5 @@ jobs:
       - uses: ./.github/actions/native-cache
         with:
           target: host
-      - name: Install fixture tools
-        run: brew install ffmpeg
       - id: suite
         run: make test-core

@@ -79,6 +79,7 @@ for ext,digest in [('c','4cbc93d30c28cee2a056d6f52cbce6e66ff9450f1d712ee4f59761b
 
 # Extract the upstream native runtime only. An existing local cache is optional.
 packages = {
+    'linux': '20dca4da8089c52a4c527168bc158657817f1d72ce639f0474685cc41869cee8',
     'ios': '436eada1a4ecff5ab8b45f75379177106c4175eb422c96722ac9983a4504b823',
     'macos': '6028041e790cffebbf1ecec72d49359cb8b63d234cd9c04d75923c67615e6211',
     'android_arm64': '061eb67015ac1dbfc04dff9462d5a086fd10575e7c11bf1d3c14b854525b3c27',
@@ -91,6 +92,8 @@ if target.startswith('android'):
     sub = 'android/src/main/jniLibs/' + abi
 elif target.startswith('ios'):
     key, sub = 'ios','ios/sherpa_onnx_ios/SherpaOnnxC.xcframework'
+elif target == 'host' and sys.platform == 'linux':
+    key, sub = 'linux', 'linux'
 else:
     key, sub = 'macos','macos/sherpa_onnx_macos/sherpa-onnx.xcframework/macos-arm64_x86_64'
 

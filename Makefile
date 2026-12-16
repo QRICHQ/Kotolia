@@ -1,3 +1,6 @@
+# Keep local targets sequential even when MAKEFLAGS enables parallelism.
+.NOTPARALLEL:
+
 .PHONY: test check format format-check test-web test-core android android-all ios-simulator ios-device ios-project test-android test-ios
 
 test: check test-core
