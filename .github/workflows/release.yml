@@ -1,4 +1,4 @@
-name: Android release
+name: Mobile release
 
 on:
   push:
@@ -73,8 +73,30 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  publish:
+  ios:
     needs: package
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Build and verify unsigned iOS device package
+        run: |
+          make ios-device
+          bash tools/release/ios.sh "$GITHUB_REF_NAME" staging
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-unsigned
+          path: staging/*.ipa
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: ios
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: android-release
@@ -93,6 +115,10 @@ jobs:
         with:
           name: android-release-inputs
           path: staging/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-unsigned
+          path: ios-staging/
       - name: Install signing tools
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
       - name: Sign and verify the APK
@@ -115,8 +141,13 @@ jobs:
           tag="$GITHUB_REF_NAME"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$(git rev-parse HEAD)"
           mv staging/relink.tar.gz "dist/Kotolia-$tag-relink.tar.gz"
-          (cd dist && sha256sum *.apk *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+          mv "ios-staging/Kotolia-$tag-unsigned.ipa" dist/
+          (cd dist && sha256sum *.apk *.ipa *.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
           notes="$RUNNER_TEMP/release-notes.md"
           python3 tools/release/changelog.py "$tag" > "$notes"
-          gh release create "$tag" --verify-tag --title "Kotolia $tag" \
-            --notes-file "$notes" dist/*.apk dist/*.tar.gz dist/SHA256SUMS
+          flags=()
+          if [[ "$tag" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" "${flags[@]}" --verify-tag --title "Kotolia $tag" \
+            --notes-file "$notes" dist/*.apk dist/*.ipa dist/*.tar.gz dist/SHA256SUMS

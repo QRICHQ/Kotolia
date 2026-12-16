@@ -639,4 +639,15 @@
     <string name="browser_preferences">ブラウザ設定</string>
     <string name="series_photo">写真からシリーズのカバーを選択</string>
     <string name="series_photo_reset">元のシリーズカバーに戻す</string>
+    <string name="app_check_update">アップデートを確認</string>
+    <string name="app_checking">アップデートを確認中…</string>
+    <string name="app_installed_version">現在のバージョン %1$s · GitHub</string>
+    <string name="app_up_to_date">最新バージョンです</string>
+    <string name="app_update_failed">更新を確認できませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="app_update_available">バージョン %1$s が公開されました</string>
+    <string name="app_update_detail">現在のバージョンは %1$s です。変更内容は GitHub で確認できます。</string>
+    <string name="app_view_release">GitHub で見る</string>
+    <string name="app_release_open_failed">GitHub を開けませんでした</string>
+    <string name="app_include_prereleases">プレリリース版も確認</string>
+    <string name="app_prerelease_info">Alpha、Beta、RC 版を含みます</string>
 </resources>

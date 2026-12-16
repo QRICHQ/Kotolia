@@ -120,10 +120,10 @@ Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup command
 
 `main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。macOS では `make test` で共通コアも検証できます。PR の軽量チェックは管理者またはメンテナーが承認したコミットに対してのみ行います。全体のテストは手動実行時とリリース時に行います。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
 
-## Android 版本发布
+## Android 和 iOS 版本发布
 
 1. 开发时将用户可见的变化记在 [CHANGELOG.md](CHANGELOG.md) 的 `## [Unreleased]` 下。用三级标题区分新增、修复和升级注意事项。
-2. 发版前在 `Unreleased` 下方插入版本标题，例如 `## [0.1.0] - 2026-12-16`。将本次内容放在这个标题下，保留顶部的 `Unreleased` 供下次使用。同步更新 [Android 版本](android/app/build.gradle.kts) 和 [iOS 版本](ios/project.yml)，两端显示版本一致，内部构建号递增。
+2. 发版前在 `Unreleased` 下方插入版本标题，例如 `## [0.1.0] - 2026-12-16`。将本次内容放在这个标题下，保留顶部的 `Unreleased` 供下次使用。将完整版本写入 [VERSION.txt](VERSION.txt)，不含 `v`，例如 `0.2.0-rc.1`。Android 直接读取该值，iOS 将它打包为显示版本，[MARKETING_VERSION](ios/project.yml) 只填数字部分 `0.2.0`。每次发版（包括 RC 转正式版）都要同步递增 [versionCode](android/app/build.gradle.kts) 和 `CURRENT_PROJECT_VERSION`。
 3. 在仓库根目录运行以下命令，校验版本并预览 GitHub Release 正文。将示例标签替换为实际版本，确认内容后再合入 `main` 并推送对应标签。
 
 ```sh
@@ -133,6 +133,8 @@ python3 tools/release/changelog.py v0.1.0
 
 发布正文只取对应版本标题之后、下一个二级标题之前的内容。版本缺失、重复或正文为空时，工作流会在构建前停止。请将安装说明和升级提醒直接写入对应版本，跨页面链接使用完整网址。
 
-推送对应的 `vX.Y.Z` 标签会触发[正式发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，在独立任务中签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布，iOS 仅提供源码。
+支持 `vX.Y.Z` 和带 SemVer 预发布后缀的标签，例如 `v0.2.0-rc.1` 对应 `## [0.2.0-rc.1]`。带后缀的版本自动标记为 GitHub Pre-release，不会成为 Latest。正式版使用独立的无后缀标签和日志条目。暂不接受 `+build` 元数据。
+
+推送对应标签会触发[自动发布](.github/workflows/release.yml)。工作流检查标签和提交来源，运行回归测试，构建 arm64-v8a APK，随后使用 Xcode 27.1 或更高版本运行 `make ios-device`，通过 `bash tools/release/ios.sh vX.Y.Z dist` 校验并打包未签名 IPA。最后在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
 
 签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。

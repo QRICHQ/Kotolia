@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Android 和 iOS 新增「设置 → 检查更新」。手动检查时访问 GitHub，确认后打开对应版本的发布页。默认只检查正式版，打开「接收预发布版本」可同时检查 Alpha、Beta 和 RC。
+- iOS 16.4 及以上的 iPhone 和 iPad 可使用 `-unsigned.ipa`，安装前需自行签名。
+  The iOS IPA is unsigned and requires signing before installation.
+  iOS 用 IPA は未署名です。インストール前にご自身で署名してください。
+
 ## [0.1.0] - 2026-12-16
 
 ### Kotolia 首个公开版本

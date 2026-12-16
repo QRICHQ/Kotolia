@@ -77,6 +77,8 @@ struct SettingsView: View {
         link(.downloads, title: "Downloads", icon: "arrow.down.circle", detail: downloadSummary)
       }
       Section {
+        UpdateCheck()
+          .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
         DiagnosticExport()
           .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
       }

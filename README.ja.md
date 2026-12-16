@@ -127,6 +127,8 @@ macOS に Python 3、CMake 3.22 以上、Make、Bash、curl、shasum、Xcode Com
 | iOS シミュレータ | Apple Silicon、Xcode、XcodeGen | `make ios-simulator` |
 | iOS 実機向けビルド（未署名） | Xcode、XcodeGen | `make ios-device` |
 
+v0.1.0 の次のバージョンから、[リリースページ](https://github.com/QRICHQ/Kotolia/releases)で Android APK と未署名の iOS IPA を配布します。IPA はインストール前にご自身で署名してください。「設定 → アップデートを確認」で GitHub に問い合わせ、新しいバージョンがあればリリースページを開けます。自動ダウンロードは行いません。「プレリリース版も確認」をオンにすると、Alpha、Beta、RC 版も対象になります。
+
 APK は `android/app/build/outputs/apk/debug/app-debug.apk` に出力されます。通常のデバッグ版とリリース版は同じアプリ ID を使うため、上書きする前に署名を確認し、データをバックアップしてください。
 
 <details>

@@ -640,4 +640,15 @@
     <string name="browser_preferences">Browser settings</string>
     <string name="series_photo">Choose series cover from photos</string>
     <string name="series_photo_reset">Restore previous series cover</string>
+    <string name="app_check_update">Check for updates</string>
+    <string name="app_checking">Checking for updates…</string>
+    <string name="app_installed_version">Current version %1$s · GitHub</string>
+    <string name="app_up_to_date">Kotolia is up to date</string>
+    <string name="app_update_failed">Could not check for updates. Try again later.</string>
+    <string name="app_update_available">Kotolia %1$s is available</string>
+    <string name="app_update_detail">You have %1$s. Open GitHub to see what changed.</string>
+    <string name="app_view_release">View on GitHub</string>
+    <string name="app_release_open_failed">Could not open GitHub.</string>
+    <string name="app_include_prereleases">Include prereleases</string>
+    <string name="app_prerelease_info">Includes Alpha, Beta and RC builds.</string>
 </resources>

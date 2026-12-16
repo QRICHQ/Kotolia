@@ -3,13 +3,14 @@ from pathlib import Path
 import re
 import sys
 
+from version import VERSION
+
 CHANGELOG = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
-VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 
 
 def extract(text, tag):
     if not re.fullmatch("v" + VERSION, tag):
-        raise ValueError("Expected a tag in the form vX.Y.Z")
+        raise ValueError("Invalid version tag")
     heading = re.compile(r"##[ \t]+\[" + re.escape(tag[1:]) + r"\](?:\s+-\s+\d{4}-\d{2}-\d{2})?")
     lines = text.splitlines()
     start = end = None

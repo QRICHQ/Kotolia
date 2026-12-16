@@ -3,9 +3,9 @@ from pathlib import Path
 import re
 import sys
 
-root = Path(__file__).resolve().parents[2]
-android = (root / "android/app/build.gradle.kts").read_text()
-ios = (root / "ios/project.yml").read_text()
+NUMBER = r"(?:0|[1-9][0-9]*)"
+IDENTIFIER = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][A-Za-z0-9-]*)"
+VERSION = rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?"
 
 
 def setting(source, pattern):
@@ -15,14 +15,21 @@ def setting(source, pattern):
     return values[0]
 
 
-version = setting(android, r'^ +versionName = "([^"]+)"$')
-build = setting(android, r'^ +versionCode = ([1-9][0-9]*)$')
-if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
-    sys.exit("Expected a numeric major.minor.patch version")
-if version != setting(ios, r'^ +MARKETING_VERSION: "([^"]+)"$') or build != setting(
-    ios, r'^ +CURRENT_PROJECT_VERSION: ([1-9][0-9]*)$'
-):
-    sys.exit("Android and iOS version or build numbers differ")
-if len(sys.argv) > 1 and sys.argv[1] != "v" + version:
-    sys.exit("Release tag does not match the application version")
-print(version, build)
+def validate(root, tag=None):
+    version = (root / "VERSION.txt").read_text().strip()
+    if not re.fullmatch(VERSION, version):
+        sys.exit("Expected major.minor.patch with an optional SemVer prerelease suffix")
+    android = (root / "android/app/build.gradle.kts").read_text()
+    ios = (root / "ios/project.yml").read_text()
+    build = setting(android, r'^ +versionCode = ([1-9][0-9]*)$')
+    if version.split("-", 1)[0] != setting(ios, r'^ +MARKETING_VERSION: "([^"]+)"$') or build != setting(
+        ios, r'^ +CURRENT_PROJECT_VERSION: ([1-9][0-9]*)$'
+    ):
+        sys.exit("Android and iOS version or build numbers differ")
+    if tag is not None and tag != "v" + version:
+        sys.exit("Release tag does not match the application version")
+    return version, build
+
+
+if __name__ == "__main__":
+    print(*validate(Path(__file__).resolve().parents[2], sys.argv[1] if len(sys.argv) > 1 else None))

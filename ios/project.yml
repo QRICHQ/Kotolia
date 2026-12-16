@@ -8,6 +8,8 @@ targets:
     platform: iOS
     sources:
       - Kotolia
+      - path: ../VERSION.txt
+        buildPhase: resources
       - path: ../native/resources/web/userscripts.js
         buildPhase: resources
       - path: ../native/resources/web/inline.js

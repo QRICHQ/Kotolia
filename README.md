@@ -127,6 +127,8 @@
 | iOS 模拟器 | Apple Silicon、Xcode、XcodeGen | `make ios-simulator` |
 | iOS 真机架构验证（未签名） | Xcode、XcodeGen | `make ios-device` |
 
+从 v0.1.0 之后的版本起，[发布页](https://github.com/QRICHQ/Kotolia/releases) 提供 Android APK 和未签名的 iOS IPA。IPA 需自行签名后才能安装。在「设置 → 检查更新」手动查询 GitHub，发现新版后可打开发布页。应用不会自动下载更新。默认只提示正式版，开启「接收预发布版本」后也会检查 Alpha、Beta 和 RC。
+
 Android 调试包位于 `android/app/build/outputs/apk/debug/app-debug.apk`。常规调试版与发布版使用相同应用标识，覆盖安装前请核对签名并备份数据。
 
 <details>

@@ -127,6 +127,8 @@ On macOS, install Python 3, CMake 3.22+, Make, Bash, curl, shasum and Xcode Comm
 | iOS Simulator | Apple Silicon, Xcode, XcodeGen | `make ios-simulator` |
 | Unsigned iOS device build | Xcode, XcodeGen | `make ios-device` |
 
+[Releases](https://github.com/QRICHQ/Kotolia/releases) after v0.1.0 include an Android APK and an unsigned iOS IPA. Sign the IPA before installation. Settings → Check for updates queries GitHub on request and lets you open the release page without downloading an update. Enable “Include prereleases” to also check for Alpha, Beta and RC builds.
+
 Find the APK at `android/app/build/outputs/apk/debug/app-debug.apk`. Standard debug and release builds share an app identifier. Check signing and back up data before installing over an existing app.
 
 <details>

@@ -142,6 +142,7 @@ private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (Se
             else stringResource(R.string.downloads_summary)
             SettingsLink(SettingsPage.Transfers, transferSummary, selected, open)
         }
+        UpdateCheck(store)
         DiagnosticExport(store)
     }
 }
