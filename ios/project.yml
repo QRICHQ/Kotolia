@@ -82,3 +82,10 @@ schemes:
       targets:
         - KotoliaTests
         - KotoliaUITests
+  KotoliaUnitTests:
+    build:
+      targets:
+        Kotolia: all
+    test:
+      targets:
+        - KotoliaTests

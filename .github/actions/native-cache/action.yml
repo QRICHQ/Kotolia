@@ -2,7 +2,7 @@ name: Native build cache
 description: Restore verified downloads, FFmpeg and compiler objects for trusted builds
 inputs:
   target:
-    description: host or android-arm64-v8a
+    description: host, android-arm64-v8a, ios-simulator or ios-device
     required: true
 runs:
   using: composite
@@ -25,6 +25,11 @@ runs:
             sudo apt-get install -y ccache
             toolchain=$(cat "$ANDROID_NDK_HOME/source.properties")
             ;;
+          ios-simulator|ios-device)
+            sdk=iphonesimulator
+            if [[ "$TARGET" == ios-device ]]; then sdk=iphoneos; fi
+            toolchain=$(xcodebuild -version; xcrun --sdk "$sdk" --show-sdk-version; xcrun clang --version; cmake --version)
+            ;;
           *) exit 1 ;;
         esac
         digest=$(printf '%s\n' "$toolchain" "$(ccache --version)" | shasum -a 256 | cut -c1-16)
@@ -33,7 +38,9 @@ runs:
           echo "prefix=$prefix"
           echo "key=${prefix}${{ hashFiles('native/src/**', 'native/include/**', 'native/android/**', 'native/*.cmake', 'native/CMakeLists.txt', 'native/resources/**') }}"
           echo 'paths<<END_PATHS'
-          cat <<END_PATHS
+          # The simulator step already restored shared archives on this Mac.
+          if [[ "$TARGET" != ios-device ]]; then
+            cat <<ARCHIVES
         native/build/downloads/ffmpeg-*.tar.xz
         native/build/deps/*.tar.gz
         native/build/deps/*.tgz
@@ -41,6 +48,9 @@ runs:
         native/build/deps/*.h
         native/build/deps/*.hpp
         native/build/deps/*.c
+        ARCHIVES
+          fi
+          cat <<END_PATHS
         native/build/$TARGET/ffmpeg
         native/build/$TARGET/ffmpeg-config.txt
         native/build/ccache/$TARGET

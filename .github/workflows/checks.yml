@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'Checks to run (warm-cache runs the full suite and prepares Android native dependencies on main)'
+        description: 'Checks to run (warm-cache runs the full suite and prepares Android and iOS native dependencies on main)'
         type: choice
-        options: [quick, android, core, full, warm-cache]
+        options: [quick, android, core, ios, full, warm-cache]
         default: quick
         required: true
   workflow_call:
@@ -155,3 +155,13 @@ jobs:
           target: host
       - id: suite
         run: make test-core
+
+  ios:
+    # On tags, release.yml runs this job directly alongside the Linux checks.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.scope == 'ios' || inputs.scope == 'full' ||
+       (inputs.scope == 'warm-cache' && github.ref == 'refs/heads/main'))
+    uses: ./.github/workflows/ios.yml
+    with:
+      scope: ${{ inputs.scope }}

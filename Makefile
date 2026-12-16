@@ -1,7 +1,7 @@
 # Keep local targets sequential even when MAKEFLAGS enables parallelism.
 .NOTPARALLEL:
 
-.PHONY: test check format format-check test-web test-core android android-all ios-simulator ios-device ios-project test-android test-ios
+.PHONY: test check format format-check test-web test-core android android-all ios-simulator ios-device ios-project test-android test-ios test-ios-unit
 
 test: check test-core
 
@@ -54,3 +54,10 @@ test-ios:
 	native/scripts/fixtures.sh
 	native/scripts/build.sh ios-simulator
 	native/scripts/test-mobile.sh ios
+
+test-ios-unit: ios-project
+	native/scripts/build.sh ios-simulator
+	xcodebuild test -project ios/Kotolia.xcodeproj -scheme KotoliaUnitTests -configuration Debug \
+		-destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+		-derivedDataPath native/build/ios-unit -parallel-testing-enabled NO \
+		-only-testing:KotoliaTests KOTOLIA_APP_IDENTIFIER=com.siulyn.kotolia.unittests

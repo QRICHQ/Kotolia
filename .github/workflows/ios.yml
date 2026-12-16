@@ -1,0 +1,48 @@
+name: iOS unit tests and packaging
+
+on:
+  workflow_call:
+    inputs:
+      scope:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS unit tests and optional device build
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: brew install xcodegen ccache
+      - uses: ./.github/actions/native-cache
+        with:
+          target: ios-simulator
+      - name: Run only KotoliaTests on one iPhone simulator
+        run: make test-ios-unit
+      - uses: ./.github/actions/native-cache
+        if: inputs.scope == 'release' || inputs.scope == 'warm-cache'
+        with:
+          target: ios-device
+      - name: Warm device cache without packaging
+        if: inputs.scope == 'warm-cache'
+        run: native/scripts/build.sh ios-device
+      - name: Build and verify unsigned iOS device package
+        if: inputs.scope == 'release'
+        run: |
+          make ios-device
+          bash tools/release/ios.sh "$GITHUB_REF_NAME" staging
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.scope == 'release'
+        with:
+          name: ios-unsigned
+          path: staging/*.ipa
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

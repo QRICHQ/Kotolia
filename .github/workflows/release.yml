@@ -77,30 +77,10 @@ jobs:
           compression-level: 0
 
   ios:
-    needs: checks
-    if: >-
-      needs.checks.outputs.quick_result == 'success' &&
-      needs.checks.outputs.android_result == 'success' &&
-      needs.checks.outputs.core_result == 'success'
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install project generator
-        run: brew install xcodegen
-      - name: Build and verify unsigned iOS device package
-        run: |
-          make ios-device
-          bash tools/release/ios.sh "$GITHUB_REF_NAME" staging
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ios-unsigned
-          path: staging/*.ipa
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
+    needs: validate
+    uses: ./.github/workflows/ios.yml
+    with:
+      scope: release
 
   publish:
     needs: [package, ios]

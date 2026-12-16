@@ -72,6 +72,7 @@ make check
 | `make test-web` | 用户脚本、资源发现、网页原位播放与控件。使用合成页面 |
 | `make check` | 格式检查、浏览器测试、发布说明提取测试、Android 与 iOS 三语资源校验 |
 | `make test-core` | Linux 或 macOS 主机上的共享核心、迁移、字幕、HLS、翻译与诊断回归，需要支持 libx264 和 libopus 的 FFmpeg |
+| `make test-ios-unit` | 在一个 iPhone 17 模拟器上串行运行 `KotoliaTests`，需要 Xcode 27.1+ 和 XcodeGen |
 | `make test` | 依次运行 `make check` 和 `make test-core` |
 
 在 Ubuntu 24.04 上可用以下命令验证核心，无需 Android SDK 或 Xcode。
@@ -108,12 +109,13 @@ make test-core
 | `quick` | 无 |
 | `android` | Android JVM 单元测试 |
 | `core` | Ubuntu 24.04 共享核心回归 |
-| `full` | 并行执行 Android JVM 和 Ubuntu 24.04 共享核心回归。正式发版也会强制运行这一组合 |
-| `warm-cache` | 仅限 `main`。在完整检查基础上构建 Android arm64 原生库，供后续发布复用，不签名或发布 |
+| `ios` | iPhone 17 模拟器单元测试 |
+| `full` | 并行执行 Android JVM、Linux 共享核心和 iOS 单元测试。发版也会运行全部四组检查 |
+| `warm-cache` | 仅限 `main`。在完整检查基础上构建 Android arm64 和 iOS 真机原生库，供后续发布复用，不签名或发布 |
 
 如果准备连续发版或刚更新 NDK、FFmpeg 等依赖，可在 `main` 手动运行一次 `warm-cache`。不需要定时预热。检查可复用 npm、Gradle 依赖和 Gradle 构建缓存。原生构建按平台、架构、工具链及构建脚本隔离，复用依赖下载、FFmpeg 编译结果和 ccache 编译对象。标签构建只读取 Gradle 和原生缓存，未命中会重新构建。PR 不使用这些缓存。签名任务不使用构建缓存，密钥和 APK 不写入缓存。
 
-iOS 单元测试和真机运行结果仍需单独说明。
+iOS 模拟器与真机共用下载的依赖，分别缓存 FFmpeg 和 C/C++ 编译结果。Android 和 iOS 原生 UI 测试只在本地按需运行，GitHub Actions 不提供 UI 测试入口。请在 PR 中单独说明界面验证与真机运行结果。
 
 <a id="english"></a>
 
@@ -142,6 +144,11 @@ python3 tools/release/changelog.py v0.1.0
 
 支持 `vX.Y.Z` 和带 SemVer 预发布后缀的标签，例如 `v0.2.0-rc.1` 对应 `## [0.2.0-rc.1]`。带后缀的版本自动标记为 GitHub Pre-release，不会成为 Latest。正式版使用独立的无后缀标签和日志条目。暂不接受 `+build` 元数据。
 
-推送对应标签会触发[自动发布](.github/workflows/release.yml)。工作流检查标签和提交来源，并行运行轻量检查、Android JVM 测试和 Linux 核心回归。三项全部通过后，Android 和 iOS 并行打包。Android 构建 arm64-v8a APK，iOS 使用 Xcode 27.1 或更高版本运行 `make ios-device`，通过 `bash tools/release/ios.sh vX.Y.Z dist` 校验并打包未签名 IPA。两个打包任务均成功后，在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
+推送对应标签会触发[自动发布](.github/workflows/release.yml)。标签与提交来源通过校验后，以下任务并行执行。
+
+- Linux 运行轻量检查、Android JVM 测试和共享核心回归。三项全部通过后构建 arm64-v8a APK。
+- [iOS 工作流](.github/workflows/ios.yml) 在一台 Mac 上先执行 `make test-ios-unit`，通过后在同一个任务内执行 `make ios-device` 和 `bash tools/release/ios.sh vX.Y.Z dist`，校验并打包未签名 IPA。
+
+两个打包任务均成功后，在独立任务中为 APK 签名并核对包名、证书、架构、版本和原生库。验证通过后自动创建 GitHub Release，附上 APK、未签名 IPA、SHA-256 校验文件和 [FFmpeg 重新链接材料](native/licenses/RELINK.md)。普通分支推送不会发布。iOS 更新检查按 `Kotolia-<完整标签>-unsigned.ipa` 匹配附件。
 
 签名在 GitHub 的 `android-release` 环境中完成。仅允许版本标签部署，限制创建和修改发布标签的权限。该环境使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD`，密钥别名为 `kotolia`。仓库只保存[公开证书指纹](android/release-cert.sha256)。请单独安全备份签名材料，不要将其放进 Git、工作流日志或构建产物。
