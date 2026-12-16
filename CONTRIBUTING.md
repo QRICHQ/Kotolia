@@ -90,19 +90,35 @@ make check
 
 1. 让一次提交聚焦一个问题。运行 `git diff --check` 和相应测试，再用 `git diff --cached` 检查暂存区中没有生成文件或私人数据。
 2. 在拉取请求里说明改动目的、用户可见变化、验证结果和未测试范围。界面变化可附使用合成内容的截图。
-3. 推送到 `main` 和提交拉取请求会触发 GitHub Actions。自动检查依次运行轻量检查、Android JVM 单元测试和 macOS 主机回归。iOS 单元测试和设备运行结果请单独说明。
+3. 普通推送、新建或更新 PR 都不会启动测试。面向 `main` 的非草稿 PR 由仓库管理员或维护者（`admin` 或 `maintain`）批准后，仅对获批的提交运行版本校验和 `make check`。追加提交需要重新批准。其他评审可能在 Actions 中留下跳过的记录。
+
+## 手动检查与缓存
+
+在 GitHub 的 **Actions → Checks → Run workflow** 选择范围。默认是 `quick`，所有选项都先运行轻量检查。
+
+| 选项 | 额外执行内容 |
+| --- | --- |
+| `quick` | 无 |
+| `android` | Android JVM 单元测试 |
+| `core` | macOS 共享核心回归 |
+| `full` | 依次执行 Android JVM 和 macOS 共享核心回归。正式发版也会强制运行这一组合 |
+| `warm-cache` | 仅限 `main`。在完整检查基础上构建 Android arm64 原生库，供后续发布复用，不签名或发布 |
+
+如果准备连续发版或刚更新 NDK、FFmpeg 等依赖，可在 `main` 手动运行一次 `warm-cache`。不需要定时预热。检查可复用 npm、Gradle 依赖和 Gradle 构建缓存。原生构建按平台、架构、工具链及构建脚本隔离，复用依赖下载、FFmpeg 编译结果和 ccache 编译对象。标签构建只读取 Gradle 和原生缓存，未命中会重新构建。PR 不使用这些缓存。签名任务不使用构建缓存，密钥和 APK 不写入缓存。
+
+iOS 单元测试和真机运行结果仍需单独说明。
 
 <a id="english"></a>
 
 ## English
 
-Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup commands above, then use `make check` for formatting, browser tests and localization. On macOS, `make test` also exercises the shared core. Include reproduction steps, platform test results and any untested areas in your pull request. Keep private media, credentials and personal data out of reports.
+Start a branch from `main`. Follow [AGENTS.md](AGENTS.md), run the setup commands above, then use `make check` for formatting, browser tests and localization. On macOS, `make test` also exercises the shared core. PR checks run only for the current commit after maintainer approval. Full checks run manually or on release. Include reproduction steps, platform test results and any untested areas in your pull request. Keep private media, credentials and personal data out of reports.
 
 <a id="japanese"></a>
 
 ## 日本語
 
-`main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。macOS では `make test` で共通コアも検証できます。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
+`main` から作業ブランチを作成し、[AGENTS.md](AGENTS.md) の規約に従ってください。上記の準備後、`make check` で書式、ブラウザ、翻訳リソースを確認できます。macOS では `make test` で共通コアも検証できます。PR の軽量チェックは管理者またはメンテナーが承認したコミットに対してのみ行います。全体のテストは手動実行時とリリース時に行います。プルリクエストには再現手順、各端末での確認結果、未検証の項目を記載し、個人情報や認証情報を含めないでください。
 
 ## Android 版本发布
 

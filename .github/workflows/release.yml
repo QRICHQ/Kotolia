@@ -15,7 +15,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -27,33 +27,45 @@ jobs:
 
   checks:
     needs: validate
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/checks.yml
+    with:
+      scope: full
 
   package:
     needs: checks
+    if: needs.checks.outputs.core_result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-jdk: false
+          cache-read-only: true
       - name: Prepare SDK and NDK
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/native-cache
+        with:
+          target: android-arm64-v8a
       - name: Build unsigned arm64 release
         working-directory: android
-        run: ./gradlew --no-daemon --max-workers=2 -PkotoliaAbis=arm64-v8a :app:assembleRelease
+        run: ./gradlew --no-daemon --build-cache --max-workers=2 -PkotoliaAbis=arm64-v8a :app:assembleRelease
       - name: Collect APK, native link inputs and notices
         run: |
           mkdir staging
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk staging/
           bash tools/release/bundle.sh staging/relink.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-release-inputs
           path: staging/
@@ -69,14 +81,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: actions/download-artifact@v4
+          cache-jdk: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android-release-inputs
           path: staging/

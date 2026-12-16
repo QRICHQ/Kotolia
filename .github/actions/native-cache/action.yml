@@ -1,0 +1,70 @@
+name: Native build cache
+description: Restore verified downloads, FFmpeg and compiler objects for trusted builds
+inputs:
+  target:
+    description: host or android-arm64-v8a
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Configure compiler cache and identify the toolchain
+      id: config
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        case "$TARGET" in
+          host)
+            brew install ccache
+            toolchain=$(xcodebuild -version; xcrun clang --version; xcrun --show-sdk-version)
+            ;;
+          android-arm64-v8a)
+            sudo apt-get update -qq
+            sudo apt-get install -y ccache
+            toolchain=$(cat "$ANDROID_NDK_HOME/source.properties")
+            ;;
+          *) exit 1 ;;
+        esac
+        digest=$(printf '%s\n' "$toolchain" "$(ccache --version)" | shasum -a 256 | cut -c1-16)
+        prefix="native-v1-$RUNNER_OS-$RUNNER_ARCH-$TARGET-$digest-${{ hashFiles('native/scripts/**', '.github/actions/native-cache/action.yml') }}-"
+        {
+          echo "prefix=$prefix"
+          echo "key=${prefix}${{ hashFiles('native/src/**', 'native/include/**', 'native/android/**', 'native/*.cmake', 'native/CMakeLists.txt', 'native/resources/**') }}"
+          echo 'paths<<END_PATHS'
+          cat <<END_PATHS
+        native/build/downloads/ffmpeg-*.tar.xz
+        native/build/deps/*.tar.gz
+        native/build/deps/*.tgz
+        native/build/deps/*.nupkg
+        native/build/deps/*.h
+        native/build/deps/*.hpp
+        native/build/deps/*.c
+        native/build/$TARGET/ffmpeg
+        native/build/$TARGET/ffmpeg-config.txt
+        native/build/ccache/$TARGET
+        END_PATHS
+          echo 'END_PATHS'
+        } >> "$GITHUB_OUTPUT"
+        {
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/native/build/ccache/$TARGET"
+          echo "CCACHE_MAXSIZE=400M"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
+    # A release can restore from main. Saving on each tag would create isolated copies.
+    - name: Restore and refresh on main
+      if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ steps.config.outputs.key }}
+        restore-keys: ${{ steps.config.outputs.prefix }}
+        path: ${{ steps.config.outputs.paths }}
+    - name: Restore only outside main
+      if: github.ref != 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ steps.config.outputs.key }}
+        restore-keys: ${{ steps.config.outputs.prefix }}
+        path: ${{ steps.config.outputs.paths }}

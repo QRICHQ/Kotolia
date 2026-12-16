@@ -1,32 +1,85 @@
 name: Checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  pull_request_review:
+    types: [submitted]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Checks to run (warm-cache runs the full suite and prepares Android native dependencies on main)'
+        type: choice
+        options: [quick, android, core, full, warm-cache]
+        default: quick
+        required: true
   workflow_call:
+    outputs:
+      core_result:
+        description: Confirm the full core suite ran before packaging
+        value: ${{ jobs.core.outputs.result }}
+    inputs:
+      scope:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  review:
+    name: Verify maintainer approval
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.review.commit_id == github.event.pull_request.head.sha &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      approved: ${{ steps.verify.outputs.approved }}
+    steps:
+      # Do not check out or execute PR code in the permission check.
+      - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWER: ${{ github.event.review.user.login }}
+          PR: ${{ github.event.pull_request.number }}
+          REVIEW_ID: ${{ github.event.review.id }}
+          REVIEWED: ${{ github.event.review.commit_id }}
+        run: |
+          set -euo pipefail
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$REVIEWER/permission" --jq .role_name)
+          case "$role" in admin|maintain) ;; *) exit 0 ;; esac
+          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews/$REVIEW_ID" --jq .state)
+          [[ "$state" == APPROVED ]] || exit 0
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .draft == false and .base.ref == "main") | .head.sha')
+          if [[ "$current" == "$REVIEWED" ]]; then echo "approved=true" >> "$GITHUB_OUTPUT"; fi
+
   check:
     name: Formatting, localization and browser tests
+    needs: review
+    if: >-
+      !cancelled() && (needs.review.outputs.approved == 'true' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.scope != 'warm-cache' || github.ref == 'refs/heads/main')) ||
+      (github.event_name == 'push' && github.ref_type == 'tag' && inputs.scope == 'full'))
+    concurrency:
+      group: quick-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.review.commit_id || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+          cache: ${{ github.event_name != 'pull_request_review' && 'npm' || '' }}
       - run: npm ci --ignore-scripts
       - run: npm run install-browser -- --with-deps
       - run: python3 tools/release/version.py
@@ -35,31 +88,59 @@ jobs:
   android:
     name: Android JVM tests
     needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    if: >-
+      !cancelled() && needs.check.result == 'success' && github.event_name != 'pull_request_review' &&
+      contains(fromJSON('["android","full","warm-cache"]'), inputs.scope)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+          cache-jdk: false
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Prepare Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
-      # These are local JVM tests. Build and exercise the C++ core in the next job.
-      - run: ./gradlew --no-daemon :app:testDebugUnitTest -x :app:buildAudio_arm64-v8a
+      - name: Test without packaging native libraries
         working-directory: android
+        run: ./gradlew --no-daemon --build-cache :app:testDebugUnitTest -x :app:buildAudio_arm64-v8a
+      - name: Install Android NDK for cache warmup
+        if: inputs.scope == 'warm-cache'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/native-cache
+        if: inputs.scope == 'warm-cache'
+        with:
+          target: android-arm64-v8a
+      - name: Warm Android native cache without signing
+        if: inputs.scope == 'warm-cache'
+        run: native/scripts/build.sh android-arm64-v8a
 
   core:
     name: Shared core and database migrations
-    needs: android
+    needs: [check, android]
+    if: >-
+      !cancelled() && needs.check.result == 'success' && github.event_name != 'pull_request_review' &&
+      (inputs.scope == 'core' || (needs.android.result == 'success' &&
+      contains(fromJSON('["full","warm-cache"]'), inputs.scope)))
     runs-on: macos-15
     timeout-minutes: 45
+    outputs:
+      result: ${{ steps.suite.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/native-cache
+        with:
+          target: host
       - name: Install fixture tools
         run: brew install ffmpeg
-      - run: make test-core
+      - id: suite
+        run: make test-core
