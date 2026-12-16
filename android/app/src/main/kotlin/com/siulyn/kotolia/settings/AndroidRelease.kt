@@ -39,13 +39,13 @@ internal data class AndroidRelease(val version: String) : Comparable<AndroidRele
     }
 
     companion object {
-        fun select(items: JSONArray, includePrereleases: Boolean, current: AndroidRelease): AndroidRelease {
+        fun select(items: JSONArray, current: AndroidRelease): AndroidRelease {
             var best = current
             for (index in 0 until items.length()) {
                 val item = items.getJSONObject(index)
                 val tag = item.getString("tag_name")
                 if (item.getBoolean("draft") || !tag.startsWith("v") || !pattern.matches(tag.drop(1))) continue
-                if (!includePrereleases && ('-' in tag || item.getBoolean("prerelease"))) continue
+                if ('-' in tag || item.getBoolean("prerelease")) continue
                 val candidate = AndroidRelease(tag.drop(1))
                 if (candidate <= best) continue
                 val assets = item.getJSONArray("assets")
@@ -57,7 +57,7 @@ internal data class AndroidRelease(val version: String) : Comparable<AndroidRele
             return best
         }
 
-        fun check(installed: String, includePrereleases: Boolean): AndroidRelease? {
+        fun check(installed: String): AndroidRelease? {
             val current = AndroidRelease(installed)
             var best = current
             var page = 1
@@ -75,7 +75,7 @@ internal data class AndroidRelease(val version: String) : Comparable<AndroidRele
                 } finally {
                     connection.disconnect()
                 }
-                best = select(items, includePrereleases, best)
+                best = select(items, best)
                 page++
             } while (items.length() == 100)
             return best.takeIf { it > current }

@@ -48,12 +48,12 @@ struct IOSRelease: Decodable {
     var id: String { version }
   }
 
-  static func select(_ items: [IOSRelease], installed: String, includePrereleases: Bool) throws -> Update? {
+  static func select(_ items: [IOSRelease], installed: String) throws -> Update? {
     guard var best = ReleaseVersion(installed) else { throw URLError(.cannotParseResponse) }
     for item in items {
       let tag = item.tagName
       guard !item.draft, tag.hasPrefix("v"),
-            includePrereleases || (!item.prerelease && !tag.contains("-")),
+            !item.prerelease, !tag.contains("-"),
             let candidate = ReleaseVersion(String(tag.dropFirst())), candidate > best,
             item.assets.contains(where: { $0.state == "uploaded" && $0.name == "Kotolia-\(tag)-unsigned.ipa" })
       else { continue }
@@ -71,7 +71,7 @@ struct IOSRelease: Decodable {
     return try decoder.decode([IOSRelease].self, from: data)
   }
 
-  static func check(installed: String, includePrereleases: Bool) async throws -> Update? {
+  static func check(installed: String) async throws -> Update? {
     var page = 1
     var latest: Update?
     while true {
@@ -83,7 +83,7 @@ struct IOSRelease: Decodable {
       let (data, response) = try await URLSession.shared.data(for: request)
       guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
       let items = try parse(data)
-      latest = try select(items, installed: latest?.version ?? installed, includePrereleases: includePrereleases) ?? latest
+      latest = try select(items, installed: latest?.version ?? installed) ?? latest
       if items.count < 100 { return latest }
       page += 1
     }

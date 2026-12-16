@@ -15257,25 +15257,25 @@
         }
       }
     },
-    "Current version %@ · GitHub": {
+    "Current version %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current version %@ · GitHub"
+            "value": "Current version %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前版本 %@ · GitHub"
+            "value": "当前版本 %@"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "現在のバージョン %@ · GitHub"
+            "value": "現在のバージョン %@"
           }
         }
       }
@@ -15418,48 +15418,48 @@
         }
       }
     },
-    "Include prereleases": {
+    "About Kotolia": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Include prereleases"
+            "value": "About Kotolia"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接收预发布版本"
+            "value": "关于 Kotolia"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プレリリース版も確認"
+            "value": "Kotolia について"
           }
         }
       }
     },
-    "Includes Alpha, Beta and RC builds.": {
+    "GitHub repository": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Includes Alpha, Beta and RC builds."
+            "value": "GitHub repository"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包括 Alpha、Beta 和 RC 版本"
+            "value": "GitHub 项目主页"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpha、Beta、RC 版を含みます"
+            "value": "GitHub リポジトリ"
           }
         }
       }

@@ -14,7 +14,7 @@ android {
         applicationId = "com.siulyn.kotolia"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = rootProject.file("../VERSION.txt").readText().trim()
         ndk { abiFilters += audioAbis }
     }

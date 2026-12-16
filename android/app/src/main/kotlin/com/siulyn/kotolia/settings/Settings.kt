@@ -37,6 +37,7 @@ internal enum class SettingsPage(
     Subtitles(R.string.subtitles_and_translation, Icons.Rounded.Subtitles),
     Models(R.string.models_and_services, Icons.Rounded.Memory),
     Transfers(R.string.downloads, Icons.Rounded.DownloadForOffline),
+    About(R.string.app_about, Icons.Rounded.Info),
     Browser(R.string.browser, Icons.Rounded.Language),
     Display(R.string.subtitle_display, Icons.Rounded.FormatSize, Subtitles),
     Translation(R.string.translation_options, Icons.Rounded.Translate, Subtitles),
@@ -109,6 +110,7 @@ private fun SettingsDetail(
 ) {
     when (page) {
         SettingsPage.Transfers -> Downloads(store)
+        SettingsPage.About -> AboutSettings(store)
         SettingsPage.Appearance -> AppearanceSettings(store)
         SettingsPage.Playback -> PlaybackSettings(store)
         SettingsPage.Subtitles -> SubtitleSettings(store, open)
@@ -142,7 +144,9 @@ private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (Se
             else stringResource(R.string.downloads_summary)
             SettingsLink(SettingsPage.Transfers, transferSummary, selected, open)
         }
-        UpdateCheck(store)
+        Group {
+            SettingsLink(SettingsPage.About, selected = selected, open = open)
+        }
         DiagnosticExport(store)
     }
 }

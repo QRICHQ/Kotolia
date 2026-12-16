@@ -2,10 +2,22 @@
 
 ## [Unreleased]
 
-- Android 和 iOS 新增「设置 → 检查更新」。手动检查时访问 GitHub，确认后打开对应版本的发布页。默认只检查正式版，打开「接收预发布版本」可同时检查 Alpha、Beta 和 RC。
-- iOS 16.4 及以上的 iPhone 和 iPad 可使用 `-unsigned.ipa`，安装前需自行签名。
-  The iOS IPA is unsigned and requires signing before installation.
-  iOS 用 IPA は未署名です。インストール前にご自身で署名してください。
+## [0.1.1] - 2026-12-16
+
+### 关于 Kotolia 与版本检查
+
+- 在「设置 → 关于 Kotolia」查看当前版本、访问 GitHub 项目主页或手动检查更新。
+- 只提示适用于当前平台的正式版。启动时不检查，发现新版后可前往 GitHub 查看发布说明，不会自动下载或安装。
+
+### 安装与升级
+
+- **Android 7.0+ · arm64-v8a** 请下载 `Kotolia-v0.1.1-arm64-v8a.apk`。从 0.1.0 正式版升级时，直接覆盖安装即可。
+- **iOS / iPadOS 16.4+** 首次提供 `Kotolia-v0.1.1-unsigned.ipa`，安装前需自行签名。
+- `SHA256SUMS` 包含文件校验值，`Kotolia-v0.1.1-relink.tar.gz` 提供 FFmpeg 源码、Android 重新链接材料和许可声明。
+
+**English** — Open Settings → About Kotolia to check for stable updates manually. Android users can install the APK over the previous official release. The iOS IPA requires signing before installation.
+
+**日本語** — 「設定 → Kotolia について」から正式版の更新を手動で確認できます。Android の旧正式版には APK を上書きインストールできます。iOS 用 IPA はインストール前にご自身で署名してください。
 
 ## [0.1.0] - 2026-12-16
 

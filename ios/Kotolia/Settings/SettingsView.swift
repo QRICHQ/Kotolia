@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
   private enum Page: String, Hashable {
-    case appearance, playback, subtitles, models, browser, downloads
+    case appearance, playback, subtitles, models, browser, downloads, about
   }
 
   @AppStorage("target") private var target = "zh-CN"
@@ -42,6 +42,7 @@ struct SettingsView: View {
         case .models: ModelsView()
         case .browser: BrowserSettings()
         case .downloads: DownloadsView()
+        case .about: AboutSettings()
         }
       }
       .id(page ?? .subtitles)
@@ -77,7 +78,10 @@ struct SettingsView: View {
         link(.downloads, title: "Downloads", icon: "arrow.down.circle", detail: downloadSummary)
       }
       Section {
-        UpdateCheck()
+        NavigationLink(value: Page.about) {
+          Label("About Kotolia", systemImage: "info.circle")
+        }
+          .accessibilityIdentifier("settings.about")
           .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
         DiagnosticExport()
           .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
