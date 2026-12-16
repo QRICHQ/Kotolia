@@ -1,0 +1,614 @@
+{
+  "schemaVersion": 2,
+  "catalogUpdatedAt": "2026-12-16",
+  "defaults": {
+    "defaultVadId": "silero-vad-16k-2025",
+    "offlineAsrId": "sensevoice-small-int8",
+    "liveAsrId": "sensevoice-small-int8",
+    "diarizationId": "pyannote-campplus-bundle",
+    "separationId": "convtasnet-sepclean-16k",
+    "offlineTranslationId": "hy-mt3-1.8b-q4_k_m",
+    "liveTranslationId": "hy-mt3-1.8b-q4_k_m"
+  },
+  "defaultLanguagePairs": [
+    {
+      "source": "ja",
+      "target": "zh-CN",
+      "label": "日语 → 简体中文"
+    },
+    {
+      "source": "en",
+      "target": "zh-CN",
+      "label": "英语 → 简体中文"
+    }
+  ],
+  "models": [
+    {
+      "id": "silero-vad-16k-2025",
+      "name": "Silero VAD 16 kHz (2025)",
+      "revision": "2025-07-silero-16k",
+      "category": "vad",
+      "engine": "sherpa-onnx",
+      "minEngineVersion": "2.0.3",
+      "recommended": true,
+      "languages": [
+        "multi"
+      ],
+      "description": "Sherpa 重导出的轻量语音活动检测模型，用于切分静音与长音频分窗。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "silero-vad-onnx",
+          "role": "vad_model",
+          "archiveType": "none",
+          "transferSizeBytes": 643854,
+          "installedSizeBytes": 643854,
+          "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "silero_vad.onnx",
+              "bytes": 643854,
+              "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "silero_vad.onnx"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "GitHub",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+            },
+            {
+              "name": "GH-Proxy",
+              "region": "CN",
+              "url": "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+            }
+          ],
+          "assetId": 271935959
+        }
+      ]
+    },
+    {
+      "id": "sensevoice-small-int8",
+      "name": "SenseVoice Small (INT8)",
+      "revision": "2024-07-17-int8",
+      "category": "asr",
+      "engine": "sherpa-onnx",
+      "minEngineVersion": "1.10.0",
+      "recommended": true,
+      "languages": [
+        "ja",
+        "en",
+        "zh",
+        "ko",
+        "yue"
+      ],
+      "description": "默认主力多语种 ASR：日语/英语/中文识别速度极快，纯 INT8 精简包自带语种识别与标点",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "sensevoice-int8-bundle",
+          "role": "asr_bundle",
+          "archiveType": "tar.bz2",
+          "transferSizeBytes": 163002883,
+          "installedSizeBytes": 239549735,
+          "sha256": "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e",
+          "assetId": 288366523,
+          "archivePrefix": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/",
+          "installedFiles": [
+            {
+              "path": "model.int8.onnx",
+              "bytes": 239233841,
+              "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+            },
+            {
+              "path": "tokens.txt",
+              "bytes": 315894,
+              "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "model.int8.onnx",
+            "tokens.txt"
+          ],
+          "extractionAllowlist": [
+            "model.int8.onnx",
+            "tokens.txt"
+          ],
+          "mirrors": [
+            {
+              "name": "GitHub",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+            },
+            {
+              "name": "GH-Proxy",
+              "region": "CN",
+              "url": "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+            }
+          ],
+          "archiveIgnoredFiles": [
+            "LICENSE",
+            "README.md",
+            "export-onnx.py",
+            "test_wavs/en.wav",
+            "test_wavs/ja.wav",
+            "test_wavs/ko.wav",
+            "test_wavs/yue.wav",
+            "test_wavs/zh.wav"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pyannote-campplus-bundle",
+      "name": "PyAnnote 3.0 + 3D-Speaker CAM++ Advanced",
+      "revision": "2026-11-diarization-v2",
+      "category": "diarization",
+      "engine": "sherpa-onnx",
+      "minEngineVersion": "2.0.3",
+      "recommended": true,
+      "languages": [
+        "multi"
+      ],
+      "description": "FP32 语音分割与轻量中英文声纹模型，用于离线字幕说话人分离。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "pyannote-segmentation-3-0",
+          "role": "speaker_segmentation",
+          "archiveType": "tar.bz2",
+          "transferSizeBytes": 6958444,
+          "installedSizeBytes": 5992913,
+          "assetId": 197666131,
+          "sha256": "24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488",
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "model.onnx"
+          ],
+          "extractionAllowlist": [
+            "model.onnx"
+          ],
+          "archivePrefix": "sherpa-onnx-pyannote-segmentation-3-0/",
+          "installedFiles": [
+            {
+              "path": "model.onnx",
+              "bytes": 5992913,
+              "sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"
+            }
+          ],
+          "mirrors": [
+            {
+              "name": "GitHub",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+            },
+            {
+              "name": "GH-Proxy",
+              "region": "CN",
+              "url": "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2"
+            }
+          ],
+          "archiveIgnoredFiles": [
+            "LICENSE",
+            "README.md",
+            "export-onnx.py",
+            "model.int8.onnx",
+            "run.sh",
+            "show-onnx.py",
+            "speaker-diarization-onnx.py",
+            "speaker-diarization-torch.py",
+            "vad-onnx.py",
+            "vad-torch.py"
+          ]
+        },
+        {
+          "artifactId": "campplus-onnx",
+          "role": "speaker_embedding",
+          "dimensions": 192,
+          "archiveType": "none",
+          "transferSizeBytes": 28281165,
+          "installedSizeBytes": 28281165,
+          "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+              "bytes": 28281165,
+              "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "GitHub",
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+            },
+            {
+              "name": "GH-Proxy",
+              "region": "CN",
+              "url": "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+            }
+          ],
+          "assetId": 766772457
+        }
+      ]
+    },
+    {
+      "id": "convtasnet-sepclean-16k",
+      "name": "Conv-TasNet SepClean 16 kHz",
+      "revision": "da50e0fa7789356790994bc898290134fef5d42d",
+      "category": "separation",
+      "engine": "onnxruntime",
+      "minEngineVersion": "1.22.0",
+      "opset": 17,
+      "license": "CC-BY-SA-4.0",
+      "recommended": true,
+      "languages": [
+        "multi"
+      ],
+      "description": "可选的离线语音分离模型，用于分离 16 kHz 单声道中重叠的两路语音。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "convtasnet-sepclean-16k",
+          "role": "speech_separation",
+          "archiveType": "none",
+          "transferSizeBytes": 20154131,
+          "installedSizeBytes": 20154131,
+          "sha256": "22185d8e13bf5251c0eeab09e52099ac76c063cd9a5e5df1f5c242f535f6f151",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "convtasnet_16k.onnx",
+              "bytes": 20154131,
+              "sha256": "22185d8e13bf5251c0eeab09e52099ac76c063cd9a5e5df1f5c242f535f6f151"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "convtasnet_16k.onnx"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "HuggingFace",
+              "url": "https://huggingface.co/welcomyou/convtasnet-libri2mix-16k-onnx/resolve/da50e0fa7789356790994bc898290134fef5d42d/convtasnet_16k.onnx"
+            },
+            {
+              "name": "HF-Mirror",
+              "region": "CN",
+              "url": "https://hf-mirror.com/welcomyou/convtasnet-libri2mix-16k-onnx/resolve/da50e0fa7789356790994bc898290134fef5d42d/convtasnet_16k.onnx"
+            }
+          ]
+        }
+      ],
+      "notices": [
+        {
+          "title": "Conv-TasNet SepClean · ONNX",
+          "author": "welcomyou",
+          "url": "https://huggingface.co/welcomyou/convtasnet-libri2mix-16k-onnx",
+          "licenses": [
+            {
+              "name": "CC BY-SA 4.0",
+              "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+            }
+          ]
+        },
+        {
+          "title": "ConvTasNet_Libri2Mix_sepclean_16k",
+          "author": "Joris Cosentino",
+          "url": "https://huggingface.co/JorisCos/ConvTasNet_Libri2Mix_sepclean_16k",
+          "licenses": [
+            {
+              "name": "CC BY-SA 3.0",
+              "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+            },
+            {
+              "name": "CC BY-SA 4.0",
+              "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+            }
+          ]
+        },
+        {
+          "title": "LibriSpeech ASR corpus",
+          "author": "Vassil Panayotov et al.",
+          "url": "https://www.openslr.org/12/",
+          "licenses": [
+            {
+              "name": "CC BY 4.0",
+              "url": "https://creativecommons.org/licenses/by/4.0/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hy-mt3-1.8b-q4_k_m",
+      "name": "Tencent Hy-MT3 1.8B (Q4_K_M)",
+      "revision": "2026-11-hy-mt3-1.8b-q4_k_m",
+      "category": "translation",
+      "engine": "llama.cpp",
+      "minEngineVersion": "1.1.1",
+      "recommended": true,
+      "languages": [
+        "ja->zh-CN",
+        "en->zh-CN",
+        "multi"
+      ],
+      "description": "专精字幕翻译，推荐用于离线批量生成。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "hy-mt3-1.8b-gguf",
+          "role": "llm_gguf",
+          "archiveType": "none",
+          "transferSizeBytes": 1348432160,
+          "installedSizeBytes": 1348432160,
+          "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "Hy-MT3-1.8B-Q4_K_M.gguf",
+              "bytes": 1348432160,
+              "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "Hy-MT3-1.8B-Q4_K_M.gguf"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "ModelScope",
+              "url": "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/d90a5d2b61c8598c9cc313464bd74930f526fb2b/Hy-MT3-1.8B-Q4_K_M.gguf",
+              "region": "CN"
+            },
+            {
+              "name": "HuggingFace",
+              "url": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-0.8b-q4_k_m",
+      "name": "Qwen3.5 0.8B (Q4_K_M)",
+      "revision": "2026-qwen3.5-0.8b-q4_k_m",
+      "category": "translation",
+      "engine": "llama.cpp",
+      "minEngineVersion": "1.1.1",
+      "recommended": false,
+      "languages": [
+        "ja->zh-CN",
+        "en->zh-CN",
+        "multi"
+      ],
+      "description": "轻量本地翻译选项，适合节省下载空间。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "qwen3.5-0.8b-gguf",
+          "role": "llm_gguf",
+          "archiveType": "none",
+          "transferSizeBytes": 532517120,
+          "installedSizeBytes": 532517120,
+          "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "Qwen3.5-0.8B-Q4_K_M.gguf",
+              "bytes": 532517120,
+              "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "Qwen3.5-0.8B-Q4_K_M.gguf"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "ModelScope",
+              "url": "https://modelscope.cn/models/unsloth/Qwen3.5-0.8B-GGUF/resolve/88467eb7c8e3b6e7894c794f373050d4dbc6ae8a/Qwen3.5-0.8B-Q4_K_M.gguf",
+              "region": "CN"
+            },
+            {
+              "name": "HuggingFace",
+              "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-2b-q4_k_m",
+      "name": "Qwen3.5 2B (Q4_K_M)",
+      "revision": "2026-qwen3.5-2b-q4_k_m",
+      "category": "translation",
+      "engine": "llama.cpp",
+      "minEngineVersion": "1.1.1",
+      "recommended": false,
+      "languages": [
+        "ja->zh-CN",
+        "en->zh-CN",
+        "multi"
+      ],
+      "description": "通用多语种离线翻译选项，兼顾译文质量与模型体积。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "qwen3.5-2b-gguf",
+          "role": "llm_gguf",
+          "archiveType": "none",
+          "transferSizeBytes": 1280835840,
+          "installedSizeBytes": 1280835840,
+          "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "Qwen3.5-2B-Q4_K_M.gguf",
+              "bytes": 1280835840,
+              "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "Qwen3.5-2B-Q4_K_M.gguf"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "ModelScope",
+              "url": "https://modelscope.cn/models/unsloth/Qwen3.5-2B-GGUF/resolve/90057e31161eb95cc0bc1413c4f53b44de9b49c8/Qwen3.5-2B-Q4_K_M.gguf",
+              "region": "CN"
+            },
+            {
+              "name": "HuggingFace",
+              "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-4b-q4_k_m",
+      "name": "Qwen3.5 4B (Q4_K_M)",
+      "revision": "2026-qwen3.5-4b-q4_k_m",
+      "category": "translation",
+      "engine": "llama.cpp",
+      "minEngineVersion": "1.1.1",
+      "recommended": false,
+      "languages": [
+        "ja->zh-CN",
+        "en->zh-CN",
+        "multi"
+      ],
+      "description": "高内存设备的离线翻译选项。",
+      "installAvailability": "available",
+      "artifacts": [
+        {
+          "artifactId": "qwen3.5-4b-gguf",
+          "role": "llm_gguf",
+          "archiveType": "none",
+          "transferSizeBytes": 2740937888,
+          "installedSizeBytes": 2740937888,
+          "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+          "archivePrefix": "",
+          "installedFiles": [
+            {
+              "path": "Qwen3.5-4B-Q4_K_M.gguf",
+              "bytes": 2740937888,
+              "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+            }
+          ],
+          "verificationStatus": "pinned",
+          "requiredFiles": [
+            "Qwen3.5-4B-Q4_K_M.gguf"
+          ],
+          "extractionAllowlist": [],
+          "mirrors": [
+            {
+              "name": "ModelScope",
+              "url": "https://modelscope.cn/models/unsloth/Qwen3.5-4B-GGUF/resolve/167b4afc359863325cb4164418c715421b4e9118/Qwen3.5-4B-Q4_K_M.gguf",
+              "region": "CN"
+            },
+            {
+              "name": "HuggingFace",
+              "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "modelPacks": [
+    {
+      "id": "dialogue",
+      "models": [
+        "silero-vad-16k-2025",
+        "sensevoice-small-int8",
+        "pyannote-campplus-bundle",
+        "convtasnet-sepclean-16k",
+        "hy-mt3-1.8b-q4_k_m"
+      ]
+    },
+    {
+      "id": "daily",
+      "models": [
+        "silero-vad-16k-2025",
+        "sensevoice-small-int8",
+        "hy-mt3-1.8b-q4_k_m"
+      ]
+    }
+  ],
+  "retiredModels": [
+    {
+      "id": "silero-vad-6.3-16k",
+      "revision": "v6.3-16k-op15",
+      "incoming": [
+        "silero-vad-6.3-16k"
+      ],
+      "files": [
+        "silero_vad.onnx"
+      ]
+    },
+    {
+      "id": "whisper-turbo-int8",
+      "revision": "2024-10-whisper-turbo",
+      "incoming": [
+        "whisper-turbo-bundle"
+      ],
+      "files": [
+        "turbo-encoder.int8.onnx",
+        "turbo-decoder.int8.onnx",
+        "turbo-tokens.txt"
+      ]
+    },
+    {
+      "id": "qwen3-asr-0.6b-int8",
+      "revision": "2026-03-25-int8",
+      "incoming": [
+        "qwen3-asr-int8-bundle"
+      ],
+      "files": [
+        "conv_frontend.onnx",
+        "encoder.int8.onnx",
+        "decoder.int8.onnx",
+        "tokenizer/vocab.json",
+        "tokenizer/merges.txt",
+        "tokenizer/tokenizer_config.json"
+      ]
+    },
+    {
+      "id": "funasr-nano-int8",
+      "revision": "2025-12-17-int8",
+      "incoming": [
+        "funasr-nano-int8-bundle"
+      ],
+      "files": [
+        "model.int8.onnx",
+        "tokens.txt"
+      ]
+    },
+    {
+      "id": "mossformer2-ss-16k-int8",
+      "revision": "abd8b1268dfded6b0e972ddae4c2dd6a3faf4f8a",
+      "incoming": [
+        "mossformer2-ss-16k-int8"
+      ],
+      "files": [
+        "model.int8.onnx"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+package com.siulyn.kotolia.subtitles
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.list
+import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.models.autoTranslateCurrent
+import com.siulyn.kotolia.models.automaticResources
+import com.siulyn.kotolia.models.missing
+import com.siulyn.kotolia.models.preferredStyle
+import com.siulyn.kotolia.models.selectedModels
+
+internal class PlaybackCaptions {
+    private var autoPending = false
+    private var offeredThisSession = false
+    private var playbackStarted = false
+    private var afterSource = false
+    var offer by mutableStateOf<List<RowData>>(emptyList())
+        private set
+
+    fun select(sameSeries: Boolean) {
+        playbackStarted = false
+        afterSource = false
+        if (!sameSeries) offeredThisSession = false
+        autoPending = true
+        clearOffer()
+    }
+
+    fun clearOffer() { offer = emptyList() }
+    fun stop() { autoPending = false }
+
+    fun sourceReady(translate: Boolean) {
+        afterSource = true
+        autoPending = translate
+    }
+
+    fun afterRecognition(translate: Boolean, live: Boolean) {
+        afterSource = translate
+        autoPending = translate && !live
+    }
+
+    fun consume(playing: Boolean, ready: Boolean): Boolean {
+        if (playing) playbackStarted = true
+        if ((!playbackStarted && !afterSource) || !autoPending || !ready) return false
+        autoPending = false
+        return true
+    }
+
+    // Playback can start before the player, models and selected timeline are all ready.
+    fun follow(store: LibraryStore, mediaId: String, playing: Boolean): Unit = with(store) {
+        if (mediaId != id || (playbackDuration <= 0 && !webLive)) return
+        if (!consume(playing, canEditStudio && models.isNotEmpty())) return
+        val action = if (webLive) "watch" else studio.s("playbackAction")
+        val generateOnPlay = when (captionPolicy) {
+            "on" -> true
+            "off" -> false
+            else -> autoPlayback
+        }
+        if (action == "none" || (afterSource && action != "translate")) return
+        if ((action == "watch" && !generateOnPlay && webCaptionSource.isEmpty()) || (action == "translate" && !autoTranslateCurrent)) return
+        val missing = selectedModels(automaticResources(action == "watch")).missing
+        if (missing.isEmpty()) startPlaybackTask(missing)
+        else if (!offeredThisSession) {
+            offeredThisSession = true
+            offer = missing
+        }
+    }
+
+    fun resolve(store: LibraryStore, accept: Boolean): Unit = with(store) {
+        val missing = offer
+        offer = emptyList()
+        if (accept && missing.isNotEmpty()) startPlaybackTask(missing)
+        else if (!accept && webCaptionSource.isNotEmpty()) close()
+    }
+
+    private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {
+        if (busy.isNotEmpty() || selected == null) return
+        val version = studio.list("versions").find { it.s("id") == studio.s("translation") }
+        val style = version?.s("prompt_style")?.ifEmpty { null } ?: preferredStyle
+        if (webLive) previousWebRun = studio.s("run")
+        when (if (webLive) "watch" else studio.s("playbackAction")) {
+            "watch" -> listen(playbackMs, autoTranslateCurrent, missing,
+                selected?.s("kind") != "online_stream", automatic = !webLive, foreignOnly = true, style = style)
+            "translate" -> infer(true, language, style, automatic = true)
+        }
+    }
+}

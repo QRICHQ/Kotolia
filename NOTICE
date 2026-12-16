@@ -1,0 +1,26 @@
+Kotolia
+Copyright 2026 The Kotolia Contributors
+
+The original Kotolia source code and documentation are licensed under
+the Apache License, Version 2.0. See LICENSE.
+
+The Kotolia name and logo identify the Kotolia project. See TRADEMARKS.md
+for the separate permissions covering the brand and app icon artwork.
+
+Third-party components and model weights retain their respective licenses.
+
+Conv-TasNet SepClean 16 kHz is downloaded separately. Kotolia uses the
+unmodified ONNX conversion by welcomyou, licensed under CC BY-SA 4.0.
+https://huggingface.co/welcomyou/convtasnet-libri2mix-16k-onnx
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Original model: ConvTasNet_Libri2Mix_sepclean_16k by Joris Cosentino.
+The original license notice specifies CC BY-SA 3.0 Unported. The model
+card metadata lists CC BY-SA 4.0.
+https://huggingface.co/JorisCos/ConvTasNet_Libri2Mix_sepclean_16k
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Libri2Mix sep_clean uses the LibriSpeech ASR corpus by Vassil Panayotov
+and contributors, licensed under CC BY 4.0.
+https://www.openslr.org/12/
+https://creativecommons.org/licenses/by/4.0/

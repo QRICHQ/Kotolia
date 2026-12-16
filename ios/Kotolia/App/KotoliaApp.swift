@@ -1,0 +1,81 @@
+import SwiftUI
+
+@main
+struct KotoliaApp: App {
+  @UIApplicationDelegateAdaptor private var playbackDelegate: PlaybackAppDelegate
+  init() {
+    let defaults = UserDefaults.standard
+    if let old = defaults.string(forKey: "theme"),
+       let value = [
+         AppLanguage.text("legacy_system"): "system",
+         AppLanguage.text("legacy_dark"): "dark",
+         AppLanguage.text("legacy_light"): "light",
+       ][old] {
+      defaults.set(value, forKey: "theme")
+    }
+  }
+  @Environment(\.scenePhase) private var scene
+  @StateObject private var store = LibraryStore()
+  @AppStorage(AppLanguage.key) private var appLanguage = AppLanguage.system
+  @AppStorage("theme") private var theme = "system"
+  @State private var tab = 1
+  @State private var libraryFolder = "all"
+  @State private var explorePath: [ExploreRoute] = []
+  var body: some Scene {
+    WindowGroup {
+      ZStack(alignment: .top) {
+        if let media = store.selected, store.webCaptionSource.isEmpty {
+          PlaybackHost(media: media)
+        } else if let page = store.browser {
+          BrowserView(page: page, path: $explorePath).id(ObjectIdentifier(page))
+        } else {
+          TabView(selection: $tab) {
+            ExploreView(path: $explorePath).tabItem { Label("Explore", systemImage: "globe") }.tag(0)
+            LibraryView(folder: $libraryFolder,
+                        openBrowser: { tab = 0 })
+              .tabItem { Label("Library", systemImage: "play.rectangle.fill") }.tag(1)
+            SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(2)
+          }.id(appLanguage)
+        }
+        if !store.note.isEmpty {
+          Text(store.note).font(.callout).lineLimit(3).padding().background(
+            .thickMaterial, in: Capsule()
+          )
+          .shadow(color: .black.opacity(0.1), radius: 8).padding(.horizontal)
+          .onTapGesture { store.note = "" }
+          .task(id: store.note) {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { store.note = "" }
+          }
+        }
+      }
+      .environmentObject(store)
+      .onChange(of: scene) { phase in
+        if phase == .active { Diagnostics.event("app.foreground") }
+        if phase == .background { Diagnostics.event("app.background") }
+      }
+      .environment(\.locale, appLanguage.locale)
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+        Diagnostics.event("app.memory_pressure")
+        store.launch { _ = try await Core.call("releaseTranslation") }
+      }
+      .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+      .tint(.blue)
+      #if DEBUG
+        .onAppear {
+          if ProcessInfo.processInfo.arguments.contains("-fixture-stream") {
+            store.launch {
+              try await store.add(
+                ["url": "http://127.0.0.1:18764/test.m3u8", "title": "Test HLS"], play: true)
+              store.listen(0, true, [])
+            }
+          } else if ProcessInfo.processInfo.arguments.contains("-fixture-inbox") {
+            store.importVideo(URL.documentsDirectory.appending(path: "Inbox/temporary.mp4"))
+          } else if ProcessInfo.processInfo.arguments.contains("-fixture") {
+            store.importVideo(URL.documentsDirectory.appending(path: "clip.mp4"))
+          }
+        }
+      #endif
+    }
+  }
+}

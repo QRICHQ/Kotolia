@@ -1,0 +1,91 @@
+import Foundation
+
+final class PlaybackCaptions {
+  private var autoPending = false
+  private var playbackStarted = false
+  private(set) var afterSource = false
+  var declinedOffer = false
+
+  func select(sameSeries: Bool) {
+    playbackStarted = false
+    afterSource = false
+    if !sameSeries { declinedOffer = false }
+    autoPending = true
+  }
+
+  func retry() { autoPending = true }
+  func stop() { autoPending = false }
+
+  func sourceReady(translate: Bool) {
+    afterSource = true
+    autoPending = translate
+  }
+
+  func afterRecognition(translate: Bool, live: Bool) {
+    afterSource = translate
+    autoPending = translate && !live
+  }
+
+  // Playback can start before models or the selected timeline are ready.
+  func consume(playing: Bool, ready: Bool) -> Bool {
+    if playing { playbackStarted = true }
+    guard playbackStarted || afterSource, autoPending, ready else { return false }
+    autoPending = false
+    return true
+  }
+}
+
+extension LibraryStore {
+  func followPlayback(_ mediaID: String, playing: Bool) {
+    guard id == mediaID, playbackDuration > 0 || webLive else { return }
+    let ready = !taskRunning && studio["rows"] != nil && !models.isEmpty
+    guard playbackCaptions.consume(playing: playing, ready: ready) else { return }
+    let generateOnPlay: Bool
+    switch captionPolicy {
+    case "on": generateOnPlay = true
+    case "off": generateOnPlay = false
+    default: generateOnPlay = autoPlayback
+    }
+    let action = webLive ? "watch" : studio.s("playbackAction")
+    guard (action == "watch" && (generateOnPlay || !webCaptionSource.isEmpty) && !playbackCaptions.afterSource) || (action == "translate" && canAutoTranslate)
+    else { return }
+    let missing = action == "watch" ? playbackRequirements(translate: canAutoTranslate) : requirements(true, false)
+    if missing.isEmpty { startPlaybackTask() }
+    else if !playbackCaptions.declinedOffer { autoOffer = missing }
+  }
+
+  func resolveOffer(_ accept: Bool) {
+    let missing = autoOffer
+    autoOffer = []
+    guard !missing.isEmpty else { return }
+    if accept {
+      preparePlaybackResources(missing, automatic: true) { store in
+        store.playbackCaptions.retry()
+        store.followPlayback(store.id, playing: false)
+      }
+    } else {
+      if !webCaptionSource.isEmpty { close(); return }
+      playbackCaptions.declinedOffer = true
+      // Existing on-device recognition remains usable after declining a translation download.
+      if studio.s("playbackAction") == "watch", playbackRequirements().isEmpty {
+        startPlaybackTask(originalOnly: true)
+      }
+    }
+  }
+
+  private func startPlaybackTask(originalOnly: Bool = false) {
+    guard !taskRunning, let item = selected else { return }
+    let prefs = UserDefaults.standard
+    let version = studio.list("versions").first { $0.identifier == studio.s("translation") }
+    let style = version?.s("prompt_style") ?? prefs.string(forKey: "style") ?? "natural"
+    if webLive { previousWebRun = studio.s("run") }
+    switch webLive ? "watch" : studio.s("playbackAction") {
+    case "watch":
+      listen(playbackMs, canAutoTranslate && !originalOnly, [],
+             local: item.s("kind") != "online_stream", automatic: !webLive, foreignOnly: true, requestedStyle: style)
+    case "translate":
+      infer(true, prefs.string(forKey: "language") ?? "auto", style, automatic: true)
+    default: break
+    }
+  }
+}

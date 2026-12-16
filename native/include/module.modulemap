@@ -1,0 +1,5 @@
+module KotoliaAudio {
+    header "kotolia_audio.h"
+    header "kotolia_core.h"
+    export *
+}

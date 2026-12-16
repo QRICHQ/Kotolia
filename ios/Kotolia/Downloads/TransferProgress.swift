@@ -1,0 +1,27 @@
+import Foundation
+
+extension LibraryStore {
+  @discardableResult
+  func transfer(_ link: URL, to file: URL, expected: Int = 0, limit: Int = .max, video: PlaybackDownload? = nil,
+                packOffset: Int? = nil) async throws -> URL
+  {
+    try Task.checkCancellation()
+    return try await Transfer(file, expected, limit) { [weak self] delta, bytes, total in
+      Task { @MainActor in
+        guard let self else { return }
+        if let video {
+          guard self.saving === video else { return }
+          video.received += delta
+          if file == video.file {
+            video.bytes = bytes
+            video.total = total
+          }
+        } else if let packOffset {
+          guard self.downloadingPack, self.packDownload?.verifying == false else { return }
+          self.packDownload?.bytes = packOffset + bytes
+          self.progress = self.packDownload?.fraction ?? 0
+        } else if total > 0 { self.progress = Double(bytes) / Double(total) }
+      }
+    }.run(link)
+  }
+}

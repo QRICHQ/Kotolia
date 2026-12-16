@@ -1,0 +1,287 @@
+import AVKit
+import Combine
+import SwiftUI
+
+// Keep the fullscreen session when changing episodes, while replacing the player and timeline.
+struct PlaybackHost: View {
+  let media: Record
+  @State private var fullscreen = false
+  @StateObject private var orientation = PlaybackOrientation()
+
+  private var title: String {
+    guard media.isEpisode else { return media.s("title") }
+    return media.displayTitle + " · " + String(format: AppLanguage.text("Episode %d"), media.n("episode"))
+  }
+
+  var body: some View {
+    NavigationStack {
+      PlaybackView(media: media, fullscreen: $fullscreen, orientation: orientation)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+    }
+    .id(media.identifier)
+    .onDisappear { orientation.leave(restore: true) }
+  }
+}
+
+struct PlaybackView: View {
+  let media: Record
+  @EnvironmentObject var store: LibraryStore
+  @Environment(\.scenePhase) private var scene
+  @Environment(\.colorScheme) private var colorScheme
+  @State private var player = AVPlayer()
+  @State private var failed = false
+  @State private var time = 0
+  @State private var duration = 0
+  @State private var lastSave = 0
+  @State private var cursor = SubtitleCursor()
+  @State private var options = PlaybackOptions()
+  @Binding var fullscreen: Bool
+  @State private var waitingForSize = false
+  @ObservedObject var orientation: PlaybackOrientation
+  @AppStorage("autoRotateFullscreen") private var autoRotate = false
+  @AppStorage("autoPlayNext") private var autoPlayNext = true
+  @State private var edit: EditItem?
+  private let clock = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
+  private var live: Bool {
+    online && player.currentItem?.status == .readyToPlay && player.currentItem?.duration.isIndefinite == true
+  }
+  var online: Bool { media.s("kind") == "online_stream" }
+  private var showStudio: Bool {
+    !online || !media.s("preview").isEmpty || store.media.contains { $0.identifier == media.identifier }
+  }
+  var url: URL? {
+    if online { return try? webURL(media.s("preview").isEmpty ? media.s("url") : media.s("preview")) }
+    if let original = media["original"] as? OriginalVideo { return original.url }
+    let path = media.s("path")
+    guard !path.contains(".."), !path.hasPrefix("/") else { return nil }
+    return Core.root.appending(path: path)
+  }
+  var offset: Int { store.studio.n("offset") }
+  var selection: CueSelection { store.timeline.selection(at: time - offset) }
+  var caption: String {
+    selection.active.prefix(2).map { SubtitleTimeline.text(store.timeline.rows[$0], mode: options.mode) }
+      .joined(separator: "\n")
+  }
+  func seek(_ ms: Int) {
+    let ms = max(0, duration > 0 ? min(ms, duration) : ms)
+    store.playbackPosition(media.identifier, ms)
+    player.seek(
+      to: CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000), toleranceBefore: .zero,
+      toleranceAfter: .zero)
+  }
+  func save() {
+    guard duration > 0 else { return }
+    let args: Record = [
+      "id": media.identifier, "position": time >= duration - 500 ? 0 : time, "duration": duration,
+    ]
+    lastSave = time
+    store.launch {
+      _ = try await Core.call("position", args)
+      if store.id != media.identifier { try await store.reload() }
+    }
+  }
+  private func picture(divided: Bool = false) -> some View {
+    let seekable = !online || player.currentItem?.seekableTimeRanges.isEmpty == false
+    return PlayerSurface(player: player, time: time, duration: duration,
+                         caption: caption, seekable: seekable, divided: divided,
+                         options: $options, fullscreen: $fullscreen, orientation: orientation, seek: seek)
+  }
+
+  private func back() {
+    if options.drawer { options.drawer = false }
+    else if options.adjustingBox { options.adjustingBox = false }
+    else if fullscreen { fullscreen = false }
+    else { store.close() }
+  }
+
+  private func isDivided(_ frame: GeometryProxy) -> Bool {
+    if #available(iOS 27.1, *) { return frame.activeDivision != nil }
+    return false
+  }
+
+  private func requestOrientation() {
+    guard fullscreen, orientation.direction == .video, !orientation.locked else {
+      waitingForSize = false
+      return
+    }
+    let size = player.currentItem?.presentationSize ?? .zero
+    waitingForSize = size.width <= 0 || size.height <= 0
+    if !waitingForSize { orientation.choose(.video, video: size) }
+  }
+
+  private var subtitles: some View {
+    VStack(spacing: 0) {
+      if failed { Text("The system player can’t open this video.").foregroundStyle(.red).padding(6) }
+      if !fullscreen { PlaybackEpisodes(media: media) }
+      StudioBar(media: media, time: time, mode: $options.mode) {
+        player.pause()
+        edit = EditItem(row: [
+          "start": max(0, time - offset), "end": max(0, time - offset) + 2500,
+        ])
+      }
+      if store.timeline.rows.isEmpty {
+        Spacer()
+        Image(systemName: "captions.bubble").font(.largeTitle).foregroundStyle(.secondary)
+        Text(online ? AppLanguage.text("Start transcription or import subtitles") : AppLanguage.text("Create or import subtitles, then tap a line to jump to it."))
+          .font(.subheadline).foregroundStyle(.secondary).padding(10)
+        Spacer()
+      } else {
+        SubtitleList(timeline: store.timeline, selection: selection, offset: offset,
+                     mode: options.mode, cursor: $cursor) { position in
+          seek(position)
+          player.playImmediately(atRate: Float(options.speed))
+        } edit: { row in
+          player.pause()
+          edit = EditItem(row: row)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private func panes(_ frame: GeometryProxy, divided: Bool) -> some View {
+    if #available(iOS 27.1, *), divided {
+      // Keep controls off an active hinge, even in full screen. The player
+      // and transcription session belong to this screen, not either pane.
+      ArrangementView {
+        picture(divided: true)
+          .overlay { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: player) }
+      } secondary: {
+        subtitles
+          .environment(\.colorScheme, fullscreen ? .dark : colorScheme)
+      }
+      .arrangementViewStyle(.split)
+      .background(fullscreen ? Color.black : Color(uiColor: .systemBackground))
+    } else if fullscreen || !showStudio {
+      picture()
+    } else {
+      // The system split style can collapse the second pane at compact
+      // heights. Keep subtitles reachable in a flat landscape window.
+      let wide = frame.size.width >= 600 && frame.size.width > frame.size.height
+      let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+      let height = min(frame.size.height * 0.52, frame.size.width * 9 / 16)
+      layout {
+        picture().frame(width: wide ? frame.size.width / 2 : nil, height: wide ? nil : height)
+        subtitles.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }
+  }
+
+  var body: some View {
+    GeometryReader { frame in
+      let divided = showStudio && isDivided(frame)
+      panes(frame, divided: divided)
+        .overlay {
+          if !divided { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: player) }
+        }
+        .onChange(of: fullscreen) { active in
+          waitingForSize = false
+          if active && !divided {
+            if autoRotate {
+              let size = player.currentItem?.presentationSize ?? .zero
+              orientation.choose(.video, video: size)
+              waitingForSize = size.width <= 0 || size.height <= 0
+            }
+          } else { orientation.leave(restore: !divided) }
+        }
+        .onChange(of: divided) { divided in
+          if divided {
+            waitingForSize = false
+            orientation.leave(restore: false)
+          }
+        }
+    }
+    .background(PlaybackWindow(orientation: orientation))
+    .background(fullscreen ? Color.black.ignoresSafeArea() : Color.clear.ignoresSafeArea())
+    .toolbar {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        PlaybackActions(media: media, live: live)
+      }
+      ToolbarItem(placement: .cancellationAction) {
+        Button(action: back) { Label("Back", systemImage: "chevron.backward") }
+      }
+    }
+    .accessibilityAction(.escape) { back() }
+    .toolbar(fullscreen ? .hidden : .visible, for: .navigationBar)
+    .statusBarHidden(fullscreen)
+    .alert("Download offline subtitle models?", isPresented: Binding(
+      get: { !store.autoOffer.isEmpty }, set: { _ in }
+    )) {
+      Button("Download and start") { store.resolveOffer(true) }
+      Button("Not now", role: .cancel) { store.resolveOffer(false) }
+    } message: {
+      let size = sizeLabel(store.autoOffer.reduce(0) { $0 + $1.n("size") })
+      if store.cloudEnabled {
+        Text(String(format: AppLanguage.text("Download %@ for on-device speech recognition. Cloud translation sends only subtitle text and instructions."), size))
+      } else {
+        Text(String(format: AppLanguage.text("Download %@ to continue automatically. Videos and subtitles stay on your device."), size))
+      }
+    }
+    .sheet(item: $edit) { entry in EditorView(item: entry) }
+    .task(id: url) {
+      guard let url else {
+        failed = true
+        return
+      }
+      Diagnostics.event(url.isFileURL ? "player.open_local" : "player.open_remote")
+      let playerItem = AVPlayerItem(url: url)
+      playerItem.add(AVPlayerItemVideoOutput(pixelBufferAttributes: nil))
+      player.replaceCurrentItem(with: playerItem)
+      if fullscreen && orientation.direction == .video { waitingForSize = true }
+      let start = time > 0 ? time : media.n("position")
+      if start > 0 { seek(start) }
+      player.playImmediately(atRate: Float(options.speed))
+    }
+    .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
+      .receive(on: RunLoop.main)) { notification in
+      guard let ended = notification.object as? AVPlayerItem, player.currentItem === ended,
+            store.id == media.identifier else { return }
+      time = duration
+      guard autoPlayNext, scene == .active, edit == nil, !options.adjustingBox, store.autoOffer.isEmpty,
+            let next = EpisodeQueue.next(after: media, in: store.media) else { return }
+      store.openMedia(next)
+    }
+    .onReceive(clock) { _ in
+      if player.timeControlStatus == .playing { store.recordPlayback(media.identifier) }
+      if waitingForSize {
+        requestOrientation()
+      }
+      let seconds = player.currentTime().seconds
+      let length = player.currentItem?.duration.seconds ?? 0
+      if seconds.isFinite && seconds < 1e10 {
+        time = Int(max(0, seconds) * 1000)
+        store.playbackPosition(media.identifier, time)
+      }
+      if length.isFinite && length > 0 && length < 1e10 {
+        duration = Int(length * 1000)
+        store.playbackDuration = duration
+        if player.currentItem?.status == .readyToPlay {
+          store.followPlayback(media.identifier, playing: player.timeControlStatus == .playing)
+        }
+      }
+      if abs(time - lastSave) > 5000 { save() }
+    }
+    .onReceive(
+      player.publisher(for: \.currentItem).compactMap { $0 }
+        .map { $0.publisher(for: \.status) }.switchToLatest()
+    ) { status in
+      failed = status == .failed
+      if failed { Diagnostics.event("player.failed", code: (player.currentItem?.error as NSError?)?.code ?? 0) }
+      if status == .readyToPlay { Diagnostics.event("player.ready") }
+    }
+    .onChange(of: scene) {
+      if $0 == .background {
+        player.pause()
+        save()
+      }
+    }
+    .onDisappear {
+      Diagnostics.event("player.close")
+      save()
+      player.pause()
+      player.replaceCurrentItem(with: nil)
+    }
+  }
+}

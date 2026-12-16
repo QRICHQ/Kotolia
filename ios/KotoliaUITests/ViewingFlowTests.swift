@@ -1,0 +1,422 @@
+import XCTest
+
+@MainActor
+final class ViewingFlowTests: XCTestCase {
+  private let app = XCUIApplication()
+
+  private func start(language: String = "zh-Hans", dark: Bool = false, movie: String? = nil,
+                     arguments: [String] = []) {
+    continueAfterFailure = false
+    app.launchArguments = [
+      "-viewingTest", "-AppleLanguages", "(\(language))", "-appLanguage", language,
+      "-theme", dark ? "dark" : "light", "-autoPlayback", "NO", "-autoTranslate", movie == nil ? "YES" : "NO",
+      "-subtitleMode", "bilingual", "-target", "zh-CN"
+    ] + arguments
+    app.launchEnvironment["KOTOLIA_TEST_MOVIE"] = movie
+    app.launch()
+  }
+
+  private func item(_ id: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(identifier: id).firstMatch
+  }
+
+  private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(element.waitForExistence(timeout: 8), file: file, line: line)
+    element.tap()
+  }
+
+  private func save(_ title: String) {
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = title
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func testEmptyLibraryWithFolders() {
+    start(language: "en")
+    let open = item("library.openVideo")
+    XCTAssertTrue(open.waitForExistence(timeout: 8))
+    tap(item("library.add"))
+    tap(app.buttons["New folder"].firstMatch)
+    let field = app.alerts.textFields.firstMatch
+    tap(field)
+    field.typeText("Test")
+    tap(app.alerts.buttons["Save"].firstMatch)
+    let all = item("library.filter.all")
+    XCTAssertTrue(all.waitForExistence(timeout: 5))
+    XCTAssertTrue(open.isHittable)
+    XCTAssertFalse(item("library.search").exists)
+    XCTAssertEqual(open.frame.midX, app.frame.midX, accuracy: 4)
+    XCTAssertGreaterThan(open.frame.midY, app.frame.midY)
+    save("library-empty-with-folder")
+    for filter in [item("library.filter.favorites"), item("library.filter.unfiled"), app.buttons["Test"].firstMatch] {
+      tap(filter)
+      let showAll = item("library.showAll")
+      XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+      XCTAssertEqual(showAll.frame.midX, app.frame.midX, accuracy: 4)
+      tap(showAll)
+      XCTAssertTrue(open.waitForExistence(timeout: 5))
+    }
+  }
+
+  func testTopLevelModels() {
+    start()
+    XCTAssertTrue(item("library.openVideo").waitForExistence(timeout: 8))
+    save("library-empty")
+    tap(app.buttons["设置"].firstMatch)
+    XCTAssertTrue(item("settings.appearance").waitForExistence(timeout: 5))
+    XCTAssertTrue(item("settings.subtitles").exists)
+    save("settings")
+    tap(item("settings.models"))
+    XCTAssertTrue(item("resources.installed").waitForExistence(timeout: 5))
+    XCTAssertFalse(item("modelPackPicker").exists)
+    XCTAssertTrue(item("resources.translators").exists)
+    XCTAssertFalse(item("resources.provider").exists)
+    XCTAssertFalse(app.staticTexts["Qwen3.5 4B"].exists)
+    save("models")
+    tap(item("resources.translators"))
+    XCTAssertTrue(item("resources.provider").waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Tencent Hy-MT3 1.8B"].exists)
+    XCTAssertTrue(app.staticTexts["Qwen3.5 0.8B"].exists)
+    XCTAssertTrue(app.staticTexts["Qwen3.5 2B"].exists)
+    XCTAssertTrue(app.staticTexts["Qwen3.5 4B"].exists)
+    save("translation-models")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    tap(item("resources.advanced"))
+    XCTAssertTrue(item("promptCacheLimit").waitForExistence(timeout: 5))
+    XCTAssertFalse(item("modelPackPicker").exists)
+    save("models-advanced")
+  }
+
+  func testSubtitlesShortcut() {
+    start(language: "ja", dark: true)
+    tap(app.buttons["設定"].firstMatch)
+    tap(item("settings.subtitles"))
+    XCTAssertTrue(item("overlap.default").waitForExistence(timeout: 5))
+    XCTAssertFalse(item("subtitles.speakers").exists)
+    save("subtitle-settings-ja")
+    tap(item("subtitles.resources"))
+    XCTAssertTrue(item("resources.installed").waitForExistence(timeout: 5))
+    save("shortcut-ja")
+  }
+
+  func testExploreAddress() {
+    start(language: "en", dark: true)
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    save("explore-en")
+    tap(field)
+    field.typeText("https:///")
+    tap(item("browser.go"))
+    XCTAssertTrue(field.exists)
+    save("invalid-address-en")
+  }
+
+  func testPlaybackHistoryAndFilmPolicy() async throws {
+    start(language: "en", movie: try await TestMovie.make())
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
+    tap(item("subtitles.more"))
+    tap(app.buttons["Subtitle settings for this video"].firstMatch)
+    XCTAssertTrue(app.buttons["Use global setting (currently off)"].firstMatch.waitForExistence(timeout: 4))
+    tap(app.buttons["Always off"].firstMatch)
+    save("film-policy")
+  }
+
+  func testPlaybackHistoryList() {
+    start(language: "en")
+    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Playback history"].firstMatch)
+    XCTAssertTrue(app.staticTexts["No playback history"].firstMatch.waitForExistence(timeout: 5))
+    save("playback-history")
+  }
+
+  func testCaptionMenu() async throws {
+    start(movie: try await TestMovie.make())
+    let harbor = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch
+    tap(harbor)
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+    save("player")
+    if item("player.playPause").exists { item("player.playPause").tap() }
+    // Search pins the test row while the picture and playhead continue.
+    let search = app.textFields["subtitles.search"].firstMatch
+    tap(search)
+    search.typeText("55\n")
+    let menu = item("subtitles.rowMenu.55")
+    tap(menu)
+    XCTAssertTrue(app.buttons["重新翻译这一句"].firstMatch.waitForExistence(timeout: 3))
+    XCTAssertTrue(app.buttons["重新生成这一句"].firstMatch.exists)
+    save("cue-actions")
+    tap(app.buttons["重新生成这一句"].firstMatch)
+    XCTAssertTrue(app.buttons["取消"].firstMatch.waitForExistence(timeout: 4))
+    XCTAssertFalse(item("overlap.once").exists)
+    tap(app.buttons["取消"].firstMatch)
+    tap(menu)
+    tap(app.buttons["清除此句译文"].firstMatch)
+    tap(app.alerts.buttons["清除"].firstMatch)
+    tap(menu)
+    tap(app.buttons["撤销译文修改"].firstMatch)
+    tap(item("subtitles.current"))
+    XCTAssertTrue(item("subtitles.restoreSearch").waitForExistence(timeout: 3))
+    XCTAssertTrue(item("subtitles.more").exists)
+  }
+
+  func testInlineControlsAndDownloads() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en")
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    let web = app.webViews.firstMatch
+    XCTAssertTrue(web.buttons["Download"].firstMatch.waitForExistence(timeout: 25))
+    let action = web.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Subtitles", "CC"])).firstMatch
+    XCTAssertTrue(action.exists)
+    let play = web.buttons["Play or pause"].firstMatch
+    XCTAssertTrue(play.exists)
+    tap(item("browser.tabs"))
+    XCTAssertTrue(app.buttons["Close tab"].firstMatch.waitForExistence(timeout: 5))
+    tap(app.buttons["Done"].firstMatch)
+    tap(item("browser.more"))
+    tap(item("browser.downloads"))
+    tap(app.buttons["Done"].firstMatch)
+    XCTAssertTrue(action.waitForExistence(timeout: 6))
+    tap(action)
+    XCTAssertTrue(web.exists)
+    XCTAssertFalse(item("subtitles.more").exists)
+    tap(web.buttons["More"].firstMatch)
+    XCTAssertTrue(web.buttons["Fit"].firstMatch.waitForExistence(timeout: 4))
+    tap(web.buttons["Fit"].firstMatch)
+    XCTAssertTrue(web.exists)
+    tap(web.buttons["Full screen"].firstMatch)
+    XCTAssertTrue(web.buttons["Exit full screen"].firstMatch.waitForExistence(timeout: 6))
+    XCTAssertTrue(web.buttons["Playback speed"].firstMatch.exists)
+    tap(web.buttons["Exit full screen"].firstMatch)
+    XCTAssertTrue(item("browser.tabs").waitForExistence(timeout: 6))
+    XCTAssertFalse(app.alerts.firstMatch.exists)
+    tap(web.buttons["More"].firstMatch)
+    tap(web.buttons["Generate while watching"].firstMatch)
+    tap(app.alerts.buttons["Cancel"].firstMatch)
+    XCTAssertTrue(web.exists)
+    XCTAssertFalse(item("subtitles.more").exists)
+  }
+
+  func testSearchEngineSheet() {
+    start(language: "en")
+    tap(app.buttons["Settings"].firstMatch)
+    tap(item("settings.browser"))
+    XCTAssertTrue(app.switches["Show tabs in Explore"].firstMatch.waitForExistence(timeout: 6))
+    tap(item("settings.engine"))
+    XCTAssertTrue(app.buttons["Yandex"].firstMatch.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["DuckDuckGo"].firstMatch.exists)
+    tap(app.buttons["Cancel"].firstMatch)
+    XCTAssertTrue(item("settings.engine").waitForExistence(timeout: 5))
+  }
+
+  func testUserscriptSettings() {
+    start(language: "en")
+    tap(app.buttons["Settings"].firstMatch)
+    tap(item("settings.browser"))
+    tap(app.buttons["Userscripts"].firstMatch)
+    tap(app.buttons["New script"].firstMatch)
+    XCTAssertTrue(app.textViews["JavaScript code"].firstMatch.waitForExistence(timeout: 5))
+    save("userscript-editor")
+  }
+
+  func testDiscoveredSubtitleResource() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en")
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    XCTAssertTrue(app.buttons["Download"].firstMatch.waitForExistence(timeout: 10))
+    tap(item("browser.videos"))
+    let track = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "fixture.vtt")).firstMatch
+    XCTAssertTrue(track.waitForExistence(timeout: 8))
+    XCTAssertTrue(track.label.contains("Fixture captions"))
+    XCTAssertTrue(app.buttons["Copy link"].firstMatch.exists)
+    save("detected-resources")
+  }
+
+  func testBrowserBarFollowsScroll() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en")
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    let web = app.webViews.firstMatch
+    XCTAssertTrue(web.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 10))
+    let download = app.buttons["Download"].firstMatch
+    XCTAssertTrue(download.waitForExistence(timeout: 6))
+    XCTAssertGreaterThan(download.frame.midX, app.frame.midX)
+    XCTAssertTrue(web.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Subtitles", "CC"])).firstMatch.exists)
+    save("browser")
+    XCTAssertTrue(web.buttons["Skip ad"].firstMatch.exists)
+    tap(item("browser.more"))
+    tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Block ads and pop-ups")).firstMatch)
+    XCTAssertTrue(web.buttons["Skipped"].firstMatch.waitForExistence(timeout: 6))
+    XCTAssertFalse(web.staticTexts["Advertisement"].firstMatch.exists)
+    tap(item("browser.more"))
+    tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Block ads and pop-ups")).firstMatch)
+    XCTAssertTrue(web.staticTexts["Advertisement"].firstMatch.waitForExistence(timeout: 6))
+    web.swipeUp()
+    XCTAssertTrue(item("browser.expand").waitForExistence(timeout: 6))
+    XCTAssertFalse(item("browser.more").exists)
+    save("browser-small")
+    web.swipeDown()
+    XCTAssertTrue(item("browser.edit").waitForExistence(timeout: 6))
+    tap(item("browser.close"))
+    XCTAssertTrue(field.waitForExistence(timeout: 6))
+  }
+
+  private func openProvider() {
+    tap(app.buttons["Settings"].firstMatch)
+    tap(item("settings.models"))
+    tap(item("resources.translators"))
+    tap(item("resources.provider"))
+    XCTAssertTrue(item("cloud.apiKey").waitForExistence(timeout: 5))
+  }
+
+  func testCloudRequiresConsent() {
+    start(language: "en", dark: true, arguments: ["-mockCloud"])
+    openProvider()
+    XCTAssertFalse(item("cloud.save").isEnabled)
+    XCTAssertFalse(item("cloud.test").isEnabled)
+    save("provider")
+    tap(item("cloud.options"))
+    XCTAssertTrue(item("cloud.concurrency").waitForExistence(timeout: 6))
+    XCTAssertFalse(item("cloud.context").exists)
+    XCTAssertFalse(item("cloud.prompt").exists)
+    for id in ["cloud.retries", "cloud.thinking", "cloud.extra"] {
+      XCTAssertTrue(item(id).exists, id)
+    }
+    save("provider-options")
+  }
+
+  func testMockTranslationResumeAndFinish() async throws {
+    start(language: "en", movie: try await TestMovie.make(), arguments: ["-mockCloud", "-untranslatedMovie"])
+    openProvider()
+    let key = app.secureTextFields["cloud.apiKey"].firstMatch
+    tap(key)
+    key.typeText("fixture")
+    tap(item("cloud.save"))
+    XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4))
+    save("provider-consent")
+    tap(app.alerts.buttons["Confirm"].firstMatch)
+    XCTAssertTrue(item("cloud.delete").waitForExistence(timeout: 6))
+    tap(app.buttons["Library"].firstMatch)
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
+    XCTAssertTrue(item("subtitles.translate").waitForExistence(timeout: 5))
+    if item("player.playPause").exists { item("player.playPause").tap() }
+    tap(item("subtitles.translate"))
+    XCTAssertTrue(item("subtitles.progress").waitForExistence(timeout: 6))
+    save("translation-progress")
+    tap(item("subtitles.stop"))
+    XCTAssertTrue(item("subtitles.translate").waitForExistence(timeout: 8))
+    save("translation-paused")
+    tap(item("subtitles.translate"))
+    XCTAssertTrue(app.staticTexts["60 of 60 lines"].firstMatch.waitForExistence(timeout: 16))
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mock translation")).firstMatch.exists)
+    save("translation-complete")
+  }
+
+  func testCompatibleModelsDoNotEnableTranslation() {
+    start(language: "en", arguments: ["-mockCloud"])
+    openProvider()
+    XCTAssertFalse(item("cloud.models").exists)
+    tap(item("cloud.provider"))
+    tap(app.buttons["OpenAI-compatible"].firstMatch)
+    let address = app.textFields["cloud.endpoint"].firstMatch
+    tap(address)
+    address.typeText("https://service.invalid/v1")
+    let key = app.secureTextFields["cloud.apiKey"].firstMatch
+    tap(key)
+    key.typeText("fixture")
+    tap(item("cloud.models"))
+    tap(app.alerts.buttons["Fetch models"].firstMatch)
+    tap(item("cloud.modelChoice.0"))
+    let chosen = app.textFields["cloud.model"].firstMatch
+    XCTAssertTrue(chosen.waitForExistence(timeout: 6))
+    XCTAssertEqual(chosen.value as? String, "fixture-chat")
+    XCTAssertFalse(item("cloud.delete").exists)
+    XCTAssertTrue(item("cloud.save").isEnabled)
+  }
+
+  func testPlayerControlsAndPlacement() async throws {
+    start(language: "en", movie: try await TestMovie.make())
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
+    let surface = item("player.surface")
+    XCTAssertTrue(surface.waitForExistence(timeout: 8))
+    let pause = item("player.playPause")
+    if !pause.exists {
+      surface.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.3)).tap()
+    }
+    tap(pause)
+    XCTAssertTrue(item("player.timeline").waitForExistence(timeout: 5))
+    let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.32))
+    let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.32))
+    let previous = item("player.timeline").value as? String
+    start.press(forDuration: 0.05, thenDragTo: end)
+    XCTAssertNotEqual(item("player.timeline").value as? String, previous)
+    tap(item("player.fullscreen"))
+    XCTAssertTrue(item("player.more").waitForExistence(timeout: 6))
+    save("fullscreen")
+    if item("player.lockRotation").exists {
+      tap(item("player.lockRotation"))
+      tap(item("player.lockRotation"))
+    }
+    tap(item("player.more"))
+    XCTAssertTrue(item("player.speed").waitForExistence(timeout: 5))
+    XCTAssertTrue(item("player.holdSpeed").exists)
+    save("drawer")
+    tap(item("player.speed"))
+    tap(app.buttons["1.5×"].firstMatch)
+    XCTAssertTrue(item("player.ratio").waitForExistence(timeout: 4))
+    tap(item("player.ratio"))
+    tap(app.buttons["4:3"].firstMatch)
+    let zoom = app.sliders["player.zoom"].firstMatch
+    XCTAssertTrue(zoom.waitForExistence(timeout: 5))
+    zoom.adjust(toNormalizedSliderPosition: 0.55)
+    tap(item("player.resetZoom"))
+    let adjust = item("player.adjustBox")
+    if !adjust.isHittable { item("player.ratio").swipeUp() }
+    tap(adjust)
+    let box = item("player.box")
+    XCTAssertTrue(box.waitForExistence(timeout: 4))
+    let before = box.frame
+    let center = box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    center.press(forDuration: 0.15, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -45)))
+    XCTAssertLessThan(box.frame.midY, before.midY - 8)
+    let resize = item("player.resizeBox")
+    XCTAssertTrue(resize.exists)
+    let grip = resize.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    grip.press(forDuration: 0.15, thenDragTo: grip.withOffset(CGVector(dx: -65, dy: -24)))
+    XCTAssertLessThan(box.frame.width, before.width - 10)
+    save("subtitle-adjustment")
+    tap(item("player.resetBox"))
+    XCTAssertEqual(box.frame.midY, before.midY, accuracy: 3)
+    tap(item("player.lockBox"))
+    XCTAssertFalse(resize.exists)
+    tap(item("player.fullscreen"))
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+  }
+
+  func testOverlappingCaptionsAtLargeSize() async throws {
+    start(movie: try await TestMovie.make(), arguments: ["-overlapTest", "-font", "30"])
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
+    XCTAssertTrue(item("player.surface").waitForExistence(timeout: 8))
+    if item("player.playPause").exists { item("player.playPause").tap() }
+    XCTAssertTrue(item("subtitles.row.1").waitForExistence(timeout: 8))
+    XCTAssertTrue(item("subtitles.row.2").exists)
+    save("two-captions")
+  }
+}

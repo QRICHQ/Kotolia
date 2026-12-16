@@ -1,0 +1,36 @@
+# OS & Editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+*.iml
+
+# Local builds and tool configuration
+build/
+/android/local.properties
+/android/.gradle/
+/android/.kotlin/
+/android/app/.cxx/
+/android/app/release/
+/android/app/debug/
+/ios/Kotolia.xcodeproj/
+DerivedData/
+xcuserdata/
+
+# Local media / models / scratch
+*.gguf
+*.onnx
+*.mp4
+*.mkv
+*.ts
+*.pcm
+*.wav
+.cache/
+
+# Local documentation and private repositories
+/.private/
+/docs
+
+# Browser test dependencies
+/node_modules/

@@ -1,0 +1,24 @@
+package com.siulyn.kotolia.shared
+
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.s
+
+@Composable
+internal fun RenameDialog(store: LibraryStore, item: RowData, bookmark: Boolean, close: () -> Unit) {
+    var name by remember(item.s("id")) { mutableStateOf(item.s("title")) }
+    AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.rename)) },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+        confirmButton = {
+            TextButton({
+                store.change(if (bookmark) "renameBookmark" else "renameMedia",
+                    "id" to item.s("id"), "name" to name.trim())
+                close()
+            }, enabled = name.isNotBlank() && name.toByteArray().size <= 4096) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } })
+}

@@ -1,0 +1,52 @@
+package com.siulyn.kotolia.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.shared.Group
+import com.siulyn.kotolia.subtitles.rememberStopCaptions
+
+/** Mirror ongoing work here, without drawing controls over unrelated screens. */
+@Composable
+internal fun ActiveTasks(store: LibraryStore) {
+    val video = store.saving?.takeUnless { it.completed }
+    if (store.busy.isEmpty() && video == null) return
+    Group {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.task_progress), style = MaterialTheme.typography.titleMedium)
+            if (store.busy.isNotEmpty()) {
+                val pack = store.packDownload?.takeUnless { it.paused }
+                val label = if (store.stopping) stringResource(R.string.stopping_task)
+                else if (pack != null && !pack.verifying)
+                    stringResource(R.string.model_progress, (pack.fraction * 100).toInt()) else store.busy
+                TaskRow(label, pack?.fraction?.toFloat() ?: store.progress, pack != null,
+                    !store.stopping && pack?.verifying != true, rememberStopCaptions(store))
+            }
+            if (video != null) {
+                TaskRow(stringResource(R.string.video_progress, store.downloadPercent),
+                    store.downloadPercent / 100f, true, !video.finalizing) { video.worker?.cancel() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskRow(label: String, fraction: Float, pause: Boolean, enabled: Boolean, action: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            if (fraction > 0) LinearProgressIndicator(
+                progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            else LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        TextButton(action, enabled = enabled) {
+            Text(stringResource(if (pause) R.string.pause else R.string.stop))
+        }
+    }
+}

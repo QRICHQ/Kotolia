@@ -1,0 +1,168 @@
+package com.siulyn.kotolia.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.models.*
+import com.siulyn.kotolia.shared.Confirm
+import com.siulyn.kotolia.shared.Group
+import com.siulyn.kotolia.shared.sizeText
+import androidx.compose.ui.platform.testTag
+
+@Composable
+private fun targets() = linkedMapOf(
+    "zh-CN" to stringResource(R.string.chinese_simplified),
+    "zh-TW" to stringResource(R.string.chinese_traditional),
+    "ja" to stringResource(R.string.target_japanese),
+    "en" to stringResource(R.string.target_english),
+)
+
+@Composable
+private fun displayModes() = linkedMapOf(
+    "bilingual" to stringResource(R.string.bilingual),
+    "original" to stringResource(R.string.original),
+    "translation" to stringResource(R.string.translation),
+)
+
+@Composable
+internal fun subtitleSummary(store: LibraryStore): String {
+    ObserveSettings(store)
+    val creation = stringResource(if (store.autoPlayback) R.string.auto_captions else R.string.manual_generation)
+    return if (store.translateOnOpen)
+        stringResource(R.string.subtitle_target_summary, creation, targets()[store.target].orEmpty())
+    else creation
+}
+
+@Composable
+internal fun SubtitleSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
+    SettingsColumn {
+        Group {
+            BooleanPreference(store, "autoPlayback", R.string.create_subtitles_during_playback)
+            if (store.supportsTranslation) {
+                BooleanPreference(store, "autoTranslate", R.string.translate_foreign_subtitles)
+                Preference(store, stringResource(R.string.translate_to), "target", targets())
+            }
+            Preference(
+                store, stringResource(R.string.video_language), "language",
+                linkedMapOf(
+                    "auto" to stringResource(R.string.detect_automatically),
+                    "ja" to stringResource(R.string.japanese), "en" to stringResource(R.string.english),
+                ),
+            )
+            SettingsFootnote(stringResource(
+                if (store.supportsTranslation) R.string.auto_subtitle_hint else R.string.requires_64_bit
+            ))
+        }
+        Group {
+            SettingsLink(SettingsPage.Display, displayModes()[store.prefs.getString("subtitleMode", "bilingual")], open = open)
+            if (store.supportsTranslation) SettingsLink(SettingsPage.Translation, open = open)
+            val cloud = store.cloud.profile?.takeIf { store.cloud.enabled }
+            val services = when {
+                cloud != null -> stringResource(R.string.recognition_cloud_translation, cloud.name)
+                store.models.isEmpty() -> null
+                store.supportsLocalTranslation -> stringResource(R.string.recognition_local_translation)
+                else -> stringResource(R.string.recognition_only)
+            }
+            SettingsLink(SettingsPage.Models, services, open = open, title = R.string.recognition_translation_services)
+        }
+        VoiceprintStorage(store)
+    }
+}
+
+private fun voiceSize(bytes: Long): String = when {
+    bytes < 1000 -> "$bytes B"
+    bytes < 1000000 -> "%.1f KB".format(bytes / 1000.0)
+    else -> sizeText(bytes)
+}
+
+@Composable
+private fun VoiceprintStorage(store: LibraryStore) {
+    var clearVoices by remember { mutableStateOf(false) }
+    var usage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(store, refresh, store.busy.isEmpty()) {
+        if (store.busy.isEmpty()) {
+            try {
+                val result = store.request("voiceprintUsage")
+                usage = result.getLong("vectorBytes") to result.getLong("allocatedBytes")
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                usage = null
+            }
+        }
+    }
+    Group {
+        BooleanPreference(store, SPLIT_OVERLAP, R.string.default_overlap, default = false)
+        SettingsFootnote(stringResource(R.string.overlap_hint))
+    }
+    if ((usage?.first ?: 0L) > 0L) Group {
+        TextButton(
+            { clearVoices = true }, enabled = store.busy.isEmpty() && usage?.first != 0L,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("speakers.clear"),
+        ) {
+            Text(stringResource(R.string.clear_voiceprints), Modifier.weight(1f))
+            Text(usage?.let { voiceSize(it.first) } ?: "—", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        usage?.let { SettingsFootnote(stringResource(R.string.voice_database_usage, voiceSize(it.second))) }
+    }
+    if (clearVoices) Confirm(
+        stringResource(R.string.clear_voiceprints_title), stringResource(R.string.voiceprints_detail),
+        stringResource(R.string.clear), { clearVoices = false },
+    ) {
+        store.launch {
+            if (store.busy.isNotEmpty()) return@launch
+            store.request("clearVoiceprints")
+            refresh++
+            store.note = store.message(R.string.voiceprints_removed)
+        }
+    }
+}
+
+@Composable
+internal fun DisplaySettings(store: LibraryStore) {
+    var mode by remember { mutableStateOf(store.prefs.getString("subtitleMode", "bilingual")!!) }
+    var font by remember { mutableIntStateOf(store.prefs.getString("font", "16")!!.toIntOrNull() ?: 16) }
+    SettingsColumn {
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFF16253E), RoundedCornerShape(20.dp)).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (mode != "original") Text(stringResource(R.string.caption_preview), fontSize = font.sp,
+                lineHeight = (font + 6).sp, color = Color.White, textAlign = TextAlign.Center)
+            if (mode != "translation") Text(stringResource(R.string.caption_preview_source), fontSize = font.sp,
+                lineHeight = (font + 6).sp, color = Color.White, textAlign = TextAlign.Center)
+        }
+        Group {
+            ChoiceRow(stringResource(R.string.default_display), displayModes(), mode) { next ->
+                mode = next
+                store.prefs.edit { putString("subtitleMode", next) }
+            }
+            if (mode == "original") SettingsFootnote(stringResource(R.string.original_mode_hint))
+            ChoiceRow(
+                stringResource(R.string.subtitle_size), linkedMapOf(
+                    "16" to stringResource(R.string.standard), "20" to stringResource(R.string.large),
+                    "24" to stringResource(R.string.extra_large),
+                ), font.toString(),
+            ) { next ->
+                font = next.toInt()
+                store.prefs.edit { putString("font", next) }
+            }
+            BooleanPreference(store, "follow", R.string.follow_the_current_subtitle)
+        }
+    }
+}

@@ -1,0 +1,9 @@
+<resources>
+    <string name="legacy_dark" translatable="false">"深色"</string>
+    <string name="legacy_light" translatable="false">"浅色"</string>
+    <string name="legacy_speaker" translatable="false">"说话人 "</string>
+    <string name="legacy_edited" translatable="false">"手动编辑"</string>
+    <string name="legacy_imported" translatable="false">"导入字幕"</string>
+    <string name="language_chinese_native" translatable="false">"简体中文"</string>
+    <string name="language_japanese_native" translatable="false">"日本語"</string>
+</resources>

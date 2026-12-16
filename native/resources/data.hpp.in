@@ -1,0 +1,4 @@
+#pragma once
+constexpr auto schema = R"kotolia(@schema@)kotolia";
+constexpr auto manifest = R"kotolia(@manifest@)kotolia";
+constexpr auto translation_templates = R"kotolia(@prompts@)kotolia";

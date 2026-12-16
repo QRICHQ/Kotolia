@@ -1,0 +1,11 @@
+{
+  "name": "kotolia-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node native/tests/userscripts.cjs && node native/tests/web_media.cjs && node native/tests/web_inline.cjs",
+    "install-browser": "playwright install chromium --only-shell"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

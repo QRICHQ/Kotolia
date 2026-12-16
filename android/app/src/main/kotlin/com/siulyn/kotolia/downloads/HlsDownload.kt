@@ -1,0 +1,105 @@
+package com.siulyn.kotolia.downloads
+
+import androidx.compose.runtime.*
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.core.UserFailure
+import com.siulyn.kotolia.core.checkForUser
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.list
+import com.siulyn.kotolia.core.s
+import java.io.File
+import java.net.URL
+import kotlinx.coroutines.*
+
+internal suspend fun LibraryStore.downloadHls(link: String, target: File, preview: PlaybackDownload) =
+    withContext(Dispatchers.IO) {
+        var base = URL(link)
+        fun resolve(item: String, parent: URL = base): URL {
+            val url = URL(parent, item)
+            checkForUser(
+                item.isNotEmpty() &&
+                    url.userInfo == null &&
+                    (url.protocol == "https" || parent.protocol == "http" && url.protocol == "http")
+            ) {
+                message(R.string.invalid_video_segment_url)
+            }
+            return url
+        }
+        val manifest = File(target.path + ".m3u8")
+        val pieces = File(target.path + ".parts")
+        val marker = File(pieces, "playlist")
+        var audio: URL? = null
+        repeat(4) {
+            transfer(base.toString(), manifest, limit = 8L * 1024 * 1024, video = preview)
+            val plan = request("playlist", "content" to manifest.readText())
+            manifest.delete()
+            val next = plan.list("variants").firstOrNull()
+            if (next != null) {
+                if (next.s("audio").isNotEmpty()) audio = resolve(next.s("audio"))
+                base = resolve(next.s("url"))
+                return@repeat
+            }
+            audio?.let { source ->
+                transfer(source.toString(), manifest, limit = 8L * 1024 * 1024, video = preview)
+                val separate = request("playlist", "content" to manifest.readText())
+                manifest.delete()
+                val parts = plan.getJSONArray("parts")
+                plan
+                    .put("split", parts.length())
+                    .put("audioFragmented", separate.getBoolean("fragmented"))
+                for (part in separate.list("parts")) {
+                    for (key in listOf("url", "key")) if (part.s(key).isNotEmpty())
+                        part.put(key, resolve(part.s(key), source).toString())
+                    parts.put(part)
+                }
+            }
+            val snapshot = fingerprint(base.toString() + "\n" + plan)
+            if (!marker.exists() || marker.readText() != snapshot) {
+                pieces.deleteRecursively()
+                pieces.mkdirs()
+                marker.writeText(snapshot)
+            }
+            val parts = plan.list("parts")
+            try {
+                plan.put("nested", true)
+                preview.count = parts.size
+                preview.begin(this@downloadHls, "plan" to plan)
+                var order = preview.next(this@downloadHls)
+                val keys = mutableMapOf<String, File>()
+                for (n in parts.indices) {
+                    ensureActive()
+                    val index = order.getInt("index")
+                    val part = parts[index]
+                    val saved = File(pieces, index.toString())
+                    if (!saved.isFile) {
+                        val tmp = File(pieces, "$index.tmp")
+                        transfer(resolve(part.s("url")).toString(), tmp, limit = 64L * 1024 * 1024, video = preview)
+                        check(tmp.renameTo(saved))
+                    }
+                    if (part.s("key").isNotEmpty()) {
+                        val url = resolve(part.s("key")).toString()
+                        val dest = File(saved.path + ".key")
+                        val cached = keys[url]
+                        if (cached == null) {
+                            transfer(url, dest, 16, video = preview)
+                            keys[url] = dest
+                        } else dest.writeBytes(cached.readBytes())
+                    }
+                    order = preview.next(this@downloadHls, index)
+                    preview.bytes += saved.length()
+                    preview.segments = n + 1
+                    downloadPercent = (n + 1) * 100 / parts.size
+                }
+                ensureActive()
+                preview.finalizing = true
+                request("merge", "id" to target.name, "plan" to plan, "preview" to true)
+            } finally {
+                for (i in parts.indices) {
+                    File(pieces, "$i.key").delete()
+                    File(pieces, "$i.key.resume").delete()
+                }
+            }
+            return@withContext
+        }
+        throw UserFailure(message(R.string.too_many_nested_playlists))
+    }

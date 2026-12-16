@@ -1,0 +1,284 @@
+import SwiftUI
+import WebKit
+
+@MainActor
+final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate {
+  @Published private(set) var current: URL
+  @Published var compact = false
+  @Published var videos = [URL]()
+  @Published var failed = false
+  @Published var info: Record = [:]
+  let web: WKWebView = {
+    let config = WKWebViewConfiguration()
+    config.allowsInlineMediaPlayback = true
+    return WKWebView(frame: .zero, configuration: config)
+  }()
+  private let scanner = Bundle.main.url(forResource: "media", withExtension: "js")
+    .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+  private let inlinePlayer = Bundle.main.url(forResource: "inline", withExtension: "js")
+    .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "undefined"
+  @Published var captionPrompt: URL?
+  private var addedSource: URL?
+  private var addedID = ""
+  private var ticket = UUID().uuidString
+  private weak var store: LibraryStore?
+  private var scroll = BrowserScroll()
+  private var generation = 0
+  private var protected = false
+  private var suspended = false
+  var restoredHistory: Any?
+
+  init(initial: URL) {
+    current = initial
+    super.init()
+  }
+
+  func showControls() {
+    scroll.reset()
+    compact = false
+  }
+
+  func visit(_ url: URL) {
+    showControls()
+    guard current != url || failed else { return }
+    current = url
+    web.load(URLRequest(url: url))
+  }
+
+  func start(_ store: LibraryStore) {
+    if suspended {
+      web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+      suspended = false
+    }
+    guard self.store == nil else { return }
+    self.store = store
+    web.isFindInteractionEnabled = true
+    web.navigationDelegate = self
+    web.uiDelegate = self
+    web.scrollView.delegate = self
+    web.allowsBackForwardNavigationGestures = true
+    Task {
+      let loader = await Task.detached { UserScript.loader() }.value
+      guard self.store != nil else { return }
+      if let loader {
+        web.configuration.userContentController.addUserScript(
+          WKUserScript(source: loader, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+      }
+      if let restoredHistory {
+        web.interactionState = restoredHistory
+        self.restoredHistory = nil
+        if let item = web.backForwardList.currentItem { web.go(to: item); return }
+      }
+      web.load(URLRequest(url: current))
+    }
+  }
+
+  func suspendForPlayer() {
+    guard !suspended else { return }
+    suspended = true
+    web.pauseAllMediaPlayback(completionHandler: nil)
+    web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+  }
+
+  func close() { store?.selectTab(nil) }
+
+  func park() {
+    generation += 1
+    captionPrompt = nil
+    if let store, store.browser === self, !store.webCaptionSource.isEmpty { store.close() }
+    suspendForPlayer()
+    showControls()
+  }
+
+  func releaseWebView() {
+    generation += 1
+    web.uiDelegate = nil
+    web.navigationDelegate = nil
+    web.scrollView.delegate = nil
+    web.stopLoading()
+    web.pauseAllMediaPlayback(completionHandler: nil)
+    store = nil
+  }
+  func webView(_ webView: WKWebView, contextMenuConfigurationFor element: WKContextMenuElementInfo,
+               completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+    guard let url = element.linkURL, (try? webURL(url.absoluteString)) != nil else {
+      completionHandler(nil)
+      return
+    }
+    completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] actions in
+      let open = UIAction(title: AppLanguage.text("Open in new tab"), image: UIImage(systemName: "plus.square")) { _ in
+        self?.store?.openTab(url)
+      }
+      let background = UIAction(title: AppLanguage.text("Open in background"), image: UIImage(systemName: "square.on.square")) { _ in
+        self?.store?.openTab(url, background: true)
+      }
+      return UIMenu(children: [open, background] + actions)
+    })
+  }
+
+  func webView(
+    _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    guard let url = action.request.url, (try? webURL(url.absoluteString)) != nil else {
+      decisionHandler(.cancel)
+      return
+    }
+    if action.targetFrame == nil {
+      if !UserDefaults.standard.bool(forKey: "blockAds") { web.load(action.request) }
+      decisionHandler(.cancel)
+    } else {
+      decisionHandler(.allow)
+    }
+  }
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    Diagnostics.event("browser.started")
+    generation += 1
+    captionPrompt = nil
+    if let store, store.browser === self, !store.webCaptionSource.isEmpty { store.close() }
+    showControls()
+    ticket = UUID().uuidString
+    protected = false
+    failed = false
+    videos = []
+    info = [:]
+  }
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    guard let link = web.url else { return }
+    Diagnostics.event("browser.loaded")
+    current = link
+    store?.updateTab(self)
+    Task { await SiteIcons.capture(webView, link) }
+    store?.change("visit", ["url": link.absoluteString, "title": web.title ?? link.host ?? AppLanguage.text("Web page")])
+  }
+  func webView(
+    _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+    withError error: Error
+  ) {
+    if (error as NSError).code != NSURLErrorCancelled {
+      Diagnostics.event("browser.failed", code: (error as NSError).code)
+      failed = true
+    }
+  }
+  func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+    scroll.reset()
+    updateScroll(scrollView)
+  }
+
+  func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    guard scrollView.isDragging || scrollView.isDecelerating else { return }
+    updateScroll(scrollView)
+  }
+
+  private func updateScroll(_ view: UIScrollView) {
+    let inset = view.adjustedContentInset
+    let limit = view.contentSize.height + inset.top + inset.bottom - view.bounds.height
+    let value = scroll.update(position: view.contentOffset.y + inset.top, limit: limit,
+                              size: view.bounds.size, compact: compact)
+    if compact != value { compact = value }
+  }
+
+  func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
+    showControls()
+  }
+  func scan(_ action: String = "", rate: Double? = nil) async {
+    guard store?.browser === self else { return }
+    let epoch = generation
+    guard !suspended, !web.isLoading, let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
+    let script = action.isEmpty ? AdapterScripts.script(for: host) : ""
+    var args: Record = ["blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
+                        "fastLabel": AppLanguage.text("Fast-forwarding"),
+                        "playLabel": AppLanguage.text("Playing"),
+                        "holdSpeed": PlaybackSpeed.hold(UserDefaults.standard.double(forKey: "holdSpeed"))]
+    if action.isEmpty && UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
+      let saved = store?.media.contains {
+        (!$0.s("url").isEmpty && $0.s("url") == info.s("source")) ||
+          (addedSource == activeVideo && $0.identifier == addedID)
+      } ?? false
+      args["ui"] = ["ticket": ticket, "hold": args["holdSpeed"] ?? 3,
+        "add": AppLanguage.text("Add to library"), "savedLabel": AppLanguage.text("Saved to library"), "saved": saved,
+        "active": !(store?.webCaptionSource.isEmpty ?? true), "generate": AppLanguage.text("Generate while watching"),
+        "stop": AppLanguage.text("Stop"), "apply": AppLanguage.text("Apply"), "exit": AppLanguage.text("Exit full screen"),
+        "swipe": UserDefaults.standard.object(forKey: "swipeToSeek") as? Bool ?? true,
+        "play": AppLanguage.text("Play or pause"), "sound": AppLanguage.text("Mute"),
+        "unmute": AppLanguage.text("Unmute"), "download": AppLanguage.text("Download"),
+        "position": AppLanguage.text("Playback position"), "rate": AppLanguage.text("Playback speed"),
+        "cc": AppLanguage.text("Subtitles"), "full": AppLanguage.text("Full screen"),
+        "settings": AppLanguage.text("Playback settings"), "close": AppLanguage.text("Close"),
+        "ratio": AppLanguage.text("Aspect ratio"), "longRate": AppLanguage.text("Long-press speed"),
+        "zoom": AppLanguage.text("Zoom"), "reset": AppLanguage.text("Reset"),
+        "back": AppLanguage.text("Back 10 seconds"), "forward": AppLanguage.text("Forward 10 seconds"),
+        "off": AppLanguage.text("Off"),
+        "more": AppLanguage.text("More"), "empty": AppLanguage.text("No subtitles on this video"),
+        "fit": AppLanguage.text("Fit"), "fill": AppLanguage.text("Fill"), "stretch": AppLanguage.text("Stretch")] as Record
+    }
+    if let rate { args["rate"] = rate }
+    guard let json = try? JSONSerialization.data(withJSONObject: args),
+          let result = try? await web.evaluateJavaScript(scanner + "(" + String(decoding: json, as: UTF8.self) + "," + inlinePlayer + ")") as? Record,
+          generation == epoch else { return }
+    if result.n("rateError") == 1 { store?.note = AppLanguage.text("This player doesn’t support that speed.") }
+    guard action.isEmpty else { return }
+    protected = protected || result.n("blocked") == 1
+    if protected || result.n("inlineControls") != 1 || result.s("source") != captionPrompt?.absoluteString { captionPrompt = nil }
+    if let store, store.browser === self, !store.webCaptionSource.isEmpty,
+       protected || result.n("inlineControls") != 1 || store.webCaptionSource != result.s("source") { store.close() }
+    if protected { videos = []; info = result; info["subtitles"] = []; info["blocked"] = 1; return }
+    info = result
+    let found = (result["links"] as? [String] ?? []).compactMap { link -> URL? in
+      guard link.count < 8192, let url = try? webURL(link), url.isVideo else { return nil }
+      return url
+    }
+    var seen = Set<URL>()
+    videos = Array((found + (script.isEmpty ? videos : [])).filter { seen.insert($0).inserted }.prefix(32))
+    if let intent = result["inlineIntent"] as? Record, intent.s("ticket") == ticket,
+       let video = activeVideo, intent.s("source") == video.absoluteString,
+       UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
+      let name = intent.s("name")
+      if name == "generate", store?.selected == nil { captionPrompt = video }
+      if name == "stop", store?.webCaptionSource == video.absoluteString { store?.close() }
+      if name == "save", let store, result.n("duration") > 0, result.n("liveStream") == 0 {
+        let title = web.title ?? host
+        let page = current.absoluteString
+        store.launch {
+          let id = try await Core.call("add", ["url":video.absoluteString, "title":title, "page":page,
+              "videoKey":result.s("videoKey"), "playOnly":true]).identifier
+          _ = try await Core.call("saveMedia", ["id":id])
+          let encoded = intent.s("cover")
+          let data = !encoded.isEmpty && encoded.utf8.count <= 256000 ? Data(base64Encoded: encoded) : nil
+          _ = await CoverFiles.save(id, data: data, time: intent.n("time"))
+          store.coverRevision += 1
+          if result.n("time") > 0 {
+            _ = try await Core.call("position", ["id":id, "position":result.n("time"), "duration":result.n("duration")])
+          }
+          try await store.reload()
+          self.addedSource = video
+          self.addedID = id
+          store.note = AppLanguage.text("Saved to library")
+        }
+      }
+      if name == "download" && result.n("liveStream") == 0 && store?.saving?.source != video {
+        openVideo(video, play: false)
+      }
+    }
+  }
+  var activeVideo: URL? { videos.first { $0.absoluteString == info.s("source") } }
+
+  func openVideo(_ video: URL, play: Bool) {
+    guard let store, !protected, videos.contains(video) else { return }
+    let at = activeVideo == video ? info.n("time") : 0
+    let title = web.title ?? current.host ?? AppLanguage.text("Web video")
+    if play { web.pauseAllMediaPlayback(completionHandler: nil) }
+    if !play {
+      store.downloadVideo(video, title: title, position: at)
+    } else if let active = store.saving, active.source == video, !active.endpoint.isEmpty, !active.finalizing {
+      store.downloadVideo(video, title: title, position: at, play: true)
+    } else {
+      store.watch(video, title, start: at, page: current.absoluteString, videoKey: activeVideo == video ? info.s("videoKey") : "",
+                  tracks: activeVideo == video ? info.list("subtitles") : [])
+    }
+  }
+
+  func control(_ action: String, rate: Double? = nil) {
+    Task { await scan(action, rate: rate); await scan() }
+  }
+}
