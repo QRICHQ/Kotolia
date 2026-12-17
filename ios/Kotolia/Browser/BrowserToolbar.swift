@@ -6,7 +6,6 @@ struct BrowserToolbar: View {
   let openTab: (Int) -> Void
   let editAddress: () -> Void
   let videos: () -> Void
-  let settings: () -> Void
   let history: () -> Void
   let tabs: () -> Void
   let downloads: () -> Void
@@ -62,51 +61,59 @@ struct BrowserToolbar: View {
     .frame(maxWidth: 600)
     .padding(.horizontal, 12).padding(.bottom, 8)
     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.compact)
+    .onChange(of: inlinePlayer) { _ in Task { await page.scan() } }
     .sheet(item: $destination) { BookmarkDestinations(destination: $0) }
   }
 
   private var more: some View {
     Menu {
-      Button(action: page.close) { Label("New tab", systemImage: "plus") }
-      Button { openTab(1) } label: { Label("Library", systemImage: "play.rectangle.fill") }
-      Button { openTab(2) } label: { Label("Settings", systemImage: "gearshape.fill") }
-      Button(action: downloads) {
-        Label("Downloads", systemImage: "arrow.down.circle")
-        if !store.state.list("tasks").isEmpty { Text(verbatim: String(store.state.list("tasks").count)) }
+      Section {
+        Button { openTab(0) } label: { Label("Explore", systemImage: "globe") }
+        Button { openTab(1) } label: { Label("Library", systemImage: "play.rectangle.fill") }
+        Button { openTab(2) } label: { Label("Settings", systemImage: "gearshape.fill") }
       }
+      Section {
+        Button(action: downloads) {
+          Label("Downloads", systemImage: "arrow.down.circle")
+          if !store.state.list("tasks").isEmpty { Text(verbatim: String(store.state.list("tasks").count)) }
+        }
         .accessibilityIdentifier("browser.downloads")
-      Button(action: history) { Label("Recent pages", systemImage: "clock") }
-      Button { page.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: {
-        Label("Find on page", systemImage: "magnifyingglass")
+        Button(action: history) { Label("Recent pages", systemImage: "clock") }
       }
-      ShareLink(item: page.current) { Label("Share page", systemImage: "square.and.arrow.up") }
-      Button(action: settings) { Label("Browser settings", systemImage: "gearshape") }
-      Toggle("Use Kotolia controls on web videos", isOn: $inlinePlayer)
-        .onChange(of: inlinePlayer) { _ in Task { await page.scan() } }
-      Toggle("Block ads and pop-ups", isOn: $blockAds)
-      if let saved {
-        if !store.state.list("bookmarkFolders").isEmpty {
-          Button { destination = .moveBookmark(saved) } label: {
-            Label("Move to folder", systemImage: "folder")
+      Section {
+        if let saved {
+          if !store.state.list("bookmarkFolders").isEmpty {
+            Button { destination = .moveBookmark(saved) } label: {
+              Label("Move to folder", systemImage: "folder")
+            }
           }
+          Button(role: .destructive) { store.change("removeBookmark", ["id":saved.identifier]) } label: {
+            Label("Remove bookmark", systemImage: "bookmark.slash")
+          }
+        } else {
+          Button(action: bookmark) { Label("Bookmark page", systemImage: "bookmark") }
         }
-        Button(role: .destructive) { store.change("removeBookmark", ["id":saved.identifier]) } label: {
-          Label("Remove bookmark", systemImage: "bookmark.slash")
+        Button { page.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: {
+          Label("Find on page", systemImage: "magnifyingglass")
         }
-      } else {
-        Button(action: bookmark) { Label("Bookmark page", systemImage: "bookmark") }
+        ShareLink(item: page.current) { Label("Share page", systemImage: "square.and.arrow.up") }
+        Button { UIPasteboard.general.url = page.current } label: {
+          Label("Copy link", systemImage: "doc.on.doc")
+        }
+        Button { page.web.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
+        if page.web.canGoForward {
+          Button { page.web.goForward() } label: { Label("Go forward", systemImage: "chevron.forward") }
+        }
       }
-      Button { UIPasteboard.general.url = page.current } label: {
-        Label("Copy link", systemImage: "doc.on.doc")
+      Section {
+        Toggle(isOn: $inlinePlayer) { Label("Kotolia Player", systemImage: "play.tv") }
+        Toggle(isOn: $blockAds) { Label("Ad Blocking", systemImage: "shield") }
       }
-      Divider()
-      Button { page.web.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
-      Button { page.web.goForward() } label: { Label("Go forward", systemImage: "chevron.forward") }
-        .disabled(!page.web.canGoForward)
     } label: {
       Label("More", systemImage: "ellipsis").labelStyle(.iconOnly)
         .frame(width: 44, height: 44).contentShape(Rectangle())
     }
+    .menuOrder(.fixed)
     .accessibilityIdentifier("browser.more")
   }
 

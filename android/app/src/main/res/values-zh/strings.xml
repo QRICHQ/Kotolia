@@ -578,7 +578,7 @@
     <string name="third_party_licenses">第三方许可</string>
     <string name="sepclean_notice">Kotolia 使用未经修改的 ONNX 文件。原始模型页面的许可标签为 CC BY-SA 4.0，正文的许可声明为 CC BY-SA 3.0。</string>
     <string name="license_link_unavailable">无法打开链接。</string>
-    <string name="block_ads">拦截广告和弹窗</string>
+    <string name="block_ads">广告过滤</string>
     <string name="play_history">播放历史</string>
     <string name="no_plays">暂无播放历史</string>
     <string name="keep_history">播放历史保留时间</string>
@@ -608,7 +608,7 @@
     <string name="user_script_hint">导入 .user.js 文件或粘贴内容。仅启用可信脚本。</string>
     <string name="user_script_error">请检查脚本头、名称、网站规则和大小（最多 1 MiB）。</string>
     <string name="user_script_notice">脚本会在匹配的网页运行，可访问登录内容。修改后请重新加载网页。部分 GM 接口不可用。</string>
-    <string name="inline_player">用 Kotolia 接管网页播放器</string>
+    <string name="inline_player">接管播放</string>
     <string name="no_web_tracks">该视频暂无网页字幕</string>
     <string name="web_zoom">画面缩放</string>
     <string name="web_generate">边看边生成</string>

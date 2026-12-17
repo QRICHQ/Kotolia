@@ -48,8 +48,14 @@ internal fun Shell(store: LibraryStore) {
                     BackHandler { store.close() }
                     PlaybackScreen(store, media, options)
                 }
-            } else if (page != null) key(page) { Browser(store, page) }
-            else
+            } else if (page != null) key(page) {
+                Browser(store, page) { destination ->
+                    // Explore opens at its root even when a bookmark or history list was saved.
+                    if (destination == 0) tabs.removeState(0)
+                    store.tab = destination
+                    store.tabs.select(null)
+                }
+            } else
                 Column(Modifier.safeDrawingPadding()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         val tab = store.tab

@@ -51,17 +51,17 @@ internal enum class SettingsPage(
 }
 
 @Composable
-internal fun Settings(store: LibraryStore, browserOnly: Boolean = false, close: () -> Unit = {}) {
-    var page by rememberSaveable { mutableStateOf<SettingsPage?>(if (browserOnly) SettingsPage.Browser else null) }
+internal fun Settings(store: LibraryStore) {
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var editingService by rememberSaveable { mutableStateOf<String?>(null) }
     var fromSubtitles by rememberSaveable { mutableStateOf(false) }
     val pages = rememberSaveableStateHolder()
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-        val split = !browserOnly && maxWidth >= 800.dp
+        val split = maxWidth >= 800.dp
         val current = page ?: SettingsPage.Subtitles.takeIf { split }
         val parent = if (current == SettingsPage.Models && fromSubtitles) SettingsPage.Subtitles else current?.parent
         val nested = parent != null
-        fun back() { if (browserOnly && parent == null) close() else page = parent }
+        fun back() { page = parent }
         BackHandler(enabled = current != null && (!split || nested)) { back() }
         Row(Modifier.fillMaxSize()) {
             if (split || current == null) {

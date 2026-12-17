@@ -33,7 +33,7 @@ import kotlinx.coroutines.isActive
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-internal fun Browser(store: LibraryStore, tab: WebTab) {
+internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     val context = LocalContext.current
     val tabs = store.tabs
     val page = remember(tab) { tab.url }
@@ -56,7 +56,6 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
     var fullCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     var toolbarHeight by remember { mutableIntStateOf(0) }
 
-    var showSettings by remember { mutableStateOf(false) }
     var recent by remember { mutableStateOf(false) }
     var downloads by remember { mutableStateOf(false) }
     var inlinePlayer by remember { mutableStateOf(store.prefs.getBoolean("inlinePlayer", true)) }
@@ -252,7 +251,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
         if (!expanded) BrowserChrome(
             Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height },
             url, compact, progress, saved, back, forward, media.found,
-            settings = { showSettings = true }, history = { recent = true },
+            history = { recent = true },
             find = { web.showFindDialog(null, true) },
             share = {
                 val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -262,9 +261,9 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
                 context.startActivity(android.content.Intent.createChooser(intent, null))
             },
             downloadCount = store.state.list("tasks").size,
-            openTab = { store.tab = it; tabs.select(null) },
+            openTab = openTab,
             downloads = { downloads = true }, tabCount = tabs.pages.size,
-            overview = { tabs.capture(tab, web); switcher = true }, newTab = { tabs.select(null) },
+            overview = { tabs.capture(tab, web); switcher = true },
             inlinePlayer = inlinePlayer, togglePlayer = {
                 inlinePlayer = !inlinePlayer
                 store.prefs.edit().putBoolean("inlinePlayer", inlinePlayer).apply()
@@ -310,10 +309,9 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
             }
         }, confirmButton = { TextButton({ linkMenu = null }) { Text(stringResource(R.string.cancel)) } })
     }
-    if (showSettings || recent) Surface(Modifier.fillMaxSize()) {
+    if (recent) Surface(Modifier.fillMaxSize()) {
         Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-            if (showSettings) com.siulyn.kotolia.settings.Settings(store, true) { showSettings = false }
-            else ExploreCollection(store, ExplorePage.History, remember { mutableStateOf(null) }) { recent = false }
+            ExploreCollection(store, ExplorePage.History, remember { mutableStateOf(null) }) { recent = false }
         }
     }
     if (downloads) {

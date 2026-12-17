@@ -31,7 +31,7 @@ struct BrowserView: View {
   @State private var toolbarHeight: CGFloat = 0
 
   private enum Sheet: String, Identifiable {
-    case videos, address, downloads, tabs, settings, history
+    case videos, address, downloads, tabs, history
     var id: String { rawValue }
   }
 
@@ -50,7 +50,7 @@ struct BrowserView: View {
           .frame(maxHeight: .infinity)
       }
       if !expanded { BrowserToolbar(page: page, openTab: openTab, editAddress: { sheet = .address }, videos: { sheet = .videos },
-                     settings: { sheet = .settings }, history: { sheet = .history },
+                     history: { sheet = .history },
                      tabs: { store.previewTab(page); sheet = .tabs }, downloads: { sheet = .downloads })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolbarHeight = $0 + 8 } }
     }
@@ -85,16 +85,11 @@ struct BrowserView: View {
     }
     .sheet(item: $sheet) { selection in
       switch selection {
-      case .settings, .history:
+      case .history:
         NavigationStack {
-          Group {
-            if selection == .settings { BrowserSettings() }
-            else {
-              ExploreCollection(route: .history, currentPage: page.current) { link in
-                sheet = nil
-                page.visit(link)
-              }
-            }
+          ExploreCollection(route: .history, currentPage: page.current) { link in
+            sheet = nil
+            page.visit(link)
           }.toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } }
           }

@@ -300,25 +300,25 @@
         }
       }
     },
-    "Use Kotolia controls on web videos": {
+    "Kotolia Player": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use Kotolia controls on web videos"
+            "value": "Kotolia Player"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用 Kotolia 接管网页播放器"
+            "value": "接管播放"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ウェブ動画に Kotolia の操作パネルを使う"
+            "value": "Kotolia プレーヤー"
           }
         }
       }
@@ -5153,25 +5153,25 @@
         }
       }
     },
-    "Block ads and pop-ups": {
+    "Ad Blocking": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Block ads and pop-ups"
+            "value": "Ad Blocking"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拦截广告和弹窗"
+            "value": "广告过滤"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "広告とポップアップをブロック"
+            "value": "広告ブロック"
           }
         }
       }

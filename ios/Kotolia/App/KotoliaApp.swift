@@ -27,7 +27,11 @@ struct KotoliaApp: App {
         if let media = store.selected, store.webCaptionSource.isEmpty {
           PlaybackHost(media: media)
         } else if let page = store.browser {
-          BrowserView(page: page, openTab: { tab = $0; page.close() }, path: $explorePath).id(ObjectIdentifier(page))
+          BrowserView(page: page, openTab: { destination in
+            if destination == 0 { explorePath.removeAll() }
+            tab = destination
+            page.close()
+          }, path: $explorePath).id(ObjectIdentifier(page))
         } else {
           TabView(selection: $tab) {
             ExploreView(path: $explorePath).tabItem { Label("Explore", systemImage: "globe") }.tag(0)

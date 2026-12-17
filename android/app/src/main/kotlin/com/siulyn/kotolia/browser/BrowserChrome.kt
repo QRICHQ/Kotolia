@@ -91,8 +91,8 @@ internal fun BrowserChrome(
     canGoBack: Boolean,
     canGoForward: Boolean,
     videoFound: Boolean,
-    tabCount: Int, overview: () -> Unit, newTab: () -> Unit,
-    downloadCount: Int, find: () -> Unit, share: () -> Unit, history: () -> Unit, settings: () -> Unit,
+    tabCount: Int, overview: () -> Unit,
+    downloadCount: Int, find: () -> Unit, share: () -> Unit, history: () -> Unit,
     openTab: (Int) -> Unit, downloads: () -> Unit, inlinePlayer: Boolean, togglePlayer: () -> Unit,
     blockAds: Boolean, toggleAds: () -> Unit,
     expand: () -> Unit,
@@ -168,12 +168,15 @@ internal fun BrowserChrome(
                     Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more))
                 }
                 DropdownMenu(more, { more = false }) {
-                    if (!layout.tabsButton) DropdownMenuItem({ Text(tabsLabel) }, { more = false; overview() })
-                    DropdownMenuItem({ Text(stringResource(R.string.new_tab)) }, { more = false; newTab() })
+                    if (!layout.tabsButton) DropdownMenuItem({ Text(tabsLabel) }, { more = false; overview() },
+                        leadingIcon = { Icon(Icons.Rounded.Tab, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.explore)) }, { more = false; openTab(0) },
+                        leadingIcon = { Icon(Icons.Rounded.Public, null) })
                     DropdownMenuItem({ Text(stringResource(R.string.library)) }, { more = false; openTab(1) },
                         leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
                     DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { more = false; openTab(2) },
                         leadingIcon = { Icon(Icons.Rounded.Settings, null) })
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.downloads)) },
                         leadingIcon = { Icon(Icons.Rounded.Download, null) },
@@ -182,23 +185,16 @@ internal fun BrowserChrome(
                     )
                     DropdownMenuItem({ Text(stringResource(R.string.recent_pages)) }, { more = false; history() },
                         leadingIcon = { Icon(Icons.Rounded.History, null) })
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (saved) R.string.remove_bookmark else R.string.bookmark_page)) },
+                        leadingIcon = { Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null) },
+                        onClick = { more = false; bookmark() },
+                    )
                     DropdownMenuItem({ Text(stringResource(R.string.find_on_page)) }, { more = false; find() },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) })
                     DropdownMenuItem({ Text(stringResource(R.string.share_page)) }, { more = false; share() },
                         leadingIcon = { Icon(Icons.Rounded.Share, null) })
-                    DropdownMenuItem({ Text(stringResource(R.string.browser_preferences)) }, { more = false; settings() },
-                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.inline_player)) },
-                        trailingIcon = { Switch(checked = inlinePlayer, onCheckedChange = null) },
-                        onClick = { togglePlayer(); more = false },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.block_ads)) },
-                        trailingIcon = { Switch(checked = blockAds, onCheckedChange = null) },
-                        onClick = { toggleAds(); more = false },
-                    )
                     if (!layout.videoButton) DropdownMenuItem(
                         text = { Text(stringResource(if (videoFound) R.string.videos_found else R.string.web_video)) },
                         leadingIcon = { Icon(Icons.Rounded.SmartDisplay, null) },
@@ -210,19 +206,27 @@ internal fun BrowserChrome(
                         onClick = { more = false; back() },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(if (saved) R.string.remove_bookmark else R.string.bookmark_page)) },
-                        leadingIcon = { Icon(if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null) },
-                        onClick = { more = false; bookmark() },
-                    )
-                    DropdownMenuItem(
                         text = { Text(stringResource(if (loading) R.string.stop_loading else R.string.reload_page)) },
                         leadingIcon = { Icon(if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh, null) },
                         onClick = { more = false; refresh() },
                     )
-                    DropdownMenuItem(
+                    if (canGoForward) DropdownMenuItem(
                         text = { Text(stringResource(R.string.go_forward)) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ArrowForward, null) },
-                        enabled = canGoForward, onClick = { more = false; forward() },
+                        onClick = { more = false; forward() },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.inline_player)) },
+                        leadingIcon = { Icon(Icons.Rounded.SmartDisplay, null) },
+                        trailingIcon = { Switch(checked = inlinePlayer, onCheckedChange = null) },
+                        onClick = { togglePlayer(); more = false },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.block_ads)) },
+                        leadingIcon = { Icon(Icons.Rounded.Shield, null) },
+                        trailingIcon = { Switch(checked = blockAds, onCheckedChange = null) },
+                        onClick = { toggleAds(); more = false },
                     )
                 }
             }

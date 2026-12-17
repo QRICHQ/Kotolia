@@ -578,7 +578,7 @@
     <string name="third_party_licenses">サードパーティライセンス</string>
     <string name="sepclean_notice">Kotolia は ONNX ファイルを変更せずに使用しています。元のモデルページでは、ライセンス欄に CC BY-SA 4.0、本文に CC BY-SA 3.0 と記載されています。</string>
     <string name="license_link_unavailable">リンクを開けませんでした。</string>
-    <string name="block_ads">広告とポップアップをブロック</string>
+    <string name="block_ads">広告ブロック</string>
     <string name="play_history">再生履歴</string>
     <string name="no_plays">再生履歴はありません</string>
     <string name="keep_history">再生履歴の保存期間</string>
@@ -608,7 +608,7 @@
     <string name="user_script_hint">.user.js を読み込むか内容を貼り付けます。信頼できるものだけ有効にしてください。</string>
     <string name="user_script_error">ヘッダー、名前、サイトのルール、サイズ（最大1 MiB）を確認してください。</string>
     <string name="user_script_notice">一致するページで実行され、ログイン中の情報にアクセスできます。変更後は再読み込みしてください。一部の GM API は利用できません。</string>
-    <string name="inline_player">ウェブ動画に Kotolia の操作パネルを使う</string>
+    <string name="inline_player">Kotolia プレーヤー</string>
     <string name="no_web_tracks">この動画には字幕がありません</string>
     <string name="web_zoom">ズーム</string>
     <string name="web_generate">再生しながら字幕を生成</string>

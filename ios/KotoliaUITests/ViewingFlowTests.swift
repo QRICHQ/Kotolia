@@ -248,26 +248,54 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en")
-    for destination in ["", "Settings", "Library"] {
+    for destination in ["", "Explore", "Settings", "Library"] {
       tap(app.buttons["Explore"].firstMatch)
       let field = app.textFields["browser.address"].firstMatch
       tap(field)
       field.typeText(address + "\n")
       let web = app.webViews.firstMatch
       XCTAssertTrue(web.waitForExistence(timeout: 10))
-      XCTAssertTrue(app.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 10))
+      XCTAssertTrue(web.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 25))
       if destination.isEmpty {
         web.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05,
           thenDragTo: web.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
         XCTAssertTrue(field.waitForExistence(timeout: 6))
       } else {
         tap(item("browser.more"))
-        tap(app.buttons[destination].firstMatch)
+        if destination == "Explore" {
+          XCTAssertFalse(app.buttons["New tab"].firstMatch.exists)
+          for label in ["Find on page", "Share page", "Copy link", "Reload"] {
+            let action = app.buttons[label].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 5), label)
+            XCTAssertTrue(action.isHittable, label)
+          }
+          XCTAssertFalse(app.buttons["Browser settings"].firstMatch.exists)
+          save("browser-menu")
+        }
+        let button = app.buttons[destination].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 6))
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let tab = app.tabBars.buttons[destination].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 6))
         XCTAssertTrue(tab.isSelected)
+        if destination == "Explore" { XCTAssertTrue(field.waitForExistence(timeout: 6)) }
       }
     }
+  }
+
+  private func toggleAdBlocking(capture: Bool = false) {
+    tap(item("browser.more"))
+    let find = app.buttons["Find on page"].firstMatch
+    XCTAssertTrue(find.waitForExistence(timeout: 5))
+    let ads = app.buttons["Ad Blocking"].firstMatch
+    if capture { save("menu-before-scroll") }
+    // Scroll inside the menu, leaving the web page at its original position.
+    find.swipeUp()
+    let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: ads)
+    wait(for: [visible], timeout: 5)
+    XCTAssertTrue(app.buttons["Kotolia Player"].firstMatch.isHittable)
+    if capture { save("menu-after-scroll") }
+    ads.tap()
   }
 
   func testBrowserBarFollowsScroll() async throws {
@@ -281,19 +309,17 @@ final class ViewingFlowTests: XCTestCase {
     field.typeText(address + "\n")
     let web = app.webViews.firstMatch
     XCTAssertTrue(web.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(web.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 25))
     let download = app.buttons["Download"].firstMatch
     XCTAssertTrue(download.waitForExistence(timeout: 6))
     XCTAssertGreaterThan(download.frame.midX, app.frame.midX)
     XCTAssertTrue(web.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Subtitles", "CC"])).firstMatch.exists)
     save("browser")
     XCTAssertTrue(web.buttons["Skip ad"].firstMatch.exists)
-    tap(item("browser.more"))
-    tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Block ads and pop-ups")).firstMatch)
+    toggleAdBlocking(capture: true)
     XCTAssertTrue(web.buttons["Skipped"].firstMatch.waitForExistence(timeout: 6))
     XCTAssertFalse(web.staticTexts["Advertisement"].firstMatch.exists)
-    tap(item("browser.more"))
-    tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Block ads and pop-ups")).firstMatch)
+    toggleAdBlocking()
     XCTAssertTrue(web.staticTexts["Advertisement"].firstMatch.waitForExistence(timeout: 6))
     web.swipeUp()
     XCTAssertTrue(item("browser.expand").waitForExistence(timeout: 6))

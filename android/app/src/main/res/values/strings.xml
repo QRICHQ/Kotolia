@@ -579,7 +579,7 @@
     <string name="third_party_licenses">Third-party licenses</string>
     <string name="sepclean_notice">Kotolia uses the ONNX file unchanged. The original model card lists CC BY-SA 4.0 in its metadata and 3.0 in its license notice.</string>
     <string name="license_link_unavailable">Could not open the link.</string>
-    <string name="block_ads">Block ads and pop-ups</string>
+    <string name="block_ads">Ad Blocking</string>
     <string name="play_history">Playback history</string>
     <string name="no_plays">No playback history</string>
     <string name="keep_history">Keep playback history</string>
@@ -609,7 +609,7 @@
     <string name="user_script_hint">Import a .user.js file or paste its contents. Only enable scripts you trust.</string>
     <string name="user_script_error">Check the userscript header, name, site rules and size (1 MiB maximum).</string>
     <string name="user_script_notice">Scripts run on matching pages and may access signed-in content. Reload the page after changes. Some GM APIs are unavailable.</string>
-    <string name="inline_player">Use Kotolia controls on web videos</string>
+    <string name="inline_player">Kotolia Player</string>
     <string name="no_web_tracks">No subtitles on this video</string>
     <string name="web_zoom">Zoom</string>
     <string name="web_generate">Generate while watching</string>
