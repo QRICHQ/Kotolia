@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-17
+
+### 播放与字幕
+
+- 在线播放、字幕识别和下载可复用已缓存的视频数据。网络较慢时优先响应播放和拖动进度，下载完成后可接续已有字幕进度。
+- 支持为兼容的未加密 HLS 直播滚动缓存分片。网页直播点 CC 后，可切到 Kotolia 播放并生成字幕，或留在网页保留聊天和弹幕。切换播放器时可能重新加载少量分片，留在网页识别可能额外消耗流量。
+- 网页和媒体库共用一条进度条，用不同明暗标出字幕、缓存或下载以及两者重合的区间。网页长按加速时只显示小型倍速提示，松手即恢复。
+
+### 浏览器
+
+- 网页菜单可直接进入探索首页、媒体库和设置。第一页从左侧边缘右滑可退出网页，标签会保留。
+- 改进网页全屏显示。开启广告过滤后会拦截已知广告域名、隐藏可识别的广告浮层，并在跳过按钮可用时自动点击。
+
+### 安装与升级
+
+- **Android 7.0+ · arm64-v8a** 下载签名版 `Kotolia-v0.1.2-arm64-v8a.apk`，可覆盖安装上一正式版。
+- **iOS / iPadOS 16.4+** 构建完成后，`Kotolia-v0.1.2-unsigned.ipa` 和对应的 `.sha256` 文件会追加到本页。安装前需自行签名。
+
+**English** — Playback, captions and downloads can share cached video data. Switch compatible HLS live streams to Kotolia to reuse segments for speech recognition. The browser menu now opens Explore, Library and Settings directly. The Android APK is signed. Sign the iOS IPA before installing.
+
+**日本語** — 再生、字幕生成、ダウンロードで動画のキャッシュを共有できます。対応する HLS ライブ配信は Kotolia で再生すると、音声認識にも同じデータを利用できます。ブラウザのメニューから探索、ライブラリ、設定に直接移動できます。Android 版 APK は署名済みです。iOS 版 IPA はインストール前に署名してください。
+
 ## [0.1.1] - 2026-12-16
 
 ### 关于 Kotolia 与版本检查
