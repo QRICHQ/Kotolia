@@ -80,6 +80,11 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
         back = view.canGoBack()
         forward = view.canGoForward()
     }
+    val adHosts = remember(context) {
+        context.assets.open("ad-hosts.txt").bufferedReader().useLines { lines ->
+            lines.filter { it.isNotBlank() }.toSet()
+        }
+    }
     DisposableEffect(web) {
         web.setOnLongClickListener {
             val hit = web.hitTestResult
@@ -112,6 +117,13 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
             }
         }
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (request.isForMainFrame || !store.prefs.getBoolean("blockAds", false)) return null
+                val host = request.url.host?.lowercase() ?: return null
+                if (adHosts.none { host == it || host.endsWith(".$it") }) return null
+                return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", emptyMap(), null)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                 request.url.scheme !in listOf("http", "https") || request.url.userInfo != null
 
@@ -154,14 +166,26 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
                     store.change("visit", "url" to link, "title" to title)
             }
         }
+        var edgeStart: Pair<Float, Float>? = null
         web.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    edgeStart = if (event.x <= 20 * density && !web.canGoBack() &&
+                        fullscreen == null && media.info.optInt("expanded") != 1) event.x to event.y else null
                     restoreY = 0
                     scroll.endDrag()
                 }
                 MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) scroll.beginDrag()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> scroll.endDrag()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                    scroll.endDrag()
+                    val start = edgeStart
+                    edgeStart = null
+                    if (start != null && event.actionMasked == MotionEvent.ACTION_UP && !web.canGoBack() &&
+                        event.x - start.first > maxOf(64 * density, 1.5f * kotlin.math.abs(event.y - start.second))) {
+                        tabs.select(null)
+                        return@setOnTouchListener true
+                    }
+                }
             }
             false
         }
@@ -219,7 +243,8 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
     val saved = store.state.list("bookmarks").any { it.s("url") == url }
     Box(Modifier.fillMaxSize()) {
         val expanded = media.info.optInt("expanded") == 1
-        Box(Modifier.fillMaxSize().statusBarsPadding().then(if (expanded) Modifier.navigationBarsPadding() else Modifier)) {
+        if (expanded || fullscreen != null) com.siulyn.kotolia.playback.ImmersiveSystemBars()
+        Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.statusBarsPadding())) {
             AndroidView({ web }, Modifier.fillMaxSize())
             WebCaptions(store, media, web)
             if (expanded) WebOrientation(store, media)
@@ -237,6 +262,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab) {
                 context.startActivity(android.content.Intent.createChooser(intent, null))
             },
             downloadCount = store.state.list("tasks").size,
+            openTab = { store.tab = it; tabs.select(null) },
             downloads = { downloads = true }, tabCount = tabs.pages.size,
             overview = { tabs.capture(tab, web); switcher = true }, newTab = { tabs.select(null) },
             inlinePlayer = inlinePlayer, togglePlayer = {

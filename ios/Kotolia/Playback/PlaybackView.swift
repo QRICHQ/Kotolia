@@ -46,13 +46,15 @@ struct PlaybackView: View {
   @State private var edit: EditItem?
   private let clock = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
   private var live: Bool {
-    online && player.currentItem?.status == .readyToPlay && player.currentItem?.duration.isIndefinite == true
+    online && (store.streamCache?.live == true ||
+      (player.currentItem?.status == .readyToPlay && player.currentItem?.duration.isIndefinite == true))
   }
   var online: Bool { media.s("kind") == "online_stream" }
   private var showStudio: Bool {
-    !online || !media.s("preview").isEmpty || store.media.contains { $0.identifier == media.identifier }
+    !online || (!media.s("preview").isEmpty && store.saving?.endpoint == media.s("preview")) || store.media.contains { $0.identifier == media.identifier }
   }
   var url: URL? {
+    if !media.s("waitingForCache").isEmpty { return nil }
     if online { return try? webURL(media.s("preview").isEmpty ? media.s("url") : media.s("preview")) }
     if let original = media["original"] as? OriginalVideo { return original.url }
     let path = media.s("path")
@@ -61,8 +63,14 @@ struct PlaybackView: View {
   }
   var offset: Int { store.studio.n("offset") }
   var selection: CueSelection { store.timeline.selection(at: time - offset) }
+  @State private var recentLive = ""
+  @State private var expires = Date.distantPast
   var caption: String {
-    selection.active.prefix(2).map { SubtitleTimeline.text(store.timeline.rows[$0], mode: options.mode) }
+    if store.webLive {
+      guard expires > Date(), player.timeControlStatus == .playing, let last = store.timeline.rows.last else { return "" }
+      return SubtitleTimeline.text(last, mode: options.mode == "hidden" ? "bilingual" : options.mode)
+    }
+    return selection.active.prefix(2).map { SubtitleTimeline.text(store.timeline.rows[$0], mode: options.mode) }
       .joined(separator: "\n")
   }
   func seek(_ ms: Int) {
@@ -221,6 +229,7 @@ struct PlaybackView: View {
     }
     .sheet(item: $edit) { entry in EditorView(item: entry) }
     .task(id: url) {
+      guard media.s("waitingForCache").isEmpty else { return }
       guard let url else {
         failed = true
         return
@@ -231,7 +240,7 @@ struct PlaybackView: View {
       player.replaceCurrentItem(with: playerItem)
       if fullscreen && orientation.direction == .video { waitingForSize = true }
       let start = time > 0 ? time : media.n("position")
-      if start > 0 { seek(start) }
+      if start > 0 && !live && !store.webLive { seek(start) }
       player.playImmediately(atRate: Float(options.speed))
     }
     .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
@@ -250,11 +259,25 @@ struct PlaybackView: View {
       }
       let seconds = player.currentTime().seconds
       let length = player.currentItem?.duration.seconds ?? 0
+      if media.s("kind") == "online_stream", let current = player.currentItem {
+        let playhead = player.currentTime()
+        let end = current.loadedTimeRanges.map { $0.timeRangeValue }
+          .first { $0.containsTime(playhead) }?.end.seconds ?? seconds
+        let low = end - seconds < 4 * Double(player.rate) && (!length.isFinite || end < length - 0.15)
+        store.playbackTraffic.update(player.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
+          (player.timeControlStatus == .playing && low), feedingPlayer: !media.s("preview").isEmpty)
+      }
       if seconds.isFinite && seconds < 1e10 {
         time = Int(max(0, seconds) * 1000)
         store.playbackPosition(media.identifier, time)
       }
-      if length.isFinite && length > 0 && length < 1e10 {
+      if store.webLive {
+        store.followPlayback(media.identifier, playing: player.timeControlStatus == .playing)
+        if let previous = store.previousWebRun, previous != store.studio.s("run"), let last = store.timeline.rows.last {
+          let key = String(last.n("start")) + last.s("translation")
+          if recentLive != key { recentLive = key; expires = Date().addingTimeInterval(5.5) }
+        }
+      } else if length.isFinite && length > 0 && length < 1e10 {
         duration = Int(length * 1000)
         store.playbackDuration = duration
         if player.currentItem?.status == .readyToPlay {

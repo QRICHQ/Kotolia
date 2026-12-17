@@ -29,6 +29,17 @@
         css.visibility === "visible" && css.opacity !== "0" && css.pointerEvents !== "none";
     });
     if (skip) skip.click();
+    else {
+      // Finish only standalone creatives. A countdown over the main player
+      // is insufficient evidence to seek inside the programme.
+      const ads = "video[data-ad-video],video.vjs-tech.vjs-ad-playing,video.video-ads," +
+        ".ima-ad-container video,.ima-ad-container-div video,.preroll-ad-overlay video,.ad-video-container video";
+      for (const ad of document.querySelectorAll(ads)) {
+        if (ad.paused || ad.ended || ad.seeking || ad.mediaKeys || !Number.isFinite(ad.duration) ||
+            ad.duration <= 0 || !ad.seekable?.length || ad.seekable.end(ad.seekable.length-1) < ad.duration-0.1) continue;
+        try { ad.currentTime = ad.duration; } catch (_) {}
+      }
+    }
   }
   const media = [...document.querySelectorAll("video,audio")];
   const score = el => {
@@ -96,8 +107,10 @@
         if (!setRate(target, validRate(holdSpeed) ? holdSpeed : 3)) return reset();
         const applied = currentRate(target);
         badge = document.createElement("span");
-        badge.textContent = applied + "× " + (applied > 1 ? fastLabel : playLabel);
-        badge.style.cssText = "position:fixed;top:12%;left:50%;transform:translateX(-50%);border-radius:24px;padding:7px 14px;background:#000b;color:white;pointer-events:none;z-index:2147483647";
+        badge.textContent = applied + "×";
+        badge.ariaLabel = badge.textContent + " " + (applied > 1 ? fastLabel : playLabel);
+        const rect = target.getBoundingClientRect();
+        badge.style.cssText = `position:fixed;top:calc(max(${rect.top}px,env(safe-area-inset-top)) + 12px);left:${rect.left + rect.width / 2}px;transform:translateX(-50%);` + "font:600 12px system-ui;border-radius:12px;padding:3px 8px;background:#0009;color:white;pointer-events:none;z-index:2147483647";
         document.body.appendChild(badge);
       }, 420);
     }, true);
@@ -143,7 +156,20 @@
         break;
     }
   }
+  // Count only contiguous playable time at the playhead, adjusted for speed.
+  function needsBuffer(el) {
+    if (!el || el.paused || el.ended || el.error || !el.buffered || !Number.isFinite(el.duration)) return false;
+    if (el.seeking || el.readyState < 3) return true;
+    const time = el.currentTime;
+    for (let i = 0; i < el.buffered.length; ++i) {
+      const end = el.buffered.end(i);
+      if (el.buffered.start(i) <= time && time <= end)
+        return end < el.duration - 0.15 && end - time < 4 * currentRate(el);
+    }
+    return true;
+  }
   const result = {
+    needsBuffer: needsBuffer(player),
     blocked, player: !!player, playing: !!player && !player.paused,
     time: Math.floor((player?.currentTime || 0) * 1000),
     duration: Number.isFinite(player?.duration) ? Math.floor(player.duration * 1000) : 0,
@@ -273,6 +299,6 @@
   }
   else if (chosen.length === 1) result.source = chosen[0].url;
   else if (player && result.links.length === 1) result.source = result.links[0];
-  try { inline?.(player, result, ui, currentRate, setRate); } catch (_) {}
+  try { inline?.(player, result, ui, currentRate, setRate, needsBuffer); } catch (_) {}
   return result;
 })

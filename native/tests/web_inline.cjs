@@ -54,6 +54,28 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
       seekable:{value:{length:1,start:()=>0,end:()=>60}}
     }));
     await scan();
+    ui.active=true;
+    ui.captionRanges=[{start:0,end:10000},{start:30000,end:45000}];
+    ui.downloaded=[{start:15000,end:25000},{start:35000,end:41000}];
+    await video.evaluate(e=>Object.defineProperty(e,"buffered",{value:{length:1,start:()=>42,end:()=>55}}));
+    await scan();
+    const pixels=await page.locator(".timeline canvas").evaluate(c=>{
+      const pixel=(second,y)=>Array.from(c.getContext("2d").getImageData(Math.floor(c.width*second/60),y,1,1).data);
+      return [pixel(2,1),pixel(2,9),pixel(7,1),pixel(20,1),pixel(43,1),pixel(43,9),pixel(20,9),pixel(32,9),pixel(50,9),pixel(27,1),pixel(27,9),pixel(37,1),pixel(37,9)];
+    });
+    const both=[221,221,221,255], light=[170,170,170,255], gray=[119,119,119,255], gap=[0,0,0,0];
+    const white=[255,255,255,255];
+    assert.deepEqual(pixels,[white,white,light,gray,both,both,gray,light,gray,gap,gap,both,both]);
+    const rail=await page.locator(".timeline canvas").boundingBox();
+    const slider=await page.locator(".timeline input").boundingBox();
+    assert.equal(rail.y+rail.height/2,slider.y+slider.height/2);
+    await page.mouse.click(rail.x+rail.width/2,rail.y+rail.height/2);
+    assert.ok(Math.abs((await scan()).time-30000)<500);
+    await video.evaluate(e=>e.currentTime=5);
+    await scan();
+    ui.active=false;
+    ui.downloaded=[];
+    await scan();
     await button("Forward").click();
     assert.equal((await scan()).time,15000);
     await button("Back").click();
@@ -128,7 +150,15 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     await page.mouse.move(frame.x+frame.width/2,frame.y+frame.height/2);
     await page.mouse.down();
     await page.waitForFunction(()=>document.querySelector("video").playbackRate===3,null,{timeout:2000});
+    const boost = page.locator(".boost");
+    assert.equal(await boost.textContent(),"3×");
+    const badge = await boost.boundingBox();
+    assert.ok(badge.width < 50);
+    assert.equal(badge.x + badge.width/2, frame.x + frame.width/2);
+    assert.equal(badge.y, frame.y + 12);
+    assert.equal((await scan()).visibleControls,0);
     await page.mouse.up();
+    assert.equal(await boost.isVisible(),false);
     assert.equal((await scan()).rate,1.75);
     await video.evaluate(e=>delete e.paused);
     await scan(false);

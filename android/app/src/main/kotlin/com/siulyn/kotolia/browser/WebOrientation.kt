@@ -41,7 +41,7 @@ internal fun WebOrientation(store: LibraryStore, media: WebMedia) {
         if (activity.requestedOrientation != direction) activity.requestedOrientation = direction
     }
     if (available && (media.info.optInt("visibleControls") == 1 || options.directionMenu)) {
-        Row(Modifier.padding(start = 50.dp)) {
+        Row(Modifier.displayCutoutPadding().padding(start = 50.dp)) {
             DirectionMenu(options) {}
             IconButton({ options.rotationLocked = !options.rotationLocked }) {
                 Icon(if (options.rotationLocked) Icons.Rounded.ScreenLockRotation else Icons.Rounded.LockOpen,

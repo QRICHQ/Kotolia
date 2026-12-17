@@ -6,6 +6,8 @@ import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import java.io.IOException
+import java.io.File
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.*
@@ -28,7 +30,7 @@ internal suspend fun LibraryStore.rangePlan(url: URL): RowData? {
             val length = range.removePrefix("bytes 0-0/").toLongOrNull() ?: return@withContext null
             if (length < 1) return@withContext null
             val validator = connection.getHeaderField("ETag") ?: connection.getHeaderField("Last-Modified").orEmpty()
-            request("rangePlan", "length" to length, "duration" to duration, "validator" to validator)
+            request("rangePlan", "length" to length, "duration" to duration, "validator" to validator).put("validator", validator)
         } catch (_: IOException) {
             null
         } finally {
@@ -37,7 +39,23 @@ internal suspend fun LibraryStore.rangePlan(url: URL): RowData? {
     }
 }
 
-internal suspend fun LibraryStore.feedRanges(url: URL, session: String, length: Long) =
+private suspend fun LibraryStore.cachedRange(
+    url: URL, validator: String, length: Long, start: Long, count: Int,
+): ByteArray? {
+    val download = saving ?: return null
+    if (download.source != url.toString() || download.endpoint.isEmpty() || download.finalizing ||
+        download.total != length || download.rangeValidator != validator) return null
+    val state = request("previewRange", "token" to download.token, "length" to length, "start" to start, "count" to count)
+    if (!state.optBoolean("ready") || saving !== download || download.finalizing) return null
+    return try {
+        RandomAccessFile(File(root, "incoming/" + download.key), "r").use { file ->
+            file.seek(start)
+            ByteArray(count).also { file.readFully(it) }
+        }
+    } catch (_: IOException) { null }
+}
+
+internal suspend fun LibraryStore.feedRanges(url: URL, session: String, length: Long, validator: String) =
     withContext(Dispatchers.IO) {
         while (isActive) {
             val range = request("streamRange", "session" to session)
@@ -45,6 +63,13 @@ internal suspend fun LibraryStore.feedRanges(url: URL, session: String, length: 
             val start = range.getLong("start")
             if (start < 0) continue
             val count = range.getInt("count")
+            val cached = cachedRange(url, validator, length, start, count)
+            if (cached != null) {
+                ensureActive()
+                checkForUser(AudioCore.push(session, cached, count) == 1) { message(R.string.audio_session_ended) }
+                continue
+            }
+            playbackTraffic.yieldToPlayer()
             val connection = url.openRange(start, count)
             try {
                 checkForUser(connection.responseCode == 206 &&

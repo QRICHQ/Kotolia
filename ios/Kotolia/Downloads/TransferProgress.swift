@@ -5,6 +5,7 @@ extension LibraryStore {
   func transfer(_ link: URL, to file: URL, expected: Int = 0, limit: Int = .max, video: PlaybackDownload? = nil,
                 packOffset: Int? = nil) async throws -> URL
   {
+    if video != nil { try await playbackTraffic.yieldToPlayer(download: true) }
     try Task.checkCancellation()
     return try await Transfer(file, expected, limit) { [weak self] delta, bytes, total in
       Task { @MainActor in
@@ -22,6 +23,6 @@ extension LibraryStore {
           self.progress = self.packDownload?.fraction ?? 0
         } else if total > 0 { self.progress = Double(bytes) / Double(total) }
       }
-    }.run(link)
+    }.run(link, lowPriority: video != nil && video?.endpoint.isEmpty == true)
   }
 }

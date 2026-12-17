@@ -612,6 +612,9 @@
     <string name="no_web_tracks">この動画には字幕がありません</string>
     <string name="web_zoom">ズーム</string>
     <string name="web_generate">再生しながら字幕を生成</string>
+    <string name="live_cache_player">Kotolia で再生して字幕を生成</string>
+    <string name="live_cache_page">ページで続ける</string>
+    <string name="live_cache_note">Kotolia ではライブ配信のキャッシュを字幕生成に再利用できます。ページで続けると通信量が増える場合があります。</string>
     <string name="web_generate_note">動画の音声を追加で読み込み、ページ上に字幕を表示します。既存の字幕を優先します。</string>
     <string name="default_engine">デフォルトの検索エンジン</string>
     <string name="browser_tabs">タブ</string>

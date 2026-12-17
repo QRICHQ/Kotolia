@@ -243,6 +243,33 @@ final class ViewingFlowTests: XCTestCase {
     save("detected-resources")
   }
 
+  func testFirstPageNavigation() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en")
+    for destination in ["", "Settings", "Library"] {
+      tap(app.buttons["Explore"].firstMatch)
+      let field = app.textFields["browser.address"].firstMatch
+      tap(field)
+      field.typeText(address + "\n")
+      let web = app.webViews.firstMatch
+      XCTAssertTrue(web.waitForExistence(timeout: 10))
+      XCTAssertTrue(app.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 10))
+      if destination.isEmpty {
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05,
+          thenDragTo: web.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+      } else {
+        tap(item("browser.more"))
+        tap(app.buttons[destination].firstMatch)
+        let tab = app.tabBars.buttons[destination].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 6))
+        XCTAssertTrue(tab.isSelected)
+      }
+    }
+  }
+
   func testBrowserBarFollowsScroll() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }

@@ -30,14 +30,45 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
         val marker = File(pieces, "playlist")
         var audio: URL? = null
         repeat(4) {
-            transfer(base.toString(), manifest, limit = 8L * 1024 * 1024, video = preview)
-            val plan = request("playlist", "content" to manifest.readText())
+            var redirected = false
+            transfer(base.toString(), manifest, limit = 8L * 1024 * 1024, video = preview,
+                responseUrl = { redirected = it.toString() != base.toString(); base = it })
+            val text = manifest.readText()
+            if (preview.captionManifest == null) {
+                val safe = !redirected && (base.protocol == "https" || base.host == "127.0.0.1")
+                preview.captionManifest = if (safe && text.contains("TYPE=SUBTITLES")) text else ""
+            }
+            val plan = request("playlist", "content" to text, "inspectLive" to (preview.onDemand && !preview.promoted))
             manifest.delete()
             val next = plan.list("variants").firstOrNull()
             if (next != null) {
                 if (next.s("audio").isNotEmpty()) audio = resolve(next.s("audio"))
                 base = resolve(next.s("url"))
                 return@repeat
+            }
+            if (plan.optBoolean("live")) {
+                preview.live = true
+                val plans = org.json.JSONArray().put(plan)
+                val bases = mutableListOf(base)
+                audio?.let { source ->
+                    transfer(source.toString(), manifest, limit = 8L * 1024 * 1024, video = preview,
+                        responseUrl = { bases.add(it) })
+                    plans.put(request("playlist", "content" to manifest.readText(), "inspectLive" to true))
+                    manifest.delete()
+                }
+                check(!preview.promoted)
+                preview.begin(this@downloadHls, "livePlans" to plans)
+                val staging = File(target.path + ".live")
+                var done = -1
+                while (true) {
+                    val job = preview.next(this@downloadHls, done)
+                    val track = job.getInt("track")
+                    val refresh = job.getBoolean("manifest")
+                    val url = if (refresh) bases[track] else resolve(job.s("url"), bases[track])
+                    transfer(url.toString(), staging, limit = (if (refresh) 8L else 32L) * 1024 * 1024,
+                        video = preview, responseUrl = { if (refresh) bases[track] = it })
+                    done = job.getInt("index")
+                }
             }
             audio?.let { source ->
                 transfer(source.toString(), manifest, limit = 8L * 1024 * 1024, video = preview)
@@ -66,7 +97,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 preview.begin(this@downloadHls, "plan" to plan)
                 var order = preview.next(this@downloadHls)
                 val keys = mutableMapOf<String, File>()
-                for (n in parts.indices) {
+                while (order.getInt("index") >= 0) {
                     ensureActive()
                     val index = order.getInt("index")
                     val part = parts[index]
@@ -85,10 +116,11 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                             keys[url] = dest
                         } else dest.writeBytes(cached.readBytes())
                     }
-                    order = preview.next(this@downloadHls, index)
                     preview.bytes += saved.length()
-                    preview.segments = n + 1
-                    downloadPercent = (n + 1) * 100 / parts.size
+                    order = preview.next(this@downloadHls, index)
+                    if (!preview.onDemand) preview.cachedParts[resolve(part.s("url")).toString()] = saved
+                    preview.segments = order.getInt("readyCount")
+                    if (saving === preview) downloadPercent = preview.segments * 100 / parts.size
                 }
                 ensureActive()
                 preview.finalizing = true

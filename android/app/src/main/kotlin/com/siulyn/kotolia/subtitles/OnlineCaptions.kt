@@ -66,28 +66,36 @@ private class SegmentKey {
     }
 }
 
-private suspend fun sendBytes(store: LibraryStore, url: URL, session: String) =
+private suspend fun sendBytes(store: LibraryStore, url: URL, session: String, cached: File? = null) =
     withContext(Dispatchers.IO) {
+        suspend fun push(input: java.io.InputStream) {
+            val bytes = ByteArray(65536)
+            while (true) {
+                ensureActive()
+                val n = input.read(bytes)
+                if (n < 0) break
+                while (true) {
+                    when (AudioCore.push(session, bytes, n)) {
+                        0 -> delay(25)
+                        1 -> break
+                        else -> throw UserFailure(store.message(R.string.audio_session_ended))
+                    }
+                }
+            }
+        }
+        val local = try { cached?.inputStream() } catch (_: java.io.IOException) { null }
+        if (local != null) {
+            local.use { push(it) }
+            return@withContext
+        }
         val connection = url.openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15000
             connection.readTimeout = 20000
             connection.setRequestProperty("Accept-Encoding", "identity")
             checkForUser(connection.responseCode == 200) { store.message(R.string.unable_to_read_online_audio) }
-            connection.inputStream.use { input ->
-                val bytes = ByteArray(65536)
-                while (true) {
-                    ensureActive()
-                    val n = input.read(bytes)
-                    if (n < 0) break
-                    while (true) {
-                        when (AudioCore.push(session, bytes, n)) {
-                            0 -> delay(25)
-                            1 -> break
-                            else -> throw UserFailure(store.message(R.string.audio_session_ended))
-                        }
-                    }
-                }
+            connection.inputStream.use {
+                push(it)
             }
         } finally {
             connection.disconnect()
@@ -106,6 +114,7 @@ internal fun LibraryStore.listen(
     val file = if (local) File(root,item.s("path")) else null
     val model = modelId("asr")
     val vad = modelId("vad")
+    val resumeRun = if (!fresh && studio.optBoolean("watch")) studio.s("run") else ""
     val edition = if (fresh) UUID.randomUUID().toString() else studio.s("edition")
     val detectOverlap = split && playbackDuration > 0
     val useCloud = bilingual && cloud.enabled
@@ -118,7 +127,10 @@ internal fun LibraryStore.listen(
         if (id != mediaId) return@perform
         val session = UUID.randomUUID().toString()
         val manifest = File(root, "incoming/$session.m3u8")
-        var base = file?.toURI()?.toURL() ?: URL(address(item.s("preview").ifEmpty { item.s("url") }) { message(R.string.enter_a_valid_url) })
+        val preview = item.s("preview")
+        var base = file?.toURI()?.toURL() ?: if (preview.isNotEmpty())
+            URL(URL(address(preview) { message(R.string.enter_a_valid_url) }), "captions/" + preview.substringAfterLast('/'))
+        else URL(address(item.s("url")) { message(R.string.enter_a_valid_url) })
         var after = -1L
         val segmentKey = SegmentKey()
         suspend fun playlist(): RowData {
@@ -139,10 +151,15 @@ internal fun LibraryStore.listen(
             throw UserFailure(message(R.string.too_many_nested_playlists))
         }
         try {
+            if (!local && !webLive) playbackTraffic.yieldToPlayer()
             val ext = base.path.substringAfterLast('.').lowercase()
             val first = if (file != null) {
                 checkForUser(playbackDuration > 0) { message(R.string.wait_for_video) }
-                if (item.s("reference").isNotEmpty())
+                val saved = if (resumeRun.isNotEmpty() && item.s("kind") == "downloaded")
+                    request("resumePlan", "id" to mediaId, "run" to resumeRun, "duration" to playbackDuration)
+                else null
+                if (saved?.optBoolean("fromStream") == true) saved
+                else if (item.s("reference").isNotEmpty())
                     request("rangePlan", "length" to item.getLong("size"), "duration" to playbackDuration,
                         "validator" to item.s("fingerprint"))
                 else request("rangePlan", "length" to file.length(), "duration" to playbackDuration,
@@ -161,6 +178,12 @@ internal fun LibraryStore.listen(
             val windows = first?.list("windows").orEmpty()
             val live = first?.optBoolean("live") ?: (format == "flv")
             captions.sequential = live || windows.isEmpty()
+            var windowEnds = JSONArray(windows.map { it.getLong("end") })
+            val savedKey = if (!local && windowEnds.length() > 0 && resumeRun.isNotEmpty())
+                request("resumePlan", "id" to mediaId, "run" to resumeRun, "preview" to preview.isNotEmpty(),
+                    "windowEnds" to windowEnds, "rangeLength" to length).s("fingerprint")
+            else ""
+            val fingerprint = savedKey.ifEmpty { first?.s("fingerprint").orEmpty() }
             val cached = mutableSetOf<Long>()
             if (automatic && (live || (windows.isEmpty() && ext !in setOf("mp4", "mov", "m4v", "webm", "mkv"))))
                 return@perform
@@ -187,9 +210,12 @@ internal fun LibraryStore.listen(
                             "style" to style,
                             "foreignOnly" to foreignOnly,
                             "explicit" to (!automatic && localTranslation),
-                            "vodKey" to first?.s("fingerprint").orEmpty(),
+                            "vodKey" to fingerprint,
+                            "preview" to preview.isNotEmpty(),
                             "windowCount" to windows.size,
                             "windowEnd" to (initial?.optLong("end") ?: 0L),
+                            "windowEnds" to windowEnds,
+                            "fromStream" to (first?.optBoolean("fromStream") == true),
                             "rangeLength" to length,
                             "contextLines" to if (localTranslation) context else 0,
                             "translationBackend" to if (localTranslation) backend else "cpu",
@@ -198,6 +224,7 @@ internal fun LibraryStore.listen(
                             "target" to outputLanguage,
                             *(if (cue != null) arrayOf("regenerate" to cue.selection) else emptyArray()),
                         )
+                        windowEnds = JSONArray()
                         if (cue != null) regenerated = result
                         result.list("completed").forEach { cached.add(it.getLong("anchor")) }
                     }
@@ -214,7 +241,7 @@ internal fun LibraryStore.listen(
                             delay(60)
                         }
                         if (length > 0) {
-                            feedRanges(base, session, length)
+                            feedRanges(base, session, length, first?.s("validator").orEmpty())
                             reader.await()
                             return@coroutineScope
                         } else if (initial == null) sendBytes(this@listen, base, session)
@@ -222,12 +249,16 @@ internal fun LibraryStore.listen(
                             var plan: RowData = initial
                             while (isActive) {
                                 for (part in plan.list("parts")) {
+                                    val address = base.relative(this@listen, part.s("url"))
+                                    val filePart = saving?.takeIf { !live && it.source == item.s("url") }
+                                        ?.cachedParts?.get(address.toString())
+                                    if (!live && filePart == null && preview.isEmpty()) playbackTraffic.yieldToPlayer()
                                     val encrypted = part.s("key").isNotEmpty()
                                     if (encrypted) {
                                         val key = segmentKey.read(this@listen, base.relative(this@listen, part.s("key")))
                                         request("streamCipher", "session" to session, "key" to key, "iv" to part.s("iv"))
                                     }
-                                    sendBytes(this@listen, base.relative(this@listen, part.s("url")), session)
+                                    sendBytes(this@listen, address, session, filePart)
                                     if (encrypted) request("streamCipher", "session" to session, "finish" to true)
                                     if (part.has("sequence")) after = part.getLong("sequence")
                                 }
@@ -257,6 +288,7 @@ internal fun LibraryStore.listen(
                 captions.coverage = WindowCoverage(0, duration, 0)
                 while (pending.isNotEmpty()) {
                     currentCoroutineContext().ensureActive()
+                    if (!local) playbackTraffic.yieldToPlayer()
                     val next = pending.indexOfFirst { it.optLong("end") > playbackMs }.coerceAtLeast(0)
                     val window = pending[next]
                     val token = UUID.randomUUID().toString()

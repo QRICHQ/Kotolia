@@ -37,7 +37,7 @@ final class PlaybackCaptions {
 
 extension LibraryStore {
   func followPlayback(_ mediaID: String, playing: Bool) {
-    guard id == mediaID, playbackDuration > 0 || webLive else { return }
+    guard selected?.s("waitingForCache").isEmpty == true, id == mediaID, playbackDuration > 0 || webLive else { return }
     let ready = !taskRunning && studio["rows"] != nil && !models.isEmpty
     guard playbackCaptions.consume(playing: playing, ready: ready) else { return }
     let generateOnPlay: Bool
@@ -47,7 +47,7 @@ extension LibraryStore {
     default: generateOnPlay = autoPlayback
     }
     let action = webLive ? "watch" : studio.s("playbackAction")
-    guard (action == "watch" && (generateOnPlay || !webCaptionSource.isEmpty) && !playbackCaptions.afterSource) || (action == "translate" && canAutoTranslate)
+    guard (action == "watch" && (generateOnPlay || webLive || !webCaptionSource.isEmpty) && !playbackCaptions.afterSource) || (action == "translate" && canAutoTranslate)
     else { return }
     let missing = action == "watch" ? playbackRequirements(translate: canAutoTranslate) : requirements(true, false)
     if missing.isEmpty { startPlaybackTask() }

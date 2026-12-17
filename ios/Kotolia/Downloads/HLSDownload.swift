@@ -2,6 +2,11 @@ import CryptoKit
 import Foundation
 
 extension LibraryStore {
+  func cachedPart(_ address: URL, source: URL) -> URL? {
+    guard let saving, saving.source.absoluteString == source.absoluteString else { return nil }
+    return saving.cachedParts[address.absoluteString]
+  }
+
   func fetchHLS(_ link: URL, to file: URL, preview: PlaybackDownload) async throws {
     var base = link
     let manifest = file.appendingPathExtension("m3u8")
@@ -9,13 +14,42 @@ extension LibraryStore {
     var audio: URL?
     for _ in 0..<4 {
       base = try await transfer(base, to: manifest, limit: 8 * 1024 * 1024, video: preview)
-      var plan = try await Core.call(
-        "playlist", ["content": try String(contentsOf: manifest, encoding: .utf8)])
+      let text = try String(contentsOf: manifest, encoding: .utf8)
+      if preview.captionManifest == nil {
+        let safe = base.host == link.host && base.scheme == link.scheme &&
+          (link.scheme == "https" || link.host == "127.0.0.1")
+        preview.captionManifest = safe && text.contains("TYPE=SUBTITLES") ? text : ""
+      }
+      var plan = try await Core.call("playlist", ["content": text, "inspectLive": preview.onDemand && !preview.promoted])
       try? manager.removeItem(at: manifest)
       if let next = plan.list("variants").first {
         if !next.s("audio").isEmpty { audio = try webURL(next.s("audio"), relativeTo: base) }
         base = try webURL(next.s("url"), relativeTo: base)
         continue
+      }
+      if plan.n("live") == 1 {
+        preview.live = true
+        var plans = [plan], bases = [base]
+        if let audio {
+          bases.append(try await transfer(audio, to: manifest, limit: 8 * 1024 * 1024, video: preview))
+          plans.append(try await Core.call("playlist", [
+            "content": try String(contentsOf: manifest, encoding: .utf8), "inspectLive": true
+          ]))
+          try? manager.removeItem(at: manifest)
+        }
+        guard !preview.promoted else { throw Problem(CoreFailure.label("Live video can only be streamed")) }
+        try await preview.begin(self, ["livePlans": plans])
+        let staging = file.appendingPathExtension("live")
+        var done = -1
+        while true {
+          let job = try await preview.next(done)
+          let track = job.n("track")
+          let refresh = job.n("manifest") == 1
+          let url = refresh ? bases[track] : try webURL(job.s("url"), relativeTo: bases[track])
+          let final = try await transfer(url, to: staging, limit: (refresh ? 8 : 32) * 1024 * 1024, video: preview)
+          if refresh { bases[track] = final }
+          done = job.n("index")
+        }
       }
       if let audio {
         let source = try await transfer(audio, to: manifest, limit: 8 * 1024 * 1024, video: preview)
@@ -49,7 +83,7 @@ extension LibraryStore {
       try await preview.begin(self, ["plan": plan])
       var order = try await preview.next()
       var keyFiles = [URL:URL]()
-      for n in parts.indices {
+      while order.n("index") >= 0 {
         let i = order.n("index")
         let part = parts[i]
         try Task.checkCancellation()
@@ -69,10 +103,12 @@ extension LibraryStore {
             keyFiles[keyURL] = key
           }
         }
-        order = try await preview.next(i)
         preview.bytes += (try target.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-        preview.segments = n + 1
-        downloadPercent = (n + 1) * 100 / parts.count
+        order = try await preview.next(i)
+        let address = try webURL(part.s("url"), relativeTo: base)
+        if !preview.onDemand { preview.cachedParts[address.absoluteString] = target }
+        preview.segments = order.n("readyCount")
+        if saving === preview { downloadPercent = preview.segments * 100 / parts.count }
       }
       try Task.checkCancellation()
       preview.finalizing = true

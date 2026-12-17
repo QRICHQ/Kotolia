@@ -21,7 +21,7 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     self.expected = Int64(expected)
     self.progress = progress
   }
-  func run(_ link: URL, request: URLRequest? = nil, range: String? = nil) async throws -> URL {
+  func run(_ link: URL, request: URLRequest? = nil, range: String? = nil, lowPriority: Bool = false) async throws -> URL {
     requiredRange = range
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { callback in
@@ -41,6 +41,7 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         } else {
           task = session.downloadTask(with: link)
         }
+        if lowPriority { task?.priority = URLSessionTask.lowPriority }
         task?.resume()
         session.finishTasksAndInvalidate()
       }

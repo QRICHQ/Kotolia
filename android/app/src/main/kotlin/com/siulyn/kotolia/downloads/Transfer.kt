@@ -21,8 +21,10 @@ internal suspend fun LibraryStore.transfer(
     limit: Long = Long.MAX_VALUE,
     video: PlaybackDownload? = null,
     packOffset: Long? = null,
+    responseUrl: ((URL) -> Unit)? = null,
 ) =
     withContext(Dispatchers.IO) {
+        if (video != null) playbackTraffic.yieldToPlayer(download = true)
         val meta = File(file.path + ".resume")
         val identity = fingerprint(url)
         val flags = if (meta.isFile) meta.readLines() else emptyList()
@@ -42,6 +44,7 @@ internal suspend fun LibraryStore.transfer(
         }
         try {
             val code = connection.responseCode
+            responseUrl?.invoke(connection.url)
             val validator =
                 connection.getHeaderField("ETag")?.takeUnless { it.startsWith("W/") }
                     ?: connection.getHeaderField("Last-Modified").orEmpty()
@@ -62,9 +65,14 @@ internal suspend fun LibraryStore.transfer(
                     meta.writeText(identity + "\n" + validator)
                     val bytes = ByteArray(65536)
                     var count = if (append) start else 0
+                    var nextCheck = count + 1048576L
                     var lastReport = 0L
                     while (true) {
                         ensureActive()
+                        if (video != null && count >= nextCheck) {
+                            playbackTraffic.yieldToPlayer(download = true)
+                            nextCheck = count + 1048576L
+                        }
                         val n = input.read(bytes)
                         if (n < 0) break
                         count += n

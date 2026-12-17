@@ -3,6 +3,7 @@ import WebKit
 
 struct BrowserToolbar: View {
   @ObservedObject var page: BrowserPage
+  let openTab: (Int) -> Void
   let editAddress: () -> Void
   let videos: () -> Void
   let settings: () -> Void
@@ -67,6 +68,8 @@ struct BrowserToolbar: View {
   private var more: some View {
     Menu {
       Button(action: page.close) { Label("New tab", systemImage: "plus") }
+      Button { openTab(1) } label: { Label("Library", systemImage: "play.rectangle.fill") }
+      Button { openTab(2) } label: { Label("Settings", systemImage: "gearshape.fill") }
       Button(action: downloads) {
         Label("Downloads", systemImage: "arrow.down.circle")
         if !store.state.list("tasks").isEmpty { Text(verbatim: String(store.state.list("tasks").count)) }

@@ -52,7 +52,13 @@ internal suspend fun LibraryStore.discoverTracks(item: RowData): List<RowData> {
     val tracks = item.list("webTracks").filter { it.optInt("associated") == 1 }.toMutableList()
     if (base.path.endsWith(".m3u8", true)) {
         try {
-            val master = CaptionReader().read(base)
+            val transfer = listOfNotNull(streamCache, saving).firstOrNull { it.source == base.toString() }
+            val master = if (transfer == null) CaptionReader().read(base) else {
+                withTimeoutOrNull(5000) {
+                    while (transfer.captionManifest == null && transfer.worker != null) delay(50)
+                    transfer.captionManifest
+                }.orEmpty()
+            }
             if (master.contains("TYPE=SUBTITLES")) {
                 request("captionPlan", "content" to master, "target" to target).list("tracks").forEach {
                     tracks.add(it.put("url", URL(base, it.s("url")).toString()))

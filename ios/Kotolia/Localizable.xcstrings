@@ -139,6 +139,75 @@
         }
       }
     },
+    "Play and caption in Kotolia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play and caption in Kotolia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kotolia で再生して字幕を生成"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Kotolia 播放并生成字幕"
+          }
+        }
+      }
+    },
+    "Stay on webpage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay on webpage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページで続ける"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在网页"
+          }
+        }
+      }
+    },
+    "Kotolia can reuse live segments for subtitles. Staying on the webpage may use extra data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kotolia can reuse live segments for subtitles. Staying on the webpage may use extra data."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kotolia ではライブ配信のキャッシュを字幕生成に再利用できます。ページで続けると通信量が増える場合があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kotolia 播放器可以复用直播缓存生成字幕。留在网页可能会额外消耗流量。"
+          }
+        }
+      }
+    },
     "Use extra data to read the video audio and show subtitles here. Existing subtitles are reused.": {
       "extractionState": "manual",
       "localizations": {

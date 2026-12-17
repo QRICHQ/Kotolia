@@ -10,7 +10,11 @@ struct WebCaptions: View {
   @State private var frame: Record = [:]
   @AppStorage("subtitleMode") private var mode = "bilingual"
 
-  private func start() {
+  private var shareLive: Bool {
+    page.captionPrompt?.pathExtension.lowercased() == "m3u8" && page.info.n("liveStream") == 1
+  }
+
+  private func start(inPlayer: Bool = false) {
     guard let url = page.captionPrompt, page.activeVideo == url else { return }
     page.captionPrompt = nil
     guard !store.hasActiveTask else {
@@ -33,7 +37,7 @@ struct WebCaptions: View {
             store.selected == nil, page.info.n("inlineControls") == 1,
             var item = store.playableMedia.first(where: { $0.identifier == key }) else { return }
       item["webLive"] = live ? 1 : 0
-      item["webCaptionSource"] = url.absoluteString
+      if !inPlayer { item["webCaptionSource"] = url.absoluteString }
       item["webTracks"] = page.info.list("subtitles")
       store.select(item)
     }
@@ -53,6 +57,7 @@ struct WebCaptions: View {
         let key = String(last.n("start")) + last.s("translation")
         if recent != key { recent = key; expires = Date().addingTimeInterval(5.5) }
       }
+      store.playbackTraffic.update(row.n("needsBuffer") == 1)
       frame = row
       store.playbackDuration = row.n("duration")
       store.playbackPosition(store.id, row.n("time"))
@@ -98,10 +103,17 @@ struct WebCaptions: View {
     .alert("Generate while watching", isPresented: Binding(
       get: { page.captionPrompt != nil }, set: { _ in }
     )) {
-      Button("Start") { start() }
+      if shareLive {
+        Button("Play and caption in Kotolia") { start(inPlayer: true) }
+        Button("Stay on webpage") { start() }
+      } else { Button("Start") { start() } }
       Button("Cancel", role: .cancel) { page.captionPrompt = nil }
     } message: {
-      Text("Use extra data to read the video audio and show subtitles here. Existing subtitles are reused.")
+      if shareLive {
+        Text("Kotolia can reuse live segments for subtitles. Staying on the webpage may use extra data.")
+      } else {
+        Text("Use extra data to read the video audio and show subtitles here. Existing subtitles are reused.")
+      }
     }
     .alert("Download offline subtitle models?", isPresented: Binding(
       get: { !store.webCaptionSource.isEmpty && !store.autoOffer.isEmpty }, set: { _ in }

@@ -1,9 +1,10 @@
 #include "bridge/command.hpp"
+#include <algorithm>
 
 namespace kt {
 J plan_playlist(const J &q) {
     bool online = q.value("online", false);
-    auto plan = playlist(q.at("content"), online);
+    auto plan = playlist(q.at("content"), online || q.value("inspectLive", false));
     if (!online || !plan.contains("parts"))
         return plan;
     auto &parts = plan["parts"];
@@ -36,9 +37,11 @@ J plan_playlist(const J &q) {
     int64_t position = q.value("position", 0LL), anchor = 0, after = q.value("after", -1LL);
     auto filtered = J::array();
     if (plan["live"] == true) {
-        anchor = position;
+        // Live players can report zero until the first time update. The
+        // recognizer rejects negative anchors even when the source is live.
+        anchor = std::max<int64_t>(0, position);
         for (size_t i = parts.size(); i > 0 && i + 2 > parts.size(); --i)
-            anchor -= parts[i - 1].value("duration", 0LL);
+            anchor = std::max<int64_t>(0, anchor - parts[i - 1].value("duration", 0LL));
     }
     for (size_t i = 0; i < parts.size(); i++) {
         auto &part = parts[i];

@@ -19,11 +19,20 @@ internal class PlaybackDownload(
     val source: String, val title: String, private val position: Long, val key: String, private val autoplay: Boolean,
 ) {
     val token = UUID.randomUUID().toString()
+    val cachedParts = java.util.concurrent.ConcurrentHashMap<String, File>()
+    @Volatile var captionManifest: String? = null
+    @Volatile var rangeValidator = ""
     var mediaId = ""
+    @Volatile var plainTransfer = false
+    var onDemand = false
+    @Volatile var live = false
+    @Volatile var promoted = false
+    var registerSave: (suspend () -> Unit)? = null
     var endpoint by mutableStateOf("")
     var finalizing by mutableStateOf(false)
     var bytes by mutableLongStateOf(0L)
     var total by mutableLongStateOf(0L)
+    var downloaded by mutableStateOf<List<JSONObject>>(emptyList())
     var segments by mutableIntStateOf(0)
     var count by mutableIntStateOf(0)
     var speed by mutableLongStateOf(0L)
@@ -45,7 +54,13 @@ internal class PlaybackDownload(
     }
 
     suspend fun begin(store: LibraryStore, vararg args: Pair<String, Any>) {
-        endpoint = store.request("previewOpen", "id" to key, "token" to token, *args).s("url")
+        endpoint = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
+        withContext(Dispatchers.Main) {
+            val row = store.selected
+            if (row?.s("waitingForCache") == token) {
+                store.selected = JSONObject(row.toString()).put("preview", endpoint).apply { remove("waitingForCache") }
+            }
+        }
         if (autoplay) show(store)
     }
 
@@ -72,8 +87,22 @@ internal class PlaybackDownload(
         }
     }
 
-    suspend fun next(store: LibraryStore, done: Int = -1) =
-        store.request("previewNext", "token" to token, "done" to done)
+    suspend fun next(store: LibraryStore, done: Int = -1): JSONObject {
+        var finished = done
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val save = promoted
+            if (save && registerSave != null) {
+                withContext(Dispatchers.Main) { registerSave?.invoke() }
+                registerSave = null
+            }
+            val plan = store.request("previewNext", "token" to token, "done" to finished, "save" to save, "wait" to onDemand)
+            if (plan.has("downloaded")) downloaded = plan.list("downloaded")
+            if (!plan.optBoolean("idle")) return plan
+            finished = -1
+            yield()
+        }
+    }
 
     suspend fun direct(store: LibraryStore, file: File, ext: String) = withContext(Dispatchers.IO) {
         fun open(from: Long, end: Long) = (URL(source).openConnection() as HttpURLConnection).apply {
@@ -83,6 +112,16 @@ internal class PlaybackDownload(
             setRequestProperty("Accept-Encoding", "identity")
         }
         suspend fun plain() {
+            if (onDemand && !promoted) throw CancellationException()
+            withContext(Dispatchers.Main) {
+                plainTransfer = true
+                if (store.selected?.s("waitingForCache") == token)
+                    store.selected = JSONObject(store.selected.toString()).apply { remove("waitingForCache") }
+                if (promoted) {
+                    registerSave?.invoke()
+                    registerSave = null
+                }
+            }
             if (autoplay) withContext(Dispatchers.Main) {
                 store.note = store.message(R.string.play_when_downloaded)
             }
@@ -105,6 +144,7 @@ internal class PlaybackDownload(
         } finally {
             probe.disconnect()
         }
+        rangeValidator = validator.orEmpty()
         total = length
         begin(store, "length" to length, "ext" to ext, "source" to source, "validator" to validator.orEmpty())
         val chunk = File(file.path + ".block")
@@ -112,12 +152,13 @@ internal class PlaybackDownload(
         try {
             while (plan.getInt("index") >= 0) {
                 bytes = plan.getLong("cached")
-                store.downloadPercent = (bytes * 100 / length).toInt()
+                if (store.saving === this@PlaybackDownload) store.downloadPercent = (bytes * 100 / length).toInt()
                 currentCoroutineContext().ensureActive()
                 val index = plan.getInt("index")
                 val start = index * 1048576L
                 val count = minOf(length - start, 1048576L).toInt()
                 val end = start + count - 1
+                store.playbackTraffic.yieldToPlayer(download = true)
                 val request = open(start,end)
                 try {
                     if (validator != null) request.setRequestProperty("If-Range", validator)
@@ -147,6 +188,41 @@ internal class PlaybackDownload(
         } finally {
             chunk.delete()
         }
+    }
+}
+
+internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
+    val source = item.s("url")
+    val inlineLive = item.optBoolean("webLive") && item.s("webCaptionSource").isNotEmpty()
+    if (streamCache?.source != source || item.s("kind") != "online_stream" || inlineLive) {
+        streamCache?.worker?.cancel()
+        streamCache = null
+    }
+    if (item.s("kind") != "online_stream" || inlineLive) return item
+    val ext = downloadableExtension(source) ?: return item
+    val shared = listOfNotNull(saving, streamCache).firstOrNull { it.source == source && !it.completed }
+    if (shared != null) {
+        if (shared.endpoint.isNotEmpty()) return JSONObject(item.toString()).put("preview", shared.endpoint)
+        if (!shared.plainTransfer && !shared.finalizing) return JSONObject(item.toString()).put("waitingForCache", shared.token)
+        return item
+    }
+    if (state.list("tasks").any { it.s("url") == source }) return item
+    val key = UUID.randomUUID().toString()
+    val session = PlaybackDownload(source, item.s("title"), item.optLong("position"), key, false)
+    session.onDemand = true
+    session.mediaId = item.s("id")
+    streamCache = session
+    prefs.edit().putString("transientPreview", key).apply()
+    runTransfer(session, ext)
+    return JSONObject(item.toString()).put("waitingForCache", session.token)
+}
+
+internal suspend fun LibraryStore.discardStreamFiles(key: String) = withContext(Dispatchers.IO) {
+    if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key) {
+        val dir = File(root, "incoming")
+        for (suffix in listOf("", ".block", ".ranges", ".resume", ".m3u8", ".m3u8.resume"))
+            File(dir, key + suffix).delete()
+        File(dir, "$key.parts").deleteRecursively()
     }
 }
 
@@ -186,12 +262,31 @@ internal fun LibraryStore.downloadVideo(
         if (play) select(it) else note = message(R.string.video_already_downloaded)
         return
     }
+    streamCache?.takeIf { it.source == source }?.let { stream ->
+        if (stream.live) {
+            note = message(R.string.stream_only)
+            return
+        }
+        saving = stream
+        streamCache = null
+        stream.promoted = true
+        downloadPercent = 0
+        if (!play) note = message(R.string.added_to_downloads)
+        else if (stream.endpoint.isNotEmpty()) launch { stream.show(this@downloadVideo, position) }
+        return
+    }
     val existing = state.list("tasks").find { it.s("url") == source }
     val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key, play)
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
     if (!play) note = message(R.string.added_to_downloads)
     saving = session
     downloadPercent = 0
+    runTransfer(session, ext)
+}
+
+private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
+    val source = session.source
+    val title = session.title
     session.worker = launch {
         val key = session.key
         val meter = CoroutineScope(currentCoroutineContext()).launch { session.measure() }
@@ -204,10 +299,15 @@ internal fun LibraryStore.downloadVideo(
                 "bytes" to session.bytes, "total" to session.total,
                 "segments" to session.segments, "count" to session.count)
         }
-        try {
+        suspend fun register() {
             Diagnostics.event("download.started")
             status("downloading")
+            if (prefs.getString("transientPreview", null) == key)
+                prefs.edit().remove("transientPreview").apply()
             reload()
+        }
+        try {
+            if (session.onDemand) session.registerSave = { register() } else register()
             if (hls) downloadHls(source, file, session) else session.direct(this, file, ext)
             currentCoroutineContext().ensureActive()
             session.finalizing = true
@@ -223,11 +323,20 @@ internal fun LibraryStore.downloadVideo(
             }
         } catch (e: Exception) {
             withContext(NonCancellable) {
+                if (selected?.s("waitingForCache") == session.token)
+                    selected = JSONObject(selected.toString()).apply { remove("waitingForCache") }
                 if (session.endpoint.isNotEmpty() && selected?.s("preview") == session.endpoint) {
                     if (captionActive) cancel()
-                    selected = JSONObject(selected.toString()).apply { remove("preview") }
+                    selected = JSONObject(selected.toString()).put("position", playbackMs).apply { remove("preview") }
                 }
                 request("previewClose","token" to session.token)
+                if (session.onDemand && !session.promoted) {
+                    if (streamCache === session) streamCache = null
+                    discardStreamFiles(key)
+                    if (prefs.getString("transientPreview", null) == key)
+                        prefs.edit().remove("transientPreview").apply()
+                    return@withContext
+                }
                 if (!hls && !File(file.path + ".resume").exists() && !File(file.path + ".ranges").exists()) {
                     file.delete()
                     session.bytes = 0L
@@ -237,11 +346,12 @@ internal fun LibraryStore.downloadVideo(
                 saving = null
                 if (e is CancellationException) note = message(R.string.download_paused)
             }
-            throw e
+            if (!session.onDemand || session.promoted) throw e
         } finally {
+            session.registerSave = null
             meter.cancel()
             session.worker = null
-            withContext(NonCancellable) { reload() }
+            if (!session.onDemand || session.promoted) withContext(NonCancellable) { reload() }
         }
     }
 }

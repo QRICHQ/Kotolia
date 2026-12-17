@@ -10,6 +10,7 @@ void rememberLink(const string &key, const string &url);
 void restoreLinks(J &items, const string &prefix);
 J model_packs(const J &models);
 void retire_models(const string &root, Database &db);
+J resume_plan(Database &db, const J &q);
 J plan_playlist(const J &request);
 
 // Per-call data only. A command never owns the caller's descriptor or the

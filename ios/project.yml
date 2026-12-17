@@ -14,6 +14,8 @@ targets:
         buildPhase: resources
       - path: ../native/resources/web/inline.js
         buildPhase: resources
+      - path: ../native/resources/web/ad-hosts.txt
+        buildPhase: resources
       - path: ../native/resources/web/media.js
         buildPhase: resources
       - path: ../native/resources/web/example.js

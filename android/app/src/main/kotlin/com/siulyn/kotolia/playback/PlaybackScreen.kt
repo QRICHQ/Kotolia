@@ -35,6 +35,15 @@ import com.siulyn.kotolia.subtitles.captionStatus
 
 @Composable
 internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: PlayerOptions) {
+    if (media.s("waitingForCache").isNotEmpty()) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            IconButton({ store.close() }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
+            }
+            CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
+        return
+    }
     val session = rememberPlaybackSession(store, media)
     val player = session.player
     val view = store.studio
@@ -45,11 +54,23 @@ internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: Player
         derivedStateOf { index.at(session.position, offset) }
     }
     val fullscreen = options.fullscreen
-    val showStudio = media.s("kind") != "online_stream" || media.s("preview").isNotEmpty() ||
+    val showStudio = media.s("kind") != "online_stream" || store.saving?.endpoint == media.s("preview") && media.s("preview").isNotEmpty() ||
         store.media.any { it.s("id") == media.s("id") }
     val fold = playerFold()
     val panel = rememberSaveableStateHolder()
-    val captions = remember(timeline, cursor, options.mode) {
+    val liveRow = if (store.webLive && store.previousWebRun != null &&
+        store.previousWebRun != view.s("run")) timeline.rows.lastOrNull() else null
+    var recent by remember { mutableStateOf(false) }
+    LaunchedEffect(liveRow?.optLong("start"), liveRow?.s("translation")) {
+        recent = liveRow != null
+        kotlinx.coroutines.delay(5500)
+        recent = false
+    }
+    val captions = if (store.webLive) {
+        if (recent && liveRow != null && player.isPlaying)
+            captionLines(listOf(liveRow), options.mode.takeUnless { it == "hidden" } ?: "bilingual", store::coreLabel)
+        else emptyList()
+    } else remember(timeline, cursor, options.mode) {
         captionLines(cursor.active.map { timeline.rows[it] }, options.mode, store::coreLabel)
     }
     FullscreenWindow(player, options, fold != null)

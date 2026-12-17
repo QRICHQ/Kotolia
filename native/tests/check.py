@@ -366,6 +366,51 @@ def check_manual_series(root, call):
     print('Series migration, manual edits, cover fallback, ordering, rollback and detach passed')
 
 
+def check_download_resume(models, sample, llm):
+    # A new CLI process for every request simulates leaving the player.
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        (root / 'models').symlink_to(models.resolve())
+        (root / 'media').mkdir()
+
+        def call(op, source=None, **args):
+            cmd = [work / 'host/core/kotolia_cli', root]
+            if source:
+                cmd.append(source)
+            data = json.dumps(dict(op=op, **args)).encode()
+            result = json.loads(subprocess.check_output(cmd, input=data, timeout=120))
+            assert 'error' not in result, result
+            return result
+
+        url = 'https://example.org/resume.mp4'
+        video = call('add', url=url, title='Resume', playOnly=True)
+        args = dict(**video, session='fixture', model='sensevoice-small-int8', llm=llm,
+                    vodKey='online', windowCount=2)
+        timing = dict(windowEnds=[3500, 7152], rangeLength=sample.stat().st_size)
+        call('listen', sample, format='mp4', anchor=0, windowEnd=3500, **timing, **args)
+        old = call('studio', **video)
+        assert old['rows'] and old['translation']
+        assert old['captionRanges'][0]['start'] == 0 and old['captionRanges'][0]['end'] >= 3500
+        lookup = dict(**video, run=old['run'])
+        assert not call('resumePlan', **lookup, duration=7152)
+        assert not call('resumePlan', **lookup, preview=False, **timing)
+        assert not call('resumePlan', **lookup, preview=True, **dict(timing, windowEnds=[3000, 7152]))
+        assert call('resumePlan', **lookup, preview=True, **timing)['fingerprint'] == args['vodKey']
+        shutil.copy(sample, root / 'media/movie.mp4')
+        assert call('add', url=url, title='Resume', path='media/movie.mp4', preview=True) == video
+        assert not call('resumePlan', **lookup, duration=9000)
+        plan = call('resumePlan', **lookup, duration=7152)
+        assert plan['fromStream'] and plan['fingerprint'] == args['vodKey']
+        assert plan['windows'][1] == {'anchor': 3500, 'end': 7152}
+        assert call('watch', fromStream=True, anchor=0, windowEnd=3500, **args)['cached']
+        assert not call('watch', fromStream=True, anchor=3500, windowEnd=7152, **args)['cached']
+        new = call('studio', **video)
+        assert new['captionRanges'][0]['end'] >= 7152
+        assert new['run'] == old['run'] and new['translation'] == old['translation']
+        assert new['rows'][:len(old['rows'])] == old['rows'] and not new['watch']
+        print('Online caption and translation resume after download passed', flush=True)
+
+
 def run(root, real=False):
     def call(op, **args):
         request = json.dumps(dict(op=op, **args))
@@ -489,6 +534,7 @@ def run(root, real=False):
                 assert all(r['translation'] for r in timeline['rows'])
                 assert timeline['versions'][0]['status']=='done' and timeline['versions'][0]['contextLines']==10
             if format == 'mp4':
+                check_download_resume(Path(root) / 'models', sample, 'hy-mt3-1.8b-q4_k_m')
                 req.update(vodKey='ranged-file',rangeLength=sample.stat().st_size,windowCount=2)
                 for anchor, end in [(3500,7152),(0,3500)]:
                     req.update(anchor=anchor,windowEnd=end)
@@ -709,6 +755,7 @@ def test_hls():
             f'#EXTINF:2,\n{i}.ts\n' for i in range(3))
         window = call('playlist',content=live,online=True,position=6000)
         assert window['live'] and window['anchor']==2000
+        assert call('playlist',content=live,online=True,position=0)['anchor']==0
         assert [p['sequence'] for p in window['parts']]==[43,44]
         assert not call('playlist',content=live,online=True,after=44)['parts']
         assert 'error' in call('playlist',content=live,online=True,after=40)

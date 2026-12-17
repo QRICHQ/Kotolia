@@ -24,7 +24,8 @@ private struct CaptionReader {
 }
 
 enum SourceTracks {
-  static func discover(_ item: Record, target: String) async throws -> [Record] {
+  @MainActor
+  static func discover(_ item: Record, target: String, transfer: PlaybackDownload? = nil) async throws -> [Record] {
     if item.s("kind") != "online_stream" {
       return try await Core.call("embeddedTracks", ["id":item.identifier,"target":target],
                                  original: item["original"] as? OriginalVideo).list("tracks")
@@ -32,8 +33,17 @@ enum SourceTracks {
     let base = try webURL(item.s("url"))
     var tracks = item.list("webTracks").filter { $0.n("associated") == 1 }
     var reader = CaptionReader()
-    if base.pathExtension.lowercased() == "m3u8", let master = try? await reader.read(base),
-       master.contains("TYPE=SUBTITLES"),
+    var master: String?
+    if base.pathExtension.lowercased() == "m3u8" {
+      if let transfer, transfer.source.absoluteString == base.absoluteString {
+        for _ in 0..<100 {
+          if transfer.captionManifest != nil || transfer.worker == nil { break }
+          try await Task.sleep(for: .milliseconds(50))
+        }
+        master = transfer.captionManifest
+      } else { master = try? await reader.read(base) }
+    }
+    if let master, master.contains("TYPE=SUBTITLES"),
        let plan = try? await Core.call("captionPlan", ["content":master,"target":target]) {
       for var t in plan.list("tracks") {
         guard let url = try? webURL(t.s("url"), relativeTo:base) else { continue }

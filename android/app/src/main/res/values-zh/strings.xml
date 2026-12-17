@@ -612,6 +612,9 @@
     <string name="no_web_tracks">该视频暂无网页字幕</string>
     <string name="web_zoom">画面缩放</string>
     <string name="web_generate">边看边生成</string>
+    <string name="live_cache_player">在 Kotolia 播放并生成字幕</string>
+    <string name="live_cache_page">留在网页</string>
+    <string name="live_cache_note">Kotolia 播放器可以复用直播缓存生成字幕。留在网页可能会额外消耗流量。</string>
     <string name="web_generate_note">会额外读取视频音频，并在网页上显示字幕。已有字幕会优先复用。</string>
     <string name="default_engine">默认搜索引擎</string>
     <string name="browser_tabs">标签页</string>

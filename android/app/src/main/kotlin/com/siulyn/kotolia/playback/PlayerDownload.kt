@@ -22,7 +22,7 @@ import com.siulyn.kotolia.downloads.downloadableExtension
 
 @Composable
 internal fun PlayerDownload(store: LibraryStore, media: RowData, session: PlaybackSession) {
-    if (media.s("kind") != "online_stream" || session.live) return
+    if (media.s("kind") != "online_stream" || session.live || store.streamCache?.live == true) return
     val source = media.s("url")
     if (!remember(source) { downloadableExtension(source) != null }) return
     val active = store.saving?.takeIf { it.source == source || it.mediaId == media.s("id") }

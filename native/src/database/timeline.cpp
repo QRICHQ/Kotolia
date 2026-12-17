@@ -68,6 +68,39 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
         LEFT JOIN native_translation_undo h ON h.cue=u.id AND h.version=?
         WHERE u.run_id=? ORDER BY u.start_ms,u.seq_index)",
                       {tr, tr, run});
+    // Keep silence inside completed recognition windows. Older runs and imported
+    // captions have cue timing only. Never bridge unprocessed gaps after a seek.
+    std::vector<std::pair<int64_t, int64_t>> spans;
+    if (current.value("watch", 0) &&
+        !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_vod_plans'").empty()) {
+        auto plan = query("SELECT ends FROM native_vod_plans WHERE run_id=?", {run});
+        if (!plan.empty()) {
+            auto ends = J::parse(str(plan[0], "ends"), nullptr, false);
+            auto completed = query("SELECT start_ms FROM native_vod_windows WHERE run_id=? ORDER BY start_ms", {run});
+            size_t index = 0;
+            int64_t start = 0;
+            for (const auto &end : ends) {
+                if (index == completed.size() || !end.is_number_integer() || end <= start) break;
+                if (completed[index]["start_ms"] == start) {
+                    spans.emplace_back(start, end.get<int64_t>());
+                    ++index;
+                }
+                start = end.get<int64_t>();
+            }
+        }
+    }
+    for (const auto &row : rows)
+        spans.emplace_back(row["start"].get<int64_t>(), row["end"].get<int64_t>());
+    std::sort(spans.begin(), spans.end());
+    J captionRanges = J::array();
+    const auto shift = current.value("offset", 0LL);
+    for (auto [start, end] : spans) {
+        if (end + shift <= 0) continue;
+        if (captionRanges.empty() || captionRanges.back()["end"] < start + shift)
+            captionRanges.push_back({{"start", std::max<int64_t>(0, start + shift)}, {"end", end + shift}});
+        else if (captionRanges.back()["end"] < end + shift)
+            captionRanges.back()["end"] = end + shift;
+    }
     const bool unfinished = str(current, "status") == "partial";
     const bool needsAudio = run.empty() || unfinished;
     const bool otherTarget = str(selectedVersion, "target_lang") != target;
@@ -99,6 +132,7 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
             {"run", run},
             {"translation", tr},
             {"offset", current.value("offset", 0)},
+            {"captionRanges", std::move(captionRanges)},
             {"rows", rows}};
 }
 void Database::choose(const string &media, const string &run, const string &tr) {

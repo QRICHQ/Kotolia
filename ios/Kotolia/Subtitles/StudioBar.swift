@@ -204,7 +204,7 @@ struct StudioBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       primary
-      if !media.s("preview").isEmpty && store.downloadPercent < 100 {
+      if !media.s("preview").isEmpty && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100 {
         Text(String(format: AppLanguage.text("Video download · %@%%"), String(store.downloadPercent)))
           .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
       }

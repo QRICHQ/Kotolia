@@ -100,7 +100,7 @@ internal fun SubtitlePanel(
             }
             StudioMenu(store, media, rows, mode, setMode) { showAction(R.string.edit_subtitle) }
         }
-        if (media.s("preview").isNotEmpty() && store.downloadPercent < 100)
+        if (media.s("preview").isNotEmpty() && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100)
             Text(stringResource(R.string.video_progress, store.downloadPercent), style = MaterialTheme.typography.labelMedium)
         CaptionActions(store, rows.isEmpty() || (online && live && !store.studio.optBoolean("needsTranslation")),
             ::showAction)

@@ -1,6 +1,6 @@
 // The site retains the media pipeline (including MSE). Only replace the controls.
 // Native actions carry no URL. Consume them on a fresh scan of the same source.
-((video, result, ui, speed, setSpeed) => {
+((video, result, ui, speed, setSpeed, needsBuffer) => {
   const key = Symbol.for("kotolia.inline");
   const prior = document[key];
   const failed = Symbol.for("kotolia.inline.failed");
@@ -16,7 +16,7 @@
   result.videoWidth=video.videoWidth;
   result.videoHeight=video.videoHeight;
   if (document[key]) {
-    const intent = document[key].refresh(ui.active, ui.saved);
+    const intent = document[key].refresh(ui.active, ui.saved, ui.captionRanges, ui.downloaded);
     result.liveStream = (video.duration===Infinity || video.readyState>=1 && !Number.isFinite(video.duration)) ? 1 : 0;
     result.visibleControls = document[key]?.visible ? 1 : 0;
     result.expanded = document[key]?.expanded ? 1 : 0;
@@ -72,6 +72,14 @@
     .jump svg{position:absolute;width:30px;height:30px}
     .jump span{font-size:11px;margin-top:3px}
     input{flex:1;min-width:20px;width:20px;height:32px;accent-color:#fff;margin:0 3px}
+    .timeline{position:relative;flex:1;min-width:20px;margin:0 3px}
+    .timeline input{display:block;width:100%;margin:0;position:relative;z-index:1;appearance:none;
+      -webkit-appearance:none;background:transparent;padding:0;border:0}
+    .timeline input::-webkit-slider-runnable-track{background:transparent;height:6px}
+    .timeline input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+      background:white;margin-top:-4px;box-shadow:0 1px 3px #0006}
+    .timeline canvas{position:absolute;left:7px;top:50%;transform:translateY(-50%);width:calc(100% - 14px);
+      height:6px;border-radius:3px;background:#444;pointer-events:none}
     time{font:500 11px system-ui;font-variant-numeric:tabular-nums}
     header button:first-child{margin-right:auto}
     .side{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:#0006}
@@ -91,6 +99,10 @@
     :host([data-expanded]) header{top:max(4px,env(safe-area-inset-top))}
     :host([data-expanded]) footer{bottom:max(4px,env(safe-area-inset-bottom))}
     .notice{left:8px;right:8px;text-align:center;padding:7px;pointer-events:none}
+    .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+      background:#0009;border-radius:12px;padding:3px 8px;font:600 12px system-ui;pointer-events:none}
+    :host([data-expanded]) .boost{top:calc(12px + env(safe-area-inset-top))}
+    :host([data-expanded]) :is(header,footer){left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
     .cc{font-weight:bold;letter-spacing:1px}
     .on{color:#ffdf87} [hidden]{display:none!important}
     @container(max-width:260px){time:last-of-type{display:none}button{min-width:36px;padding:0 4px}}
@@ -103,6 +115,8 @@
     return el;
   }
   const surface = element(root,"section");
+  const boost=element(root,"span","boost");
+  boost.hidden=true;
   const top = element(surface,"header"), bar = element(surface,"footer");
   const panel=element(surface,"div","panel"), notice=element(surface,"div","notice");
   panel.hidden=notice.hidden=true;
@@ -206,8 +220,10 @@
     expanded=true;
     for (let el=video.parentElement;el;el=el.parentElement) {
       const css=getComputedStyle(el);
-      for (const prop of ["transform","filter","perspective","contain","clip-path","backdrop-filter"])
+      for (const prop of ["transform","translate","scale","rotate","filter","perspective","contain","clip-path","backdrop-filter"])
         if (css.getPropertyValue(prop) && css.getPropertyValue(prop)!=="none") temporary(el,prop,"none");
+      if (css.contentVisibility!=="visible") temporary(el,"content-visibility","visible");
+      if (css.containerType!=="normal") temporary(el,"container-type","normal");
       if (css.willChange!=="auto") temporary(el,"will-change","auto");
       if (css.position!=="static") temporary(el,"z-index","2147483644");
     }
@@ -253,9 +269,46 @@
   const back=jumpButton(-10,ui.back), forward=jumpButton(10,ui.forward);
   const play = button(bar,ui.play,toggle);
   const elapsed = element(bar,"time");
-  const seek = element(bar,"input");
+  const timeline = element(bar,"div","timeline");
+  const seek = element(timeline,"input");
+  const coverage = element(timeline,"canvas");
+  coverage.setAttribute("aria-hidden","true");
+  coverage.height=12;
+  let generated=[], downloaded=[];
+  function drawRanges() {
+    const total=video.duration*1000;
+    const width=coverage.clientWidth*2;
+    if (!width) return;
+    if (coverage.width!==width) coverage.width=width;
+    const ctx=coverage.getContext("2d");
+    ctx.clearRect(0,0,width,12);
+    if (!Number.isFinite(total) || total<=0) return;
+    function span(start,end) {
+      if (end>start) ctx.rect(start/total*width,0,(end-start)/total*width,coverage.height);
+    }
+    ctx.beginPath();
+    const buffered=video.buffered;
+    for (let i=0;i<buffered.length;++i) span(buffered.start(i)*1000,buffered.end(i)*1000);
+    for (const part of downloaded) span(part.start,part.end);
+    ctx.fillStyle="#777";
+    ctx.fill();
+    const captions=new Path2D();
+    for (const {start,end} of generated) {
+      if (end>start) captions.rect(start/total*width,0,(end-start)/total*width,coverage.height);
+    }
+    ctx.fillStyle="#aaa";
+    ctx.fill(captions);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle="#ddd";
+    ctx.fill(captions);
+    ctx.restore();
+    ctx.fillStyle="#fff";
+    ctx.fillRect(0,0,Number(seek.value)*1000/total*width,12);
+  }
+  listen(video,"progress",drawRanges);
   seek.type="range"; seek.min="0"; seek.step="0.1"; seek.setAttribute("aria-label",ui.position);
-  listen(seek,"input",()=>{if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);reveal();});
+  listen(seek,"input",()=>{if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);drawRanges();reveal();});
   const duration = element(bar,"time");
   const rate = button(bar,ui.rate,()=>{
     const rates=[0.75,1,1.25,1.5,2];
@@ -397,6 +450,7 @@
     download.hidden=video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
     seek.max=seek.disabled?"1":String(video.duration);
     seek.value=String(video.currentTime);
+    drawRanges();
     const label=speed(video)+"×";
     if (rate.textContent!==label) rate.textContent=label;
     cc.setAttribute("aria-pressed",String(active || tracks().some(t=>t.mode==="showing")));
@@ -420,7 +474,9 @@
       setSpeed(video,holding);
       notice.hidden=true;
       holding=null;
-      reveal();
+      boost.hidden=true;
+      if (held && !video.paused) surface.classList.add("off");
+      else reveal();
     }
   }
   listen(surface,"contextmenu",e=>e.preventDefault());
@@ -439,8 +495,11 @@
     holdTimer=setTimeout(()=>{
       holding=speed(video);
       held=setSpeed(video,holdRate);
-      if (held) hint(speed(video)+"×");
-      reveal();
+      if (!held) return release();
+      clearTimeout(timeout);
+      surface.classList.add("off");
+      boost.textContent=speed(video)+"×";
+      boost.hidden=false;
     },420);
   });
   listen(surface,"pointermove",e=>{
@@ -508,6 +567,9 @@
     video.playsInline=true;
     video.after(node);
     const observer=new ResizeObserver(()=>ratio?resize():position());
+    const sizes=new ResizeObserver(drawRanges);
+    sizes.observe(coverage);
+    controller.signal.addEventListener("abort",()=>sizes.disconnect());
     observer.observe(video);
     observer.observe(video.parentElement);
     controller.signal.addEventListener("abort",()=>observer.disconnect());
@@ -526,11 +588,13 @@
         const r=node.getBoundingClientRect();
         const viewport=window.visualViewport;
         const w=viewport?.width || innerWidth, h=viewport?.height || innerHeight;
-        return {source:result.source,time:Math.round(video.currentTime*1000),duration:Number.isFinite(video.duration)?Math.round(video.duration*1000):0,
+        return {needsBuffer:needsBuffer(video),source:result.source,time:Math.round(video.currentTime*1000),duration:Number.isFinite(video.duration)?Math.round(video.duration*1000):0,
           playing:video.paused?0:1,x:(r.left-(viewport?.offsetLeft||0))/w,y:(r.top-(viewport?.offsetTop||0))/h,
           width:r.width/w,height:r.height/h,hide:panel.hidden?0:1,bar:surface.classList.contains("off")?0:44/h};
       },
-      refresh(enabled,inLibrary){
+      refresh(enabled,inLibrary,captions,cached){
+      generated=enabled && Array.isArray(captions)?captions:[];
+      downloaded=Array.isArray(cached)?cached:[];
       savedVideo=!!inLibrary;
       active=!!enabled;
       if (active) for (const t of tracks()) if (t.mode==="showing") t.mode="disabled";

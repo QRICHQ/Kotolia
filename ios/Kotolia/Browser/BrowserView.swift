@@ -4,6 +4,7 @@ import WebKit
 private struct WebSurface: UIViewRepresentable {
   let web: WKWebView
   let toolbarHeight: CGFloat
+  let expanded: Bool
   func makeUIView(context: Context) -> WKWebView { web }
   func updateUIView(_ uiView: WKWebView, context: Context) {
     // Scroll insets expose the last row. WebKit's viewport insets separately
@@ -13,7 +14,7 @@ private struct WebSurface: UIViewRepresentable {
       uiView.scrollView.verticalScrollIndicatorInsets.bottom = toolbarHeight
     }
     if #available(iOS 26, *) {
-      var insets = uiView.safeAreaInsets
+      var insets = expanded ? UIEdgeInsets.zero : uiView.safeAreaInsets
       insets.bottom += toolbarHeight
       if uiView.obscuredContentInsets != insets { uiView.obscuredContentInsets = insets }
     }
@@ -22,8 +23,10 @@ private struct WebSurface: UIViewRepresentable {
 
 struct BrowserView: View {
   @ObservedObject var page: BrowserPage
+  let openTab: (Int) -> Void
   @Binding var path: [ExploreRoute]
   @EnvironmentObject private var store: LibraryStore
+  @AppStorage("blockAds") private var blockAds = false
   @State private var sheet: Sheet?
   @State private var toolbarHeight: CGFloat = 0
 
@@ -35,9 +38,9 @@ struct BrowserView: View {
   private var webPanel: some View {
     ZStack(alignment: .bottom) {
       let expanded = page.info.n("expanded") == 1
-      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight)
+      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, expanded: expanded)
         .overlay { WebCaptions(page: page) }
-        .ignoresSafeArea(.container, edges: expanded ? [] : .all)
+        .ignoresSafeArea(.container)
       if expanded { WebOrientation(page: page) }
       if page.failed {
         VStack(spacing: 12) {
@@ -46,7 +49,7 @@ struct BrowserView: View {
         }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
           .frame(maxHeight: .infinity)
       }
-      if !expanded { BrowserToolbar(page: page, editAddress: { sheet = .address }, videos: { sheet = .videos },
+      if !expanded { BrowserToolbar(page: page, openTab: openTab, editAddress: { sheet = .address }, videos: { sheet = .videos },
                      settings: { sheet = .settings }, history: { sheet = .history },
                      tabs: { store.previewTab(page); sheet = .tabs }, downloads: { sheet = .downloads })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolbarHeight = $0 + 8 } }
@@ -70,7 +73,10 @@ struct BrowserView: View {
       }
     }
     .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    .statusBarHidden(page.info.n("expanded") == 1)
+    .persistentSystemOverlays(page.info.n("expanded") == 1 ? .hidden : .automatic)
     .onAppear { page.start(store) }
+    .onChange(of: blockAds) { _ in Task { await page.updateAdRules(); await page.scan() } }
     .task {
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(1.2))

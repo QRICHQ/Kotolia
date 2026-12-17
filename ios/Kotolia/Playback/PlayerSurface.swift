@@ -187,6 +187,33 @@ struct PlayerSurface: View {
     }
   }
 
+  private var coverage: some View {
+    let source = store.selected?.s("url")
+    let cached = store.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
+    let local = store.selected?.s("kind") != "online_stream"
+    let buffered = player.currentItem?.loadedTimeRanges.map { $0.timeRangeValue } ?? []
+    let captions = store.studio.list("captionRanges")
+    // The system slider owns the thumb and played fill above this track.
+    return Canvas { context, size in
+      func span(_ start: Double, _ end: Double, in path: inout Path) {
+        guard start.isFinite, end.isFinite, duration > 0 else { return }
+        let scale = size.width / Double(duration)
+        let x = max(0, start) * scale, right = min(size.width, end * scale)
+        if x < right { path.addRect(CGRect(x: x, y: 0, width: right - x, height: size.height)) }
+      }
+      var video = Path(), subtitles = Path()
+      if local { span(0, Double(duration), in: &video) }
+      for range in buffered { span(range.start.seconds * 1000, range.end.seconds * 1000, in: &video) }
+      for row in cached { span(Double(row.n("start")), Double(row.n("end")), in: &video) }
+      for row in captions { span(Double(row.n("start")), Double(row.n("end")), in: &subtitles) }
+      context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.267)))
+      context.fill(video, with: .color(Color(white: 0.467)))
+      context.fill(subtitles, with: .color(Color(white: 0.667)))
+      context.clip(to: video)
+      context.fill(subtitles, with: .color(Color(white: 0.867)))
+    }.frame(height: 6).clipShape(Capsule()).allowsHitTesting(false)
+  }
+
   private var timeline: some View {
     HStack(spacing: 10) {
       Text(timeLabel(Int(drag ?? Double(time))))
@@ -198,6 +225,9 @@ struct PlayerSurface: View {
           revision += 1
         }
       }.accessibilityLabel("Playback progress").accessibilityIdentifier("player.timeline").tint(.white).environment(\.colorScheme, .dark)
+        .background {
+          TimelineView(.periodic(from: .now, by: 0.5)) { _ in coverage }
+        }
       Text(timeLabel(duration))
     }.monospacedDigit().font(.caption.weight(.medium)).lineLimit(1)
       .padding(.horizontal, 16).frame(height: 44)

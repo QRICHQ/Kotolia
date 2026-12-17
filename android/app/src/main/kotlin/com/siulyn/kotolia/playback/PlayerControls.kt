@@ -10,6 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -116,6 +123,7 @@ internal fun DirectionMenu(options: PlayerOptions, interact: () -> Unit) {
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun RowScope.PlayerTimeline(
     session: PlaybackSession, seek: (Long) -> Unit, sliding: (Boolean) -> Unit, durationVisible: Boolean,
 ) {
@@ -130,6 +138,29 @@ private fun RowScope.PlayerTimeline(
             { sliding(true); dragging = it },
             Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = positionLabel }
                 .testTag("player.timeline"),
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)) {
+                    val width = size.width
+                    val height = size.height
+                    fun Path.span(start: Long, end: Long) {
+                        val x = width * start.coerceIn(0L, duration) / duration
+                        val right = width * end.coerceIn(0L, duration) / duration
+                        if (right > x) addRect(Rect(x, 0f, right, height))
+                    }
+                    val video = Path().apply {
+                        span(if (session.online) session.position else 0L, session.bufferedEnd)
+                        session.downloaded.forEach { span(it.optLong("start"), it.optLong("end")) }
+                    }
+                    val captions = Path().apply {
+                        session.captionRanges.forEach { span(it.optLong("start"), it.optLong("end")) }
+                    }
+                    drawRect(Color(0xFF444444))
+                    drawPath(video, Color(0xFF777777))
+                    drawPath(captions, Color(0xFFAAAAAA))
+                    clipPath(video) { drawPath(captions, Color(0xFFDDDDDD)) }
+                    drawRect(Color.White, size = Size(width * elapsed.coerceIn(0L, duration) / duration, size.height))
+                }
+            },
             onValueChangeFinished = {
                 dragging?.let { seek((it.toDouble() * duration).roundToLong()) }
                 dragging = null

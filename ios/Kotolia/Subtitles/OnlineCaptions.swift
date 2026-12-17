@@ -27,13 +27,7 @@ private struct SegmentKey {
   }
 }
 
-private func feed(_ url: URL, _ session: String) async throws {
-  let config = URLSessionConfiguration.ephemeral
-  config.timeoutIntervalForRequest = 20
-  let client = URLSession(configuration: config)
-  defer { client.invalidateAndCancel() }
-  let (bytes, response) = try await client.bytes(from: url)
-  guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Problem(AppLanguage.text("Unable to read online audio")) }
+private func feed(_ url: URL, _ session: String, cached: URL? = nil) async throws {
   var buffer = [UInt8]()
   buffer.reserveCapacity(32768)
   func push(_ data: [UInt8]) async throws {
@@ -47,6 +41,21 @@ private func feed(_ url: URL, _ session: String) async throws {
       try await Task.sleep(for: .milliseconds(25))
     }
   }
+  // An open descriptor remains readable if the download finishes during this part.
+  if let cached, let input = try? FileHandle(forReadingFrom: cached) {
+    defer { try? input.close() }
+    while let data = try input.read(upToCount: 32768), !data.isEmpty {
+      try Task.checkCancellation()
+      try await push(Array(data))
+    }
+    return
+  }
+  let config = URLSessionConfiguration.ephemeral
+  config.timeoutIntervalForRequest = 20
+  let client = URLSession(configuration: config)
+  defer { client.invalidateAndCancel() }
+  let (bytes, response) = try await client.bytes(from: url)
+  guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Problem(AppLanguage.text("Unable to read online audio")) }
   for try await byte in bytes {
     buffer.append(byte)
     if buffer.count == 32768 {
@@ -74,9 +83,12 @@ extension LibraryStore {
     let url: URL
     let original = item["original"] as? OriginalVideo
     if local { url = original?.url ?? Core.root.appending(path: item.s("path")) }
-    else if let link = try? webURL(item.s("preview").isEmpty ? item.s("url") : item.s("preview")) { url = link }
+    else if !item.s("preview").isEmpty, let preview = try? webURL(item.s("preview")) {
+      url = preview.deletingLastPathComponent().appendingPathComponent("captions").appendingPathComponent(preview.lastPathComponent)
+    } else if let link = try? webURL(item.s("url")) { url = link }
     else { return }
     let key = id
+    let resumeRun = !fresh && studio.n("watch") == 1 ? studio.s("run") : ""
     let priorLanguage = studio.s("watchLanguage")
     let model = modelID("asr")
     let vad = modelID("vad")
@@ -113,11 +125,16 @@ extension LibraryStore {
         cleanDownload(session)
         listening = false
       }
+      if !local && !webLive { try await playbackTraffic.yieldToPlayer() }
       let ext = url.pathExtension.lowercased()
       let first: Record?
       if local {
         guard playbackDuration > 0 else { throw Problem(AppLanguage.text("Wait for the video to load and try again.")) }
-        if original != nil {
+        let saved: Record = resumeRun.isEmpty || item.s("kind") != "downloaded" ? [:] :
+          try await Core.call("resumePlan", ["id": key, "run": resumeRun, "duration": playbackDuration])
+        if saved.n("fromStream") == 1 {
+          first = saved
+        } else if original != nil {
           first = try await Core.call("rangePlan", ["duration":playbackDuration, "length":item.n("size"),
                                                    "validator":item.s("fingerprint")])
         } else {
@@ -146,6 +163,14 @@ extension LibraryStore {
         streaming: true)
       let live = first.map { $0.n("live") == 1 } ?? (ext == "flv")
       var cached = Set<Int>()
+      var windowEnds = windows.map { $0.n("end") }
+      let preview = !item.s("preview").isEmpty
+      var fingerprint = first?.s("fingerprint") ?? ""
+      if !local && !windowEnds.isEmpty && !resumeRun.isEmpty {
+        let saved = try await Core.call("resumePlan", ["id": key, "run": resumeRun, "preview": preview,
+          "windowEnds": windowEnds, "rangeLength": length])
+        if !saved.s("fingerprint").isEmpty { fingerprint = saved.s("fingerprint") }
+      }
       if automatic && (live || (windows.isEmpty && !["mp4", "mov", "m4v", "webm", "mkv"].contains(ext))) { return }
       let context = translationContext
       let language = inputLanguage ?? (priorLanguage.isEmpty
@@ -171,13 +196,15 @@ extension LibraryStore {
               "format": format, "anchor": anchor, "foreignOnly": automatic || foreignOnly,
               "explicit": !automatic && useLocalMT,
               "translationBackend": useLocalMT ? backend.rawValue : "cpu",
-              "vodKey": first?.s("fingerprint") ?? "", "windowCount": windows.count,
+              "vodKey": fingerprint, "preview": preview, "windowCount": windows.count,
+              "windowEnds": windowEnds, "fromStream": first?.n("fromStream") == 1,
               "rangeLength": length, "windowEnd": initial?.n("end") ?? 0,
               "contextLines": useLocalMT ? context : 0,
               "translationPrompt": useLocalMT ? prompt : "",
               "language": language, "target": target, "style": style,
             ].merging(cue.map { ["regenerate": $0.selection] } ?? [:]) { _, new in new }, original: original)
           if cue != nil { regenerated = result }
+          windowEnds = []
           cached = Set(result.list("completed").map { $0.n("anchor") })
         }
         do {
@@ -193,18 +220,21 @@ extension LibraryStore {
             try await Task.sleep(for: .milliseconds(60))
           }
           if length > 0 {
-            try await feedRanges(base, session, length: length)
+            try await feedRanges(base, session, length: length, validator: first?.s("validator") ?? "", store: self)
             try await reader.value
             return
           } else if var plan = initial {
             while true {
               for part in plan.list("parts") {
+                let address = try webURL(part.s("url"), relativeTo: base)
+                let cached = live ? nil : await cachedPart(address, source: url)
+                if !live && cached == nil && !preview { try await playbackTraffic.yieldToPlayer() }
                 let encrypted = !part.s("key").isEmpty
                 if encrypted {
                   let key = try await segmentKey.read(webURL(part.s("key"), relativeTo: base))
                   _ = try await Core.call("streamCipher", ["session": session, "key": key, "iv": part.s("iv")])
                 }
-                try await feed(webURL(part.s("url"), relativeTo: base), session)
+                try await feed(address, session, cached: cached)
                 if encrypted {
                   _ = try await Core.call("streamCipher", ["session": session, "finish": true])
                 }
@@ -245,6 +275,7 @@ extension LibraryStore {
         var completed = Set<Int>()
         while !pending.isEmpty {
           try Task.checkCancellation()
+          if !local { try await playbackTraffic.yieldToPlayer() }
           let next = pending.firstIndex { $0.n("end") > self.playbackMs } ?? 0
           let window = pending[next]
           let token = UUID().uuidString

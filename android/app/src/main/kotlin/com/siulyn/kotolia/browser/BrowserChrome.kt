@@ -93,7 +93,7 @@ internal fun BrowserChrome(
     videoFound: Boolean,
     tabCount: Int, overview: () -> Unit, newTab: () -> Unit,
     downloadCount: Int, find: () -> Unit, share: () -> Unit, history: () -> Unit, settings: () -> Unit,
-    downloads: () -> Unit, inlinePlayer: Boolean, togglePlayer: () -> Unit,
+    openTab: (Int) -> Unit, downloads: () -> Unit, inlinePlayer: Boolean, togglePlayer: () -> Unit,
     blockAds: Boolean, toggleAds: () -> Unit,
     expand: () -> Unit,
     close: () -> Unit,
@@ -170,6 +170,10 @@ internal fun BrowserChrome(
                 DropdownMenu(more, { more = false }) {
                     if (!layout.tabsButton) DropdownMenuItem({ Text(tabsLabel) }, { more = false; overview() })
                     DropdownMenuItem({ Text(stringResource(R.string.new_tab)) }, { more = false; newTab() })
+                    DropdownMenuItem({ Text(stringResource(R.string.library)) }, { more = false; openTab(1) },
+                        leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { more = false; openTab(2) },
+                        leadingIcon = { Icon(Icons.Rounded.Settings, null) })
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.downloads)) },
                         leadingIcon = { Icon(Icons.Rounded.Download, null) },

@@ -199,6 +199,7 @@ J playlist(const string &body, bool online) {
     std::map<string, string> tracks;
     J parts = J::array(), variants = J::array();
     uint64_t seq = 0;
+    int targetDuration = 0;
     int64_t duration = 0;
     bool ended = false, frag = false, master = false, boundary = false;
     while (std::getline(lines, line)) {
@@ -221,6 +222,8 @@ J playlist(const string &body, bool online) {
                 tracks[name] = attr(line, "URI");
         } else if (line == "#EXT-X-ENDLIST")
             ended = true;
+        else if (line.rfind("#EXT-X-TARGETDURATION:", 0) == 0 && online)
+            targetDuration = std::stoi(line.substr(22));
         else if (line.rfind("#EXTINF:", 0) == 0) {
             auto seconds = std::stod(line.substr(8));
             require(seconds >= 0 && seconds < 86400, "Invalid segment length");
@@ -285,7 +288,10 @@ J playlist(const string &body, bool online) {
     }
     require(online || ended, "Live video can only be streamed");
     require(!parts.empty() && parts.size() <= 20000, "Invalid segment count");
-    return {{"parts", parts}, {"live", !ended}, {"fragmented", frag}};
+    J result = {{"parts", parts}, {"live", !ended}, {"fragmented", frag}};
+    if (!ended && targetDuration > 0 && targetDuration <= 86400)
+        result["targetDuration"] = targetDuration;
+    return result;
 }
 
 std::vector<uint8_t> hls_bytes(const string &file, const J &part, const string &cachedKey) {

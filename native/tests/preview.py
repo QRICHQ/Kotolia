@@ -42,12 +42,68 @@ def run():
             waiting=pool.submit(read,url.replace('index.m3u8','p2.ts'))
             time.sleep(.15)
             assert not waiting.done()
+            captions=pool.submit(read,url.replace('index.m3u8','captions/p1.ts'))
+            time.sleep(.15)
+            assert not captions.done()
             for index,want in ((0,2),(2,1),(1,-1)):
                 (folder/f'{task}.{index}').write_bytes(f'piece{index}'.encode())
                 got=call('previewNext',done=index)
                 assert got['index']==want,(index,want,got)
+                if index == 2:
+                    assert got['downloaded'] == [dict(start=0,end=3000),dict(start=6000,end=9000)]
+            assert got['downloaded'] == [dict(start=0,end=9000)]
             assert waiting.result()==(200,b'piece2')
+            assert captions.result()==(200,b'piece1')
             assert read(url.replace('index.m3u8','p0.ts'))==(200,b'piece0')
+            call('previewClose')
+            # The player and the recognizer race for one live sequence. Refresh
+            # the playlist without discarding a still-resident segment.
+            def live_list(first):
+                return ('#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:%d\n' % first +
+                        ''.join('#EXTINF:2,\nremote%d.ts\n' % i for i in range(first, first+3)))
+            live = call('playlist', content=live_list(14), inspectLive=True)
+            url = call('previewOpen', onDemand=True, livePlans=[live])['url']
+            staging = folder / (task + '.live')
+            assert b'remote' not in read(url)[1]
+            piece = url.replace('index.m3u8', 'v16.ts')
+            first = pool.submit(read, piece)
+            second = pool.submit(read, url.replace('index.m3u8', 'captions/v16.ts'))
+            job = call('previewNext', wait=True)
+            assert job['url'] == 'remote16.ts'
+            staging.write_bytes(b'one download')
+            assert call('previewNext', done=job['index'])['idle']
+            assert first.result() == second.result() == (200, b'one download')
+            time.sleep(1.05)
+            refresh = pool.submit(read, url)
+            job = call('previewNext', wait=True)
+            assert job['manifest']
+            staging.write_text(live_list(17))
+            assert call('previewNext', done=job['index'])['idle']
+            assert b'#EXT-X-MEDIA-SEQUENCE:17' in refresh.result()[1]
+            backlog = read(url.replace('index.m3u8', 'captions/index.m3u8'))[1]
+            assert b'#EXT-X-MEDIA-SEQUENCE:16' in backlog and b'v16.ts' in backlog
+            assert read(piece) == (200, b'one download')
+            assert read(url.replace('index.m3u8', 'v20.ts'))[0] == 404
+            waiting = pool.submit(read, url.replace('index.m3u8', 'v19.ts'))
+            assert call('previewNext', wait=True)['url'] == 'remote19.ts'
+            call('previewClose')
+            assert waiting.result()[0] == 404
+            assert not staging.exists()
+            # Separate renditions can use the same sequence number.
+            url = call('previewOpen', onDemand=True, livePlans=[live,live])['url']
+            assert b'audio.m3u8' in read(url)[1]
+            audio = pool.submit(read, url.replace('index.m3u8', 'captions/a15.ts'))
+            job = call('previewNext', wait=True)
+            assert job['track'] == 1
+            staging.write_bytes(b'audio')
+            call('previewNext', done=job['index'])
+            assert audio.result() == (200, b'audio')
+            video = pool.submit(read, url.replace('index.m3u8', 'v15.ts'))
+            job = call('previewNext', wait=True)
+            assert job['track'] == 0
+            staging.write_bytes(b'video')
+            call('previewNext', done=job['index'])
+            assert video.result() == (200, b'video')
             call('previewClose')
             # Encrypted TS: the player can still re-read a cached piece after
             # merge has removed transient key files.
@@ -67,14 +123,23 @@ def run():
             block=1024*1024
             url=call('previewOpen',length=block*2+3,ext='mp4')['url']
             assert call('previewNext')['index']==0
+            def cached(start, count):
+                return call("previewRange", start=start, count=count, length=block*2+3)["ready"]
+            assert not cached(0,1)
             waiting=pool.submit(read,url,'bytes=-3')
             time.sleep(.15)
             for index,want in ((0,2),(2,1),(1,-1)):
+                if index == 1:
+                    assert cached(0,block) and cached(2*block,3)
+                    assert not cached(block-1,2) and not cached(block,block)
                 (folder/f'{task}.block').write_bytes(bytes([index])*(3 if index==2 else block))
                 got=call('previewNext',done=index)
                 assert got['index']==want,(index,want,got)
             assert waiting.result()==(206,b'\x02'*3)
+            assert cached(block-1,2) and not cached(2*block,4)
+            assert not cached(-1,1) and not cached(0,0)
             assert read(url,'bytes=1048574-1048577')==(206,b'\x00\x00\x01\x01')
+            assert read(url.replace('video.mp4','captions/video.mp4'),'bytes=-3')==(206,b'\x02'*3)
             assert read(url,'bytes=4000000-')[0]==416
             assert read(url)[1]==(folder/task).read_bytes()
             call('previewClose')
@@ -92,6 +157,84 @@ def run():
             assert call('previewNext')['index']==0
             assert (folder/task).stat().st_size==0
             call('previewClose')
+            def demand():
+                for _ in range(80):
+                    step = call('previewNext')
+                    if not step['idle']:
+                        return step['index']
+                    time.sleep(.015)
+                raise AssertionError("Expected a pending read")
+
+            # A single producer handles two readers. No prefetch until save.
+            task, token = str(uuid.uuid4()), str(uuid.uuid4())
+            url = call('previewOpen', length=block * 3, ext='mp4', onDemand=True)['url']
+            sub = url.replace('video.mp4', 'captions/video.mp4')
+            assert call('previewNext')['idle']
+            first = pool.submit(read, sub, 'bytes=1048576-1048578')
+            assert demand() == 1
+            second = pool.submit(read, url, 'bytes=1048580-1048582')
+            (folder / f'{task}.block').write_bytes(b'b' * block)
+            assert call('previewNext', done=1)['idle']
+            assert first.result() == second.result() == (206, b'bbb')
+            assert read(sub, 'bytes=1048576-1048581') == (206, b'bbbbbb')
+            assert call('previewNext')['idle']
+            assert (folder/task).stat().st_size == 0
+            # An unrelated download can coexist without mixing bytes.
+            original = (task, token)
+            task, token = str(uuid.uuid4()), str(uuid.uuid4())
+            other = call('previewOpen', length=3, ext='mp4')['url']
+            assert call('previewNext')['index'] == 0
+            (folder / f'{task}.block').write_bytes(b'XYZ')
+            assert call('previewNext', done=0)['index'] == -1
+            assert read(other) == (200, b'XYZ')
+            assert read(url, 'bytes=1048576-1048578') == (206, b'bbb')
+            call('previewClose')
+            task, token = original
+            assert call('previewNext', save=True)['index'] == 0
+            (folder / f'{task}.block').write_bytes(b'a' * block)
+            assert call('previewNext', done=0)['index'] == 2
+            (folder / f'{task}.block').write_bytes(b'c' * block)
+            assert call('previewNext', done=2)['index'] == -1
+            assert (folder/task).read_bytes() == b'a'*block + b'b'*block + b'c'*block
+            call('previewClose')
+
+            task, token = str(uuid.uuid4()), str(uuid.uuid4())
+            url = call('previewOpen', plan=plan, onDemand=True)['url']
+            assert call('previewNext')['idle']
+            video = url.replace('index.m3u8', 'p2.ts')
+            first = pool.submit(read, video)
+            second = pool.submit(read, url.replace('index.m3u8', 'captions/p2.ts'))
+            assert demand() == 2
+            (folder / f'{task}.2').write_bytes(b'shared')
+            assert call('previewNext', done=2)['idle']
+            assert first.result() == second.result() == (200, b'shared')
+            assert call('previewNext', save=True)['index'] == 0
+            for i, expected in ((0, 1), (1, -1)):
+                (folder / f'{task}.{i}').write_bytes(b'piece')
+                assert call('previewNext', done=i)['index'] == expected
+            assert read(video) == (200, b'shared')
+            call('previewClose')
+            # A bounded streaming cache may discard old blocks. Promotion must
+            # refill only the missing block, never turn a hole into zero audio.
+            task, token = str(uuid.uuid4()), str(uuid.uuid4())
+            url = call('previewOpen', length=block * 25, ext='mp4', onDemand=True)['url']
+            for i in range(25):
+                piece = pool.submit(read, url, f'bytes={block*i}-{block*i}')
+                for _ in range(4):
+                    step = call('previewNext', wait=True)
+                    if not step['idle']:
+                        break
+                assert step['index'] == i
+                (folder / f'{task}.block').write_bytes(bytes([i+1])*block)
+                step = call('previewNext', done=i)
+                assert step['idle'] and step['cached'] <= 24 * block
+                assert piece.result() == (206, bytes([i+1]))
+            assert call('previewNext', save=True)['index'] == 0
+            (folder / f'{task}.block').write_bytes(bytes([1])*block)
+            assert call('previewNext', done=0)['index'] == -1
+            assert read(url, 'bytes=1048575-1048576') == (206, bytes([1, 2]))
+            call('previewClose')
+            print('On-demand MP4 and HLS, concurrent readers, session isolation and download promotion passed')
             print('Loopback HLS, seek priority, reuse, range assembly and session isolation passed')
         finally:
             proc.stdin.close()

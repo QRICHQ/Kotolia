@@ -117,6 +117,8 @@ final class LibraryStore: ObservableObject {
   @Published var listening = false
   @Published var busy = ""
   @Published private(set) var stopping = false
+  let playbackTraffic = PlaybackTraffic()
+  @Published var streamCache: PlaybackDownload?
   @Published var saving: PlaybackDownload?
   @Published var downloadPercent = 0
   @Published var progress: Double = 0
@@ -151,6 +153,10 @@ final class LibraryStore: ObservableObject {
           values.isExcludedFromBackup = true
           try url.setResourceValues(values)
         }
+      }
+      if let key = UserDefaults.standard.string(forKey: "transientPreview") {
+        cleanDownload(key)
+        UserDefaults.standard.removeObject(forKey: "transientPreview")
       }
       if let key = UserDefaults.standard.string(forKey: "finishedPreview") {
         cleanDownload(key)
@@ -205,8 +211,11 @@ final class LibraryStore: ObservableObject {
     if source.s("webCaptionSource").isEmpty { browser?.suspendForPlayer() }
     var item = source
     if let original { item["original"] = original }
-    if let session = saving, !session.completed, session.mediaID == item.identifier,
-       !session.endpoint.isEmpty { item["preview"] = session.endpoint }
+    if let cache = streamCache, cache.source.absoluteString != item.s("url") || item.s("kind") != "online_stream" || (item.n("webLive") == 1 && !item.s("webCaptionSource").isEmpty) {
+      cache.worker?.cancel()
+      streamCache = nil
+    }
+    prepareStream(&item)
     recorded = false
     playbackCaptions.select(sameSeries: item.isEpisode && selected?.collectionID == item.collectionID)
     autoOffer = []
@@ -221,6 +230,8 @@ final class LibraryStore: ObservableObject {
     update("studio")
   }
   func close() {
+    streamCache?.worker?.cancel()
+    streamCache = nil
     releasePlaybackDownload()
     playbackPreparation = nil
     autoOffer = []
@@ -250,7 +261,8 @@ final class LibraryStore: ObservableObject {
     }
     launch {
       if op == "studio", args.isEmpty, self.studio["rows"] == nil, let item = self.selected,
-         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget) {
+         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
+           transfer: self.streamCache ?? self.saving) {
         guard revision == self.subtitleRevision else { return }
         self.sourceTracks = tracks
         if item.n("tracks") == 0 {

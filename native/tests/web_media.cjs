@@ -10,7 +10,7 @@ function element(src, top = 0) {
   return {
     paused: true, currentTime: 12, duration: 40, style: {}, playbackRate: 1,
     getAttribute: name => name === "data-source" ? src : null,
-    getBoundingClientRect: () => ({width:320, height:180, top, bottom:top+180}),
+    getBoundingClientRect: () => ({left:24, width:320, height:180, top, bottom:top+180}),
     querySelectorAll: () => [], textTracks:[{kind:"captions",mode:"disabled"}],
     play() { this.paused = false; return Promise.resolve(); },
     pause() { this.paused = true; },
@@ -29,6 +29,21 @@ const scope = { URL, innerHeight:800, document, location:{hostname:host,protocol
   performance: { getEntriesByType: () => resources.map(name => ({name})) },
   getComputedStyle: e => ({objectFit:e.style.objectFit || "contain"}) };
 const scan = vm.runInNewContext(scanner, scope);
+player.paused = false;
+player.readyState = 4;
+player.buffered = {length:2,start:i=>[0,20][i],end:i=>[14,40][i]};
+assert.equal(scan({}).needsBuffer,true);
+player.buffered.end = i=>[18,40][i];
+assert.equal(scan({}).needsBuffer,false);
+player.playbackRate = 2;
+assert.equal(scan({}).needsBuffer,true);
+player.currentTime = 39;
+assert.equal(scan({}).needsBuffer,false);
+player.seeking = true;
+assert.equal(scan({}).needsBuffer,true);
+player.paused = true;
+assert.equal(scan({}).needsBuffer,false);
+Object.assign(player,{currentTime:12,playbackRate:1,seeking:false});
 let skipped = 0;
 const skip = { disabled: true, style: {}, getAttribute: () => null, closest: () => null,
   matches: () => true, getBoundingClientRect: () => ({top:10,bottom:50,width:90,height:40}), click: () => skipped++ };
@@ -49,6 +64,14 @@ assert.equal(skipped, 2);
 skip.textContent = "Skip intro";
 scan({blockAds:true});
 assert.equal(skipped, 2);
+const ad = {...element("/ad.mp4"), paused:false, seekable:{length:1,end:()=>40}};
+const withButtons = document.querySelectorAll;
+document.querySelectorAll = selector => selector.startsWith("video[data-ad-video]") ? [ad] : withButtons(selector);
+scan({});
+assert.equal(ad.currentTime,12);
+scan({blockAds:true});
+assert.equal(ad.currentTime,40);
+assert.equal(player.currentTime,12);
 player.closest = () => ({getAttribute: () => JSON.stringify({video:{url:"/movie.m3u8"}})});
 assert.equal(scan({}).source, base + "/movie.m3u8");
 delete player.closest;
@@ -127,7 +150,9 @@ const press = () => {
   hold();
 };
 press();
-assert.equal(badge.textContent, "30× 早送り中");
+assert.equal(badge.textContent, "30×");
+assert.match(badge.style.cssText, /left:184px;transform:translateX\(-50%\)/);
+assert.equal(badge.ariaLabel, "30× 早送り中");
 assert.equal(video.muted, true);
 assert.equal(web({}).rate, 30);
 now += 200;

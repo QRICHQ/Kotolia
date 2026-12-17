@@ -48,7 +48,12 @@ internal class WebMedia(private val store: LibraryStore) {
             "action" to action, "host" to host, "script" to script)
         if (rate != null) input.put("rate", rate.toDouble())
         if (action.isEmpty() && store.prefs.getBoolean("inlinePlayer", true)) {
-            input.put("ui", obj("ticket" to ticket, "hold" to store.holdSpeed,
+            val source = info.s("source")
+            val captions = if (source.isNotEmpty() && store.webCaptionSource == source)
+                store.studio.optJSONArray("captionRanges") else null
+            val cached = store.saving?.takeIf { it.source == source }?.downloaded.orEmpty()
+            input.put("ui", obj("captionRanges" to (captions ?: org.json.JSONArray()),
+                "downloaded" to org.json.JSONArray(cached), "ticket" to ticket, "hold" to store.holdSpeed,
                 "add" to store.message(R.string.save_media), "savedLabel" to store.message(R.string.saved_to_library),
                 "saved" to store.media.any { it.s("url") == info.s("source") && it.s("url").isNotEmpty() ||
                     addedSource == info.s("source") && it.s("id") == addedID },
@@ -83,6 +88,7 @@ internal class WebMedia(private val store: LibraryStore) {
                     links = (if (script.isEmpty()) found + links else found).distinct().take(32)
                 }
                 if (action.isEmpty()) {
+                    store.playbackTraffic.update(result.optBoolean("needsBuffer"))
                     info = result
                     web.isHapticFeedbackEnabled = !result.optBoolean("inlineControls")
                     val intent = result.optJSONObject("inlineIntent")

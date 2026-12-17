@@ -59,16 +59,10 @@ internal data class PlayerPane(
     }
 }
 
-/** One fullscreen session owns system bars and orientation. The user lock wins over metadata. */
 @Composable
-internal fun FullscreenWindow(player: Player, options: PlayerOptions, folded: Boolean) {
+internal fun ImmersiveSystemBars() {
     val activity = LocalActivity.current ?: return
-    if (!options.fullscreen) return
-    val original = remember(activity) { options.priorOrientation ?: activity.requestedOrientation }
-    var shape by remember(player) { mutableStateOf(player.videoSize.shape()) }
-    val multiWindow = remember(LocalConfiguration.current) { activity.isInMultiWindowMode }
-    DisposableEffect(activity, player) {
-        options.priorOrientation = original
+    DisposableEffect(activity) {
         val window = activity.window
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val behavior = controller.systemBarsBehavior
@@ -76,17 +70,33 @@ internal fun FullscreenWindow(player: Player, options: PlayerOptions, folded: Bo
         val visible = ViewCompat.getRootWindowInsets(window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(bars)
+        onDispose {
+            controller.systemBarsBehavior = behavior
+            if (visible?.isVisible(WindowInsetsCompat.Type.statusBars()) != false)
+                controller.show(WindowInsetsCompat.Type.statusBars())
+            if (visible?.isVisible(WindowInsetsCompat.Type.navigationBars()) != false)
+                controller.show(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+}
+
+/** One fullscreen session owns system bars and orientation. The user lock wins over metadata. */
+@Composable
+internal fun FullscreenWindow(player: Player, options: PlayerOptions, folded: Boolean) {
+    val activity = LocalActivity.current ?: return
+    if (!options.fullscreen) return
+    ImmersiveSystemBars()
+    val original = remember(activity) { options.priorOrientation ?: activity.requestedOrientation }
+    var shape by remember(player) { mutableStateOf(player.videoSize.shape()) }
+    val multiWindow = remember(LocalConfiguration.current) { activity.isInMultiWindowMode }
+    DisposableEffect(activity, player) {
+        options.priorOrientation = original
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) { shape = videoSize.shape() }
         }
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
-            controller.systemBarsBehavior = behavior
-            if (visible?.isVisible(WindowInsetsCompat.Type.statusBars()) != false)
-                controller.show(WindowInsetsCompat.Type.statusBars())
-            if (visible?.isVisible(WindowInsetsCompat.Type.navigationBars()) != false)
-                controller.show(WindowInsetsCompat.Type.navigationBars())
             if (activity.requestedOrientation != original) activity.requestedOrientation = original
         }
     }

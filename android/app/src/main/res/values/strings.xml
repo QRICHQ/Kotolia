@@ -613,6 +613,9 @@
     <string name="no_web_tracks">No subtitles on this video</string>
     <string name="web_zoom">Zoom</string>
     <string name="web_generate">Generate while watching</string>
+    <string name="live_cache_player">Play and caption in Kotolia</string>
+    <string name="live_cache_page">Stay on webpage</string>
+    <string name="live_cache_note">Kotolia can reuse live segments for subtitles. Staying on the webpage may use extra data.</string>
     <string name="web_generate_note">Use extra data to read the video audio and show subtitles here. Existing subtitles are reused.</string>
     <string name="default_engine">Default search engine</string>
     <string name="browser_tabs">Tabs</string>

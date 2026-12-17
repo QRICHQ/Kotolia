@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 @MainActor
-final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate {
+final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate, UIGestureRecognizerDelegate {
   @Published private(set) var current: URL
   @Published var compact = false
   @Published var videos = [URL]()
@@ -45,19 +45,50 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     web.load(URLRequest(url: url))
   }
 
+  private var adRules: WKContentRuleList?
+
+  func updateAdRules() async {
+    let controller = web.configuration.userContentController
+    guard UserDefaults.standard.bool(forKey: "blockAds") else {
+      if let adRules { controller.remove(adRules) }
+      adRules = nil
+      return
+    }
+    guard adRules == nil, let file = Bundle.main.url(forResource: "ad-hosts", withExtension: "txt"),
+          let hosts = try? String(contentsOf: file, encoding: .utf8) else { return }
+    let rules = hosts.split(separator: "\n").flatMap { host in
+      ["^https?://", "^https?://[a-z0-9.-]+[.]"].map { prefix -> Record in
+        let pattern = prefix + host.replacingOccurrences(of: ".", with: "[.]") + "/"
+        return ["trigger": ["url-filter": pattern, "resource-type": ["script", "image", "media", "raw", "style-sheet"]] as Record,
+                "action": ["type": "block"]]
+      }
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: rules),
+          let compiled = try? await WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "KotoliaAdHosts", encodedContentRuleList: String(decoding: data, as: UTF8.self)),
+          UserDefaults.standard.bool(forKey: "blockAds"), adRules == nil else { return }
+    controller.add(compiled)
+    adRules = compiled
+  }
+
   func start(_ store: LibraryStore) {
     if suspended {
       web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
       suspended = false
     }
-    guard self.store == nil else { return }
+    guard self.store == nil else { Task { await updateAdRules() }; return }
     self.store = store
     web.isFindInteractionEnabled = true
     web.navigationDelegate = self
     web.uiDelegate = self
     web.scrollView.delegate = self
     web.allowsBackForwardNavigationGestures = true
+    let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(exitFirstPage))
+    edge.edges = .left
+    edge.delegate = self
+    web.addGestureRecognizer(edge)
     Task {
+      await updateAdRules()
       let loader = await Task.detached { UserScript.loader() }.value
       guard self.store != nil else { return }
       if let loader {
@@ -78,6 +109,24 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     suspended = true
     web.pauseAllMediaPlayback(completionHandler: nil)
     web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+  }
+
+  func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+    guard let edge = gesture as? UIScreenEdgePanGestureRecognizer,
+          !web.canGoBack, info.n("expanded") != 1 else { return false }
+    let speed = edge.velocity(in: web)
+    return speed.x > abs(speed.y)
+  }
+
+  func gestureRecognizer(_ gesture: UIGestureRecognizer,
+                         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+    other === web.scrollView.panGestureRecognizer
+  }
+
+  @objc private func exitFirstPage(_ edge: UIScreenEdgePanGestureRecognizer) {
+    guard edge.state == .ended, !web.canGoBack, info.n("expanded") != 1 else { return }
+    let delta = edge.translation(in: web)
+    if delta.x > max(64, abs(delta.y) * 1.5) { close() }
   }
 
   func close() { store?.selectTab(nil) }
@@ -195,7 +244,10 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         (!$0.s("url").isEmpty && $0.s("url") == info.s("source")) ||
           (addedSource == activeVideo && $0.identifier == addedID)
       } ?? false
-      args["ui"] = ["ticket": ticket, "hold": args["holdSpeed"] ?? 3,
+      let source = info.s("source")
+      let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.studio.list("captionRanges") : nil } ?? []
+      let cached = store?.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
+      args["ui"] = ["captionRanges": ranges, "downloaded": cached, "ticket": ticket, "hold": args["holdSpeed"] ?? 3,
         "add": AppLanguage.text("Add to library"), "savedLabel": AppLanguage.text("Saved to library"), "saved": saved,
         "active": !(store?.webCaptionSource.isEmpty ?? true), "generate": AppLanguage.text("Generate while watching"),
         "stop": AppLanguage.text("Stop"), "apply": AppLanguage.text("Apply"), "exit": AppLanguage.text("Exit full screen"),
@@ -218,6 +270,9 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           generation == epoch else { return }
     if result.n("rateError") == 1 { store?.note = AppLanguage.text("This player doesn’t support that speed.") }
     guard action.isEmpty else { return }
+    if store?.browser === self, !suspended {
+      store?.playbackTraffic.update(result.n("needsBuffer") == 1)
+    }
     protected = protected || result.n("blocked") == 1
     if protected || result.n("inlineControls") != 1 || result.s("source") != captionPrompt?.absoluteString { captionPrompt = nil }
     if let store, store.browser === self, !store.webCaptionSource.isEmpty,

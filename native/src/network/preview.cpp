@@ -11,10 +11,15 @@
 #include <algorithm>
 #include <condition_variable>
 #include <fstream>
+#include <deque>
+#include <sys/stat.h>
 #include <iomanip>
+#include <map>
 #include <sstream>
 #include <thread>
 #include <unordered_map>
+
+#include "live_window.hpp"
 
 namespace kt {
 namespace {
@@ -46,15 +51,73 @@ struct Preview {
     string base, token, route, fileType, identity;
     Socket listener, direct;
     J plan;
+    std::unique_ptr<LiveWindow> live;
     std::unordered_map<string, string> lists;
     std::vector<std::thread> workers;
     std::mutex lock;
     std::condition_variable changed;
     std::atomic<bool> stopped{false};
     std::vector<bool> ready;
-    std::vector<int> demand;
+    // A playback-only session fetches on demand. A save request promotes it
+    // in place, keeping the capability URL and every resident piece.
+    bool temporary = false;
+    std::map<int, std::vector<char>> blocks;
+    std::deque<std::pair<int, int64_t>> resident;
+    int64_t residentBytes = 0;
+    std::vector<int64_t> videoEnds;
+    std::map<int64_t, int64_t> downloaded;
+    void markVideo(int i) {
+        if (size_t(i) >= videoEnds.size()) return;
+        int64_t start = i ? videoEnds[i - 1] : 0, end = videoEnds[i];
+        if (end <= start) return;
+        auto next = downloaded.lower_bound(start);
+        if (next != downloaded.end() && next->first == end) {
+            end = next->second;
+            next = downloaded.erase(next);
+        }
+        if (next != downloaded.begin() && std::prev(next)->second == start)
+            std::prev(next)->second = end;
+        else downloaded.emplace_hint(next, start, end);
+    }
+    void retain(int index, int64_t bytes) {
+        resident.emplace_back(index, bytes);
+        residentBytes += bytes;
+        const auto limit = (length ? 24LL : 128LL) * block;
+        while (resident.size() > 1 && residentBytes > limit) {
+            auto [old, size] = resident.front();
+            resident.pop_front();
+            residentBytes -= size;
+            ready[old] = false;
+            --readyCount;
+            cursor = std::min(cursor, size_t(old));
+            if (length) {
+                blocks.erase(old);
+                cached -= size;
+            } else {
+                unlink(segment(old).c_str());
+                if (size_t(old) >= videoEnds.size()) continue;
+                int64_t start = old ? videoEnds[old - 1] : 0, end = videoEnds[old];
+                if (start == end) continue;
+                auto range = downloaded.upper_bound(start);
+                if (range == downloaded.begin()) continue;
+                auto [lo, hi] = *--range;
+                downloaded.erase(range);
+                if (lo < start) downloaded.emplace(lo, start);
+                if (hi > end) downloaded.emplace(end, hi);
+            }
+        }
+    }
+    void promote() {
+        for (const auto &[index, data] : blocks)
+            require(pwrite(direct.fd, data.data(), data.size(), int64_t(index) * block) == ssize_t(data.size()),
+                    "Cache write failed");
+        blocks.clear();
+        resident.clear();
+        temporary = false;
+    }
+    std::vector<int> demand, captionDemand;
     std::vector<string> keys;
-    size_t cursor = 0;
+    size_t cursor = 0, readyCount = 0;
     int outstanding = -1;
     int64_t length = 0;
     int64_t cached = 0;
@@ -62,7 +125,7 @@ struct Preview {
     // A seek can leave holes. Only reuse blocks acknowledged by advance(), and
     // only if the server still identifies the same representation.
     void checkpoint() {
-        if (identity.empty() || cached == length || !cached)
+        if (temporary || identity.empty() || cached == length || !cached)
             return;
         std::ofstream out(base + ".ranges", std::ios::trunc);
         out << identity << '\n';
@@ -70,12 +133,15 @@ struct Preview {
             out << (complete ? '1' : '0');
     }
 
-    ~Preview() {
+    void stop() {
         {
             std::lock_guard guard(lock);
             stopped = true;
         }
         changed.notify_all();
+    }
+    ~Preview() {
+        stop();
         for (auto &thread : workers)
             if (thread.joinable())
                 thread.join();
@@ -111,6 +177,7 @@ struct Preview {
                     "Invalid download session");
         base = root + "/incoming/" + id;
         route = "/" + token + "/";
+        temporary = q.value("onDemand", false);
         length = q.value("length", 0LL);
         string resource = "index.m3u8";
         if (length) {
@@ -132,11 +199,12 @@ struct Preview {
                 std::ifstream in(base + ".ranges");
                 string key, flags;
                 auto size = lseek(direct.fd, 0, SEEK_END);
-                if (in >> key >> flags && key == identity && flags.size() == ready.size() && size <= length) {
+                if (!temporary && in >> key >> flags && key == identity && flags.size() == ready.size() && size <= length) {
                     for (size_t i = 0; i < flags.size(); ++i) {
                         auto end = std::min(length, int64_t(i + 1) * block);
                         if (flags[i] == '1' && end <= size) {
                             ready[i] = true;
+                            ++readyCount;
                             cached += end - int64_t(i) * block;
                         }
                     }
@@ -145,20 +213,31 @@ struct Preview {
             unlink((base + ".ranges").c_str());
             if (!cached)
                 require(ftruncate(direct.fd, 0) == 0, "Unable to reset download file");
+        } else if (q.contains("livePlans")) {
+            require(temporary, "Live video can only be streamed");
+            live = std::make_unique<LiveWindow>(q.at("livePlans"));
         } else {
             plan = q.at("plan");
             auto count = int(plan.at("parts").size()), split = plan.value("split", count);
             require(count > 0 && count <= 40000 && split > 0 && split <= count, "Invalid playlist");
             ready.resize(count);
             keys.resize(count);
+            int64_t time = 0;
+            for (int i = 0; i < split; ++i) {
+                const auto &part = plan["parts"][i];
+                if (part.contains("sequence")) time += part.at("duration").get<int>();
+                videoEnds.push_back(time);
+            }
             playlist(split < count ? "video.m3u8" : resource, 0, split, plan.value("fragmented", false));
             if (split < count) {
                 playlist("audio.m3u8", split, count, plan.value("audioFragmented", false));
-                lists[resource] = "#EXTM3U\n#EXT-X-VERSION:7\n"
-                                  "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"audio\",DEFAULT=YES,"
-                                  "AUTOSELECT=YES,URI=\"audio.m3u8\"\n"
-                                  "#EXT-X-STREAM-INF:BANDWIDTH=8000000,AUDIO=\"a\"\nvideo.m3u8\n";
             }
+        }
+        if ((live && q.at("livePlans").size() == 2) || lists.count("audio.m3u8")) {
+            lists[resource] = "#EXTM3U\n#EXT-X-VERSION:7\n"
+                              "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"audio\",DEFAULT=YES,"
+                              "AUTOSELECT=YES,URI=\"audio.m3u8\"\n"
+                              "#EXT-X-STREAM-INF:BANDWIDTH=8000000,AUDIO=\"a\"\nvideo.m3u8\n";
         }
         listener.fd = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in endpoint{};
@@ -176,7 +255,9 @@ struct Preview {
 
     // One producer. A request for an uncached piece takes precedence over
     // prefetch, including a seek to the tail of an MP4 for its index.
-    J advance(int done) {
+    J advance(int done, bool save) {
+        std::lock_guard guard(lock);
+        if (temporary && save) promote();
         require(done == outstanding, "Unexpected segment order");
         if (done >= 0) {
             require(size_t(done) < ready.size(), "Invalid download segment");
@@ -185,9 +266,11 @@ struct Preview {
                 int n = int(std::min<int64_t>(block, length - start));
                 std::vector<char> bytes(n);
                 std::ifstream file(base + ".block", std::ios::binary);
-                require(file.read(bytes.data(), n) && file.peek() == EOF &&
-                            pwrite(direct.fd, bytes.data(), n, start) == n,
-                        "Cache write failed");
+                require(file.read(bytes.data(), n) && file.peek() == EOF, "Cache write failed");
+                if (temporary) {
+                    blocks.emplace(done, std::move(bytes));
+                    retain(done, n);
+                } else require(pwrite(direct.fd, bytes.data(), n, start) == n, "Cache write failed");
                 cached += n;
             } else if (!str(plan["parts"][done], "key").empty()) {
                 std::ifstream k(segment(done) + ".key", std::ios::binary);
@@ -195,31 +278,45 @@ struct Preview {
                 require(k.read(keys[done].data(), 16) && k.peek() == EOF, "Invalid segment key");
             }
         }
-        std::lock_guard guard(lock);
         if (done >= 0) {
+            if (temporary && !length) {
+                struct stat info{};
+                require(stat(segment(done).c_str(), &info) == 0 && info.st_size > 0, "Cache write failed");
+                retain(done, info.st_size);
+            }
             ready[done] = true;
+            ++readyCount;
+            markVideo(done);
             changed.notify_all();
         }
         while (cursor < ready.size() && ready[cursor])
             ++cursor;
-        int index = cursor < ready.size() ? int(cursor) : -1;
-        while (!demand.empty()) {
-            int i = demand.back();
-            demand.pop_back();
+        int index = !temporary && cursor < ready.size() ? int(cursor) : -1;
+        // Subtitle lookahead must not displace a pending player read or seek.
+        while (!demand.empty() || !captionDemand.empty()) {
+            auto &queue = demand.empty() ? captionDemand : demand;
+            int i = queue.back();
+            queue.pop_back();
             if (!ready[i]) {
                 index = i;
                 break;
             }
         }
         outstanding = index;
-        return {{"index", index}, {"count", ready.size()}, {"cached", cached}};
+        if (temporary && index < 0 && done < 0) return {{"idle", true}, {"index", -1}};
+        J spans = J::array();
+        for (auto [start, end] : downloaded)
+            spans.push_back({{"start", start}, {"end", end}});
+        return {{"index", index}, {"idle", temporary && index < 0}, {"count", ready.size()},
+                {"cached", cached}, {"readyCount", readyCount}, {"downloaded", spans}};
     }
-    bool waitFor(int index) {
-        std::unique_lock guard(lock);
+    bool waitFor(int index, bool captions, std::unique_lock<std::mutex> &guard) {
         if (ready[index])
             return true;
-        if (std::find(demand.begin(), demand.end(), index) == demand.end())
-            demand.push_back(index);
+        auto &queue = captions ? captionDemand : demand;
+        if (std::find(queue.begin(), queue.end(), index) == queue.end())
+            queue.push_back(index);
+        changed.notify_all();
         changed.wait_for(guard, std::chrono::seconds(45), [&] { return stopped || ready[index]; });
         return !stopped && ready[index];
     }
@@ -262,11 +359,16 @@ struct Preview {
         lines.ignore(16384, '\n');
         require((method == "GET" || method == "HEAD") && path.rfind(route, 0) == 0, "route");
         path.erase(0, route.size());
+        const bool captions = path.rfind("captions/", 0) == 0;
+        if (captions) path.erase(0, 9);
         string body, type;
         auto list = lists.find(path);
         if (list != lists.end()) {
             body = list->second;
             type = "application/vnd.apple.mpegurl";
+        } else if (live) {
+            std::unique_lock guard(lock);
+            live->read(path, captions, body, type, guard, changed, stopped);
         } else if (length) {
             require(path.rfind("video.", 0) == 0, "resource");
             type = fileType;
@@ -274,7 +376,8 @@ struct Preview {
             require(path.size() > 3 && path[0] == 'p', "segment");
             size_t used = 0;
             int i = std::stoi(path.substr(1), &used);
-            require(i >= 0 && size_t(i) < ready.size() && path.at(used + 1) == '.' && waitFor(i), "segment");
+            std::unique_lock guard(lock);
+            require(i >= 0 && size_t(i) < ready.size() && path.at(used + 1) == '.' && waitFor(i, captions, guard), "segment");
             auto bytes = hls_bytes(segment(i), static_cast<const J &>(plan).at("parts").at(i), keys[i]);
             body.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size());
             type = path.substr(used + 1) == ".ts" ? "video/mp2t" : "video/mp4";
@@ -320,10 +423,17 @@ struct Preview {
         }
         std::vector<char> buf(65536);
         while (!stopped && from <= to) {
-            if (!waitFor(int(from / block)))
-                return;
+            const int index = int(from / block);
             size_t n = std::min<int64_t>({int64_t(buf.size()), to - from + 1, block - (from % block)});
-            if (pread(direct.fd, buf.data(), n, from) != ssize_t(n) || !client.sendAll(buf.data(), n))
+            {
+                std::unique_lock guard(lock);
+                if (!waitFor(index, captions, guard)) return;
+                if (temporary) {
+                    auto &data = blocks.at(index);
+                    std::copy_n(data.data() + from % block, n, buf.data());
+                } else if (pread(direct.fd, buf.data(), n, from) != ssize_t(n)) return;
+            }
+            if (!client.sendAll(buf.data(), n))
                 return;
             from += n;
         }
@@ -331,27 +441,68 @@ struct Preview {
 };
 
 std::mutex sessionLock;
-std::unique_ptr<Preview> active;
+std::map<string, std::shared_ptr<Preview>> sessions;
 } // namespace
 
 J preview(const string &root, const J &q) {
-    std::lock_guard guard(sessionLock);
+    std::unique_lock guard(sessionLock);
+    const auto token = str(q, "token");
+    auto found = sessions.find(token);
+    auto active = found == sessions.end() ? nullptr : found->second.get();
     if (q["op"] == "previewOpen") {
-        require(!active, "Finish the previous download and playback first.");
-        auto session = std::make_unique<Preview>();
+        require(!active && sessions.size() < 3 &&
+                std::none_of(sessions.begin(), sessions.end(), [&](const auto &entry) {
+                    return entry.second->base == root + "/incoming/" + str(q, "id");
+                }), "Finish the previous download and playback first.");
+        auto session = std::make_shared<Preview>();
         auto url = session->start(root, q);
-        active = std::move(session);
+        sessions.emplace(token, std::move(session));
         return {{"url", url}};
     }
-    if (!active || active->token != str(q, "token")) {
+    if (q["op"] == "previewRange") {
+        const auto start = q.value("start", -1LL), count = q.value("count", 0LL);
+        if (!active || active->temporary || start < 0 || count <= 0 ||
+            count > block || start > active->length - count || q.value("length", 0LL) != active->length)
+            return {{"ready", false}};
+        // The producer advances under sessionLock. Never read a sparse hole
+        // or promote a speculative subtitle read to a player seek.
+        for (auto i = start / block; i <= (start + count - 1) / block; ++i)
+            if (!active->ready[i]) return {{"ready", false}};
+        return {{"ready", true}};
+    }
+    if (!active) {
         require(q["op"] == "previewClose", "Playback cache closed");
         return J::object();
     }
     if (q["op"] == "previewClose") {
         active->checkpoint();
-        active.reset();
+        auto closing = std::move(found->second);
+        sessions.erase(found);
+        guard.unlock();
+        closing->stop();
         return J::object();
     }
-    return active->advance(q.value("done", -1));
+    if (active->temporary && q.value("wait", false) && q.value("done", -1) < 0 && !q.value("save", false)) {
+        // Sleep outside the session registry. A player seek wakes the producer
+        // immediately, while a timeout lets the platform observe save/cancel.
+        auto session = found->second;
+        guard.unlock();
+        {
+            std::unique_lock lock(session->lock);
+            session->changed.wait_for(lock, std::chrono::milliseconds(450), [&] {
+                return session->stopped || (session->live && session->live->pending()) || !session->demand.empty() || !session->captionDemand.empty();
+            });
+        }
+        guard.lock();
+        auto current = sessions.find(token);
+        require(current != sessions.end() && current->second == session, "Playback cache closed");
+    }
+    if (active->live) {
+        auto session = found->second;
+        guard.unlock();
+        std::unique_lock lock(session->lock);
+        return session->live->next(q.value("done", -1), session->base, session->changed);
+    }
+    return active->advance(q.value("done", -1), q.value("save", false));
 }
 } // namespace kt

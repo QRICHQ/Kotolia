@@ -211,7 +211,7 @@ void transcribe(const string &root, const string &file, const J &q, Job &job, Pu
     const bool clip = q.contains("regenerate");
     const int64_t clipFrom = q.value("clipFrom", 0LL);
     const bool shortClip = clip && until - clipFrom <= 8000;
-    const bool smooth = !clip && !live && ranged && anchor % 30000 == 0 && until - anchor <= 30000;
+    const bool smooth = !clip && !live && !q.value("fromStream", false) && ranged && anchor % 30000 == 0 && until - anchor <= 30000;
     const bool trimStart = smooth && anchor > 0;
     const bool trimEnd = smooth && until % 30000 == 0 && until / 30000 < q.value("windowCount", 0);
     require(anchor >= 0 && anchor <= INT64_MAX / 1000 && resumeMs >= 0 && resumeMs <= INT64_MAX / 1000,

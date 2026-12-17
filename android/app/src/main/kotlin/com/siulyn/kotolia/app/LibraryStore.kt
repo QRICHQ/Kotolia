@@ -21,6 +21,8 @@ import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.downloads.PlaybackDownload
+import com.siulyn.kotolia.downloads.prepareStream
+import com.siulyn.kotolia.downloads.discardStreamFiles
 import com.siulyn.kotolia.downloads.releasePlaybackDownload
 import com.siulyn.kotolia.library.reconcileSeriesArtwork
 import com.siulyn.kotolia.library.collectionId
@@ -71,6 +73,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf("")
     var stopping by mutableStateOf(false)
         private set
+    val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
+    var streamCache by mutableStateOf<PlaybackDownload?>(null)
     var saving by mutableStateOf<PlaybackDownload?>(null)
     var downloadPercent by mutableIntStateOf(0)
     private var inferring by mutableStateOf(false)
@@ -189,6 +193,11 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         File(root, "media").mkdirs()
         File(root, "incoming").mkdirs()
         launch {
+            prefs.getString("transientPreview", null)?.let { key ->
+                discardStreamFiles(key)
+                if (prefs.getString("transientPreview", null) == key)
+                    prefs.edit().remove("transientPreview").apply()
+            }
             // A terminated player can leave its completed HLS cache behind.
             val old = prefs.getString("finishedPreview", null)
             if (old != null && runCatching { UUID.fromString(old).toString() }.getOrNull() == old) {
@@ -243,10 +252,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
             releasePlaybackDownload()
         }
         cloud.cancel()
-        val session = saving
-        val item = if (session != null && !session.completed && session.mediaId == source.s("id") &&
-            session.endpoint.isNotEmpty()) JSONObject(source.toString()).put("preview", session.endpoint)
-        else source
+        val item = prepareStream(source)
         playbackCaptions.select(item.isEpisode && selected?.collectionId == item.collectionId)
         recorded = false
         playbackMs = item.optLong("position")
@@ -260,6 +266,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun close() {
+        streamCache?.worker?.cancel()
+        streamCache = null
         cloud.cancel()
         releasePlaybackDownload()
         studioRevision++

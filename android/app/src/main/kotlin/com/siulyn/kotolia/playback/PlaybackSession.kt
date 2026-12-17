@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.library.adjacentEpisode
@@ -21,7 +22,10 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-internal class PlaybackSession(val player: Player, positionState: MutableLongState) {
+internal class PlaybackSession(val player: Player, positionState: MutableLongState, val online: Boolean) {
+    var captionRanges by mutableStateOf(emptyList<RowData>())
+    var downloaded by mutableStateOf(emptyList<RowData>())
+    var bufferedEnd by mutableLongStateOf(0L)
     var position by positionState
     var failed by mutableStateOf(false)
     var live by mutableStateOf(false)
@@ -43,7 +47,9 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: RowData): Playb
     }
     val position = rememberSaveable { mutableLongStateOf(media.optLong("position")) }
     var resume by rememberSaveable { mutableStateOf(true) }
-    val session = remember(uri) { PlaybackSession(ExoPlayer.Builder(context).build(), position) }
+    val session = remember(uri) { PlaybackSession(ExoPlayer.Builder(context).build(), position, online) }
+    session.captionRanges = remember(store.studio) { store.studio.list("captionRanges") }
+    session.downloaded = store.saving?.takeIf { it.source == media.s("url") }?.downloaded.orEmpty()
     val player = session.player
     DisposableEffect(player, lifecycle) {
         fun savePosition() {
@@ -84,7 +90,9 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: RowData): Playb
                 session.seekable = player.isCurrentMediaItemSeekable && player.duration > 0
             }
         })
-        player.setMediaItem(MediaItem.fromUri(uri), session.position)
+        val item = MediaItem.fromUri(uri)
+        if (store.streamCache?.live == true || store.webLive) player.setMediaItem(item)
+        else player.setMediaItem(item, session.position)
         player.prepare()
         lifecycle.addObserver(observer)
         onDispose {
@@ -97,8 +105,19 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: RowData): Playb
     LaunchedEffect(player) {
         while (isActive) {
             session.position = player.currentPosition.coerceAtLeast(0)
+            session.bufferedEnd = if (online) player.bufferedPosition else player.duration
+            if (online) {
+                val end = player.bufferedPosition
+                val low = end - session.position < 4000 * player.playbackParameters.speed &&
+                    (player.duration <= 0 || end < player.duration - 150)
+                store.playbackTraffic.update(player.playWhenReady && player.playbackState == Player.STATE_BUFFERING ||
+                    player.isPlaying && low, feedingPlayer = media.s("preview").isNotEmpty())
+            }
             if (player.isPlaying) store.recordPlayback(id)
-            if (!player.isCurrentMediaItemLive) {
+            if (store.webLive) {
+                store.playbackPosition(id, session.position, 0L)
+                store.followPlayback(id, player.isPlaying)
+            } else if (!player.isCurrentMediaItemLive) {
                 store.playbackPosition(id, session.position, player.duration)
                 if (!player.isCurrentMediaItemDynamic) store.followPlayback(id, player.isPlaying)
             }

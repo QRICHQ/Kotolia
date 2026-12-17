@@ -93,14 +93,14 @@ J handle(const string &cache, const J &q) {
 void Trace::begin(const J &q) noexcept try {
     auto op = str(q, "op");
     if (known(op, {"diagnosticStart", "diagnosticEvent", "diagnosticExport"})) return;
-    quiet = known(op, {"status", "position", "translationPosition", "streamRange", "streamCipher", "previewNext", "studio",
+    quiet = known(op, {"status", "position", "translationPosition", "streamRange", "streamCipher", "previewNext", "previewRange", "studio",
                        "cloudRequest", "cloudReply", "cloudWrite"});
     operation = quiet || known(op, {"add", "asr", "bookmark", "bookmarkFolder", "cancel", "checkReference",
         "clearHistory", "played", "saveMedia", "renameMedia", "renameBookmark", "captionPlan", "embeddedTracks", "reuseText", "captionPolicy", "forgetPlayback", "clearPlayback", "historyPolicy", "voiceprintUsage", "clearVoiceprints", "clearTranslation", "clearCueTranslation", "undoCueTranslation",
         "cloudPlan", "cloudProfile", "cloudFinish",
         "delete", "deleteRun", "deleteTranslation", "export", "favorite", "folder", "import",
         "install", "interruptWindow", "linkMedia", "listen", "merge", "migrate", "moveBookmark", "moveBookmarkFolder", "moveMedia",
-        "offset", "playlist", "previewClose", "previewOpen", "rangePlan", "releaseTranslation", "removeBookmark",
+        "offset", "playlist", "previewClose", "previewOpen", "rangePlan", "resumePlan", "releaseTranslation", "removeBookmark",
         "removeBookmarkFolder", "removeFolder", "removeModel", "save", "saveBookmark", "state", "task",
         "series", "seriesAdd", "seriesOrder", "seriesDetach", "seriesDissolve", "seriesFavorite",
         "translate", "translationIdle", "visit", "watch"}) ? op : "unknown";

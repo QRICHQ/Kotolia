@@ -51,7 +51,7 @@ internal class PlaybackCaptions {
 
     // Playback can start before the player, models and selected timeline are all ready.
     fun follow(store: LibraryStore, mediaId: String, playing: Boolean): Unit = with(store) {
-        if (mediaId != id || (playbackDuration <= 0 && !webLive)) return
+        if (selected?.s("waitingForCache")?.isNotEmpty() == true || mediaId != id || (playbackDuration <= 0 && !webLive)) return
         if (!consume(playing, canEditStudio && models.isNotEmpty())) return
         val action = if (webLive) "watch" else studio.s("playbackAction")
         val generateOnPlay = when (captionPolicy) {
@@ -60,7 +60,7 @@ internal class PlaybackCaptions {
             else -> autoPlayback
         }
         if (action == "none" || (afterSource && action != "translate")) return
-        if ((action == "watch" && !generateOnPlay && webCaptionSource.isEmpty()) || (action == "translate" && !autoTranslateCurrent)) return
+        if ((action == "watch" && !generateOnPlay && !webLive && webCaptionSource.isEmpty()) || (action == "translate" && !autoTranslateCurrent)) return
         val missing = selectedModels(automaticResources(action == "watch")).missing
         if (missing.isEmpty()) startPlaybackTask(missing)
         else if (!offeredThisSession) {

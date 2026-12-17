@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.json.JSONObject
 
-private fun WebMedia.startCaptions(store: LibraryStore, web: WebView) {
+private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: Boolean = false) {
     val source = prompt
     prompt = ""
     if (source.isEmpty() || source != info.s("source") || blocked) return
@@ -45,7 +45,7 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView) {
         if (epoch != generation || blocked || source != info.s("source") || store.selected != null ||
             !store.prefs.getBoolean("inlinePlayer", true)) return@launch
         val item = store.playableMedia.firstOrNull { it.s("id") == id } ?: return@launch
-        store.select(JSONObject(item.toString()).put("webCaptionSource", source).put("webLive", live)
+        store.select(JSONObject(item.toString()).put("webCaptionSource", if (inPlayer) "" else source).put("webLive", live)
             .put("webTracks", info.optJSONArray("subtitles")))
     }
 }
@@ -54,11 +54,18 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView) {
 @Composable
 internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     if (media.prompt.isNotEmpty()) {
+        val share = media.info.optInt("liveStream") == 1 &&
+            android.net.Uri.parse(media.prompt).path.orEmpty().endsWith(".m3u8", ignoreCase = true)
         AlertDialog(onDismissRequest = { media.prompt = "" },
             title = { Text(stringResource(R.string.web_generate)) },
-            text = { Text(stringResource(R.string.web_generate_note)) },
+            text = { Text(stringResource(if (share) R.string.live_cache_note else R.string.web_generate_note)) },
             confirmButton = {
-                TextButton({ media.startCaptions(store, web) }) { Text(stringResource(R.string.start)) }
+                Column {
+                    TextButton({ media.startCaptions(store, web, share) }) {
+                        Text(stringResource(if (share) R.string.live_cache_player else R.string.start))
+                    }
+                    if (share) TextButton({ media.startCaptions(store, web) }) { Text(stringResource(R.string.live_cache_page)) }
+                }
             }, dismissButton = { TextButton({ media.prompt = "" }) { Text(stringResource(R.string.cancel)) } })
     }
     val source = store.webCaptionSource
@@ -74,6 +81,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
                     store.close()
                     return@evaluateJavascript
                 }
+                store.playbackTraffic.update(row.optBoolean("needsBuffer"))
                 frame = row
                 store.playbackPosition(store.id, row.optLong("time"), row.optLong("duration"))
                 if (row.optInt("playing") == 1) store.recordPlayback(store.id)

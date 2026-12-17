@@ -27,6 +27,42 @@ SpeakerBatch recognize_window(const string &root, const string &file, const J &o
 }
 } // namespace
 
+// Store timing only. Playlist URLs, keys and signed requests stay out of SQLite.
+J resume_plan(Database &db, const J &q) {
+    if (db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_vod_plans'").empty())
+        return J::object();
+    auto rows = db.query("SELECT p.ends,p.bytes,p.preview,r.engine_config_json,m.source_type FROM native_vod_plans p "
+                         "JOIN transcription_runs r ON r.id=p.run_id JOIN media_assets m ON m.id=r.media_id "
+                         "WHERE r.id=? AND m.id=? AND r.status='partial'",
+                         {str(q, "run"), str(q, "id")});
+    if (rows.empty()) return J::object();
+    auto ends = J::parse(str(rows[0], "ends"), nullptr, false);
+    auto config = J::parse(str(rows[0], "engine_config_json"), nullptr, false);
+    // A loopback preview rewrites playlist URLs and drops remote validators.
+    // Match the selected stream only across that boundary, with identical timing.
+    if (q.contains("windowEnds")) {
+        if ((!q.value("preview", false) && rows[0]["preview"] == 0) ||
+            rows[0]["bytes"] != q.value("rangeLength", 0LL) || ends != q["windowEnds"] ||
+            !config.is_object() || config.value("watch", true)) return J::object();
+        return {{"fingerprint", config.at("vod1")}};
+    }
+    if (str(rows[0], "source_type") != "downloaded") return J::object();
+    auto duration = q.value("duration", 0LL);
+    if (!ends.is_array() || ends.empty() || ends.size() > 20000 || duration <= 0 ||
+        !config.is_object() || config.value("watch", true)) return J::object();
+    J windows = J::array();
+    int64_t start = 0;
+    for (const auto &end : ends) {
+        if (!end.is_number_integer() || end <= start || end > 86400000 || start >= duration)
+            return J::object();
+        windows.push_back({{"anchor", start}, {"end", end}});
+        start = end.get<int64_t>();
+    }
+    if (std::abs(start - duration) > 1000) return J::object();
+    windows.back()["end"] = duration;
+    return {{"windows", windows}, {"fingerprint", config.at("vod1")}, {"fromStream", true}};
+}
+
 J CaptionTask::playback() {
     const bool local = q.at("op") == "watch";
     string file;
@@ -66,7 +102,8 @@ J CaptionTask::playback() {
                 "anchor INTEGER NOT NULL)");
         // Audio recognition is independent of the translation settings. Starting playback
         // during recognition must not restart ASR or duplicate the source timeline.
-        J settings = {{"vod1", fingerprint}, {"watch", local}, {"quietCuts", local},
+        const bool localCuts = local && !q.value("fromStream", false);
+        J settings = {{"vod1", fingerprint}, {"watch", localCuts}, {"quietCuts", localCuts},
                       {"language", str(q, "language")}, {"vadRevision", vad_model(q)["revision"]}};
         if (!str(q,"edition").empty()) settings["edition"] = str(q,"edition");
         const auto &defaults = catalog()["defaults"];
@@ -97,6 +134,16 @@ J CaptionTask::playback() {
                 {run, id, asr, model(asr)["revision"], config, people ? defaults.at("diarizationId") : J(nullptr)});
         } else
             run = str(hit[0], "id");
+        if (q.contains("windowEnds") && q.at("windowEnds").is_array() &&
+            int(q.at("windowEnds").size()) == windows &&
+            std::all_of(q.at("windowEnds").begin(), q.at("windowEnds").end(),
+                        [](const J &end) { return end.is_number_integer(); })) {
+            db.exec("CREATE TABLE IF NOT EXISTS native_vod_plans("
+                    "run_id TEXT PRIMARY KEY REFERENCES transcription_runs(id) ON DELETE CASCADE,"
+                    "ends TEXT NOT NULL, bytes INTEGER NOT NULL, preview INTEGER NOT NULL)");
+            sql("INSERT OR IGNORE INTO native_vod_plans(run_id,ends,bytes,preview) VALUES(?,?,?,?)",
+                {run, q.at("windowEnds").dump(), q.value("rangeLength", 0LL), q.value("preview", false) ? 1 : 0});
+        }
         if (!llm.empty() && q.value("explicit", false)) resume_translation(db, run);
         if (!llm.empty() && translation_paused(db, run)) llm.clear();
         if (!llm.empty()) {

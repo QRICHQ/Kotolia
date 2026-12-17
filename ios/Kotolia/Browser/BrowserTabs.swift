@@ -83,6 +83,19 @@ extension LibraryStore {
     saveTabs()
   }
 
+  // Pausing WKWebView can leave the live playlist polling and buffering.
+  // Restore navigation history on return, but release the old media loader.
+  func relinquishLivePage(_ source: URL) {
+    guard let page = browser, webCaptionSource.isEmpty, webLive || page.activeVideo == source,
+          let index = webTabs.firstIndex(where: { $0.page === page }) else { return }
+    updateTab(page)
+    let replacement = BrowserPage(initial: page.current)
+    replacement.restoredHistory = page.web.interactionState
+    page.releaseWebView()
+    webTabs[index].page = replacement
+    browser = replacement
+  }
+
   func closeTabs(_ ids: Set<UUID>) {
     let closing = webTabs.filter { ids.contains($0.id) }
     let active = closing.contains { $0.page != nil && $0.page === browser }

@@ -20,6 +20,7 @@ Command::Command(const string &root, const J &q, const MediaInput &source, Datab
 }
 
 J Command::execute() {
+    if (op == "resumePlan") return resume_plan(db, q);
     if (op == "state") return state();
     if (op == "cloudPlan" || op == "cloudWrite" || op == "cloudFinish")
         return cloud_translation(db, q);
@@ -53,7 +54,7 @@ static J call(const string &root, J &q, const MediaInput &source) {
         return diagnostics::handle(root, q);
     if (op == "cancel" || op == "status" || op == "interruptWindow" || op == "translationPosition")
         return Work::control(op, q);
-    if (op == "previewOpen" || op == "previewNext" || op == "previewClose")
+    if (op == "previewOpen" || op == "previewNext" || op == "previewRange" || op == "previewClose")
         return preview(root, q);
     if (op == "streamCipher") return stream_cipher(q);
     if (op == "streamRange")
