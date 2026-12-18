@@ -33,8 +33,8 @@ targets:
       base:
         KOTOLIA_APP_IDENTIFIER: com.siulyn.kotolia
         PRODUCT_BUNDLE_IDENTIFIER: "$(KOTOLIA_APP_IDENTIFIER)"
-        MARKETING_VERSION: "0.1.2"
-        CURRENT_PROJECT_VERSION: 5
+        MARKETING_VERSION: "0.1.3"
+        CURRENT_PROJECT_VERSION: 6
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
         GENERATE_INFOPLIST_FILE: YES
