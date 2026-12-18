@@ -4,7 +4,7 @@ import WebKit
 private struct WebSurface: UIViewRepresentable {
   let web: WKWebView
   let toolbarHeight: CGFloat
-  let expanded: Bool
+  let viewportInsets: UIEdgeInsets
   func makeUIView(context: Context) -> WKWebView { web }
   func updateUIView(_ uiView: WKWebView, context: Context) {
     // Scroll insets expose the last row. WebKit's viewport insets separately
@@ -14,7 +14,7 @@ private struct WebSurface: UIViewRepresentable {
       uiView.scrollView.verticalScrollIndicatorInsets.bottom = toolbarHeight
     }
     if #available(iOS 26, *) {
-      var insets = expanded ? UIEdgeInsets.zero : uiView.safeAreaInsets
+      var insets = viewportInsets
       insets.bottom += toolbarHeight
       if uiView.obscuredContentInsets != insets { uiView.obscuredContentInsets = insets }
     }
@@ -35,10 +35,13 @@ struct BrowserView: View {
     var id: String { rawValue }
   }
 
-  private var webPanel: some View {
+  private func webPanel(_ safeArea: EdgeInsets) -> some View {
     ZStack(alignment: .bottom) {
       let expanded = page.info.n("expanded") == 1
-      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, expanded: expanded)
+      // The web view can still report landscape insets during the first portrait layout.
+      let insets = UIEdgeInsets(top: safeArea.top, left: safeArea.leading,
+                                bottom: safeArea.bottom, right: safeArea.trailing)
+      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, viewportInsets: expanded ? .zero : insets)
         .overlay { WebCaptions(page: page) }
         .ignoresSafeArea(.container)
       if expanded { WebOrientation(page: page) }
@@ -63,8 +66,8 @@ struct BrowserView: View {
       let vertical = division.map { $0.height > $0.width } ?? false
       let webStart = vertical ? division?.maxX ?? 0 : 0
       let webHeight = vertical ? geometry.size.height : division?.minY ?? geometry.size.height
-      webPanel
-        .frame(height: max(0, webHeight))
+      webPanel(geometry.safeAreaInsets)
+        .frame(width: max(0, geometry.size.width - webStart), height: max(0, webHeight))
         .padding(.leading, max(0, webStart))
       if let division {
         ExploreView(path: $path, currentPage: page.current, openInBrowser: page.visit)
@@ -79,7 +82,7 @@ struct BrowserView: View {
     .onChange(of: blockAds) { _ in Task { await page.updateAdRules(); await page.scan() } }
     .task {
       while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(1.2))
+        try? await Task.sleep(for: page.scanDelay)
         if !Task.isCancelled { await page.scan() }
       }
     }

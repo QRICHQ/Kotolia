@@ -32,7 +32,33 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal((await box()).y,110);
     await button("Speed").click();
     assert.equal((await scan()).rate,1.25);
+    await video.evaluate(e=>{
+      e.style.marginTop="11px";
+      e.style.left="3px";
+      e.style.borderTopLeftRadius="6px";
+      document.body.style.overflowX="hidden";
+    });
+    await page.evaluate(()=>{
+      const hidden=document.createElement("video");
+      hidden.hidden=true;
+      hidden.style.display="none";
+      hidden.preload="none";
+      hidden.src="preview.mp4";
+      Object.defineProperty(hidden,"paused",{value:false});
+      document.body.prepend(hidden);
+    });
+    assert.equal((await scan()).source,"https://example.org/movie.mp4");
+    await page.locator("video[hidden]").evaluate(e=>e.remove());
     const originalPage = page.url();
+    const before = await video.boundingBox();
+    await button("Full").click();
+    await page.setViewportSize({width:780,height:390});
+    assert.equal((await scan()).expanded,1);
+    await button("Exit").click();
+    await page.setViewportSize({width:390,height:780});
+    assert.equal((await scan()).expanded,0);
+    assert.deepEqual(await video.boundingBox(),before);
+    assert.deepEqual(await box(),before);
     await button("Full").click();
     assert.equal((await scan()).expanded,1);
     assert.equal((await box()).height,780);
@@ -42,9 +68,14 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     await button("Apply").click();
     assert.equal((await scan()).rate,1.8);
     assert.equal((await scan()).inlineIntent,undefined);
+    await button("More").click();
+    await page.getByRole("slider",{name:"Zoom"}).press("End");
+    await button("Close").click();
     await button("Exit").click();
     assert.equal((await scan()).expanded,0);
     assert.equal((await box()).height,220);
+    assert.deepEqual(await video.evaluate(e=>[e.style.marginTop,e.style.left,e.style.borderTopLeftRadius,
+      document.body.style.overflowX,e.getBoundingClientRect().width]),["11px","3px","6px","hidden",390]);
     assert.equal(page.url(),originalPage);
     assert.equal((await scan()).inlineIntent,undefined);
     await button("Play").waitFor({state:"visible"});

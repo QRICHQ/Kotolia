@@ -96,6 +96,13 @@ final class PlaybackOrientation: ObservableObject {
     return scene
   }
 
+  func select(_ choice: ScreenDirection, video: CGSize, rejected: @escaping () -> Void) {
+    guard choose(choice, video: video, rejected: rejected) else { rejected(); return }
+    if choice == .video || choice == .system {
+      UserDefaults.standard.set(choice == .video, forKey: "autoRotateFullscreen")
+    }
+  }
+
   @discardableResult
   func choose(_ choice: ScreenDirection, video: CGSize, rejected: @escaping () -> Void = {}) -> Bool {
     guard !locked, let scene = fullWindow,

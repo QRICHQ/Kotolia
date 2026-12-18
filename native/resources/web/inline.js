@@ -94,6 +94,8 @@
     .panel input{width:80px}
     .panel input[type=text]{font-size:16px;border-radius:9px;border:1px solid #ffffff42;background:#ffffff12;
       padding:4px 8px;user-select:text;-webkit-user-select:text;min-width:78px}
+    /* A landscape measurement must not widen the page during the return to portrait. */
+    :host(:not([data-expanded])){max-width:100vw!important}
     :host([data-expanded]){position:fixed!important;inset:0!important;width:100%!important;height:100%!important}
     :host([data-expanded]) section{touch-action:pinch-zoom}
     :host([data-expanded]) header{top:max(4px,env(safe-area-inset-top))}
@@ -196,7 +198,7 @@
   }
   // Keep the site's media element in place. Moving it to another document
   // or requesting native video fullscreen would discard custom controls.
-  let expanded=false, previousScroll, backdrop;
+  let expanded=false, previousScroll, previousZoom, backdrop;
   const restore=[];
   function temporary(el,prop,value) {
     const old=el.style.getPropertyValue(prop), priority=el.style.getPropertyPriority(prop);
@@ -209,6 +211,8 @@
     backdrop.remove();
     node.removeAttribute("data-expanded");
     while (restore.length) restore.pop()();
+    zoom=previousZoom;
+    resize(false);
     window.scrollTo(...previousScroll);
     icon(full,"expand");
     full.setAttribute("aria-label",ui.full);
@@ -217,6 +221,7 @@
   function expand() {
     if (expanded) return collapse();
     previousScroll=[scrollX,scrollY];
+    previousZoom=zoom;
     expanded=true;
     for (let el=video.parentElement;el;el=el.parentElement) {
       const css=getComputedStyle(el);
@@ -227,14 +232,24 @@
       if (css.willChange!=="auto") temporary(el,"will-change","auto");
       if (css.position!=="static") temporary(el,"z-index","2147483644");
     }
-    temporary(document.documentElement,"overflow","hidden");
-    temporary(document.body,"overflow","hidden");
+    // Save longhands individually. A shorthand can read as empty for partial inline styles.
+    for (const el of [document.documentElement, document.body]) {
+      temporary(el,"overflow-x","hidden");
+      temporary(el,"overflow-y","hidden");
+    }
     backdrop=document.createElement("div");
     backdrop.style.cssText="position:fixed!important;inset:0!important;background:black!important;z-index:2147483644!important";
     video.before(backdrop);
-    for (const [prop,value] of Object.entries({position:"fixed",inset:"0",width:"100%",height:"100%",
-      "max-width":"none","max-height":"none",margin:"0",padding:"0",transform:"none","border-radius":"0"}))
+    for (const [prop,value] of Object.entries({position:"fixed",width:"100%",height:"100%",
+      "max-width":"none","max-height":"none",transform:"none"}))
       temporary(video,prop,value);
+    for (const side of ["top","right","bottom","left"]) {
+      temporary(video,side,"0");
+      temporary(video,"margin-"+side,"0");
+      temporary(video,"padding-"+side,"0");
+    }
+    for (const corner of ["top-left","top-right","bottom-left","bottom-right"])
+      temporary(video,"border-"+corner+"-radius","0");
     node.setAttribute("data-expanded","");
     icons.shrink="M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4";
     icon(full,"shrink");
@@ -329,16 +344,20 @@
   cc.className="cc";
   cc.textContent="CC";
   let holdRate=ui.hold, zoom=1, sx=1, sy=1, ratio=0;
-  function resize() {
+  function resize(updatePosition=true) {
     const w=video.offsetWidth, h=video.offsetHeight;
     if (!w || !h) return;
+    if (zoom===1 && !ratio && sx===1 && sy===1) {
+      if (updatePosition) position();
+      return;
+    }
     sx=zoom*(ratio?Math.min(1,ratio*h/w):1);
     sy=zoom*(ratio?Math.min(1,w/h/ratio):1);
     override("transform-origin","center");
     override("scale",sx+" "+sy);
     const inset=n=>Math.max(0,50-50/n)+"%";
     override("clip-path","inset("+inset(sy)+" "+inset(sx)+")");
-    position();
+    if (updatePosition) position();
   }
   function closePanel() {
     panel.hidden=true;

@@ -147,6 +147,10 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
                 super.onReceivedError(view, request, error)
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                if (!disposed && view.url == url) media.scan(view)
+            }
+
             override fun onPageFinished(view: WebView, link: String) {
                 if (disposed || view.url != link) return
                 fallback?.let { view.evaluateJavascript(it, null) }
@@ -213,8 +217,9 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         }
     }
     LaunchedEffect(media.generation) {
+        var attempts = 0
         while (isActive) {
-            delay(1200)
+            delay(if (attempts++ < 4) 350L else 1200L)
             media.scan(web)
         }
     }

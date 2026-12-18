@@ -23,7 +23,7 @@ struct WebOrientation: View {
             .confirmationDialog("Screen orientation", isPresented: $choosing, titleVisibility: .visible) {
               ForEach(ScreenDirection.allCases, id: \.self) { direction in
                 Button(direction.title) {
-                  if !orientation.choose(direction, video: size, rejected: rejected) { rejected() }
+                  orientation.select(direction, video: size, rejected: rejected)
                 }
               }
             }
@@ -42,6 +42,9 @@ struct WebOrientation: View {
         orientation.attach(window)
         orientation.choose(.video, video: size)
       }
+    }
+    .onChange(of: size) { value in
+      if orientation.direction == .video && !orientation.locked { orientation.choose(.video, video: value) }
     }
     .onDisappear { orientation.leave(restore: true) }
   }

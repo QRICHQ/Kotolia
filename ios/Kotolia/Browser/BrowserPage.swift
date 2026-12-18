@@ -24,6 +24,10 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   private weak var store: LibraryStore?
   private var scroll = BrowserScroll()
   private var generation = 0
+  private var awaitingCommit = false
+  private var earlyScans = 0
+
+  var scanDelay: Duration { earlyScans > 0 ? .milliseconds(350) : .milliseconds(1200) }
   private var protected = false
   private var suspended = false
   var restoredHistory: Any?
@@ -181,6 +185,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
   }
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    awaitingCommit = true
     Diagnostics.event("browser.started")
     generation += 1
     captionPrompt = nil
@@ -191,6 +196,11 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     failed = false
     videos = []
     info = [:]
+  }
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    awaitingCommit = false
+    earlyScans = 5
+    Task { await scan() }
   }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     guard let link = web.url else { return }
@@ -233,7 +243,8 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   func scan(_ action: String = "", rate: Double? = nil) async {
     guard store?.browser === self else { return }
     let epoch = generation
-    guard !suspended, !web.isLoading, let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
+    guard !suspended, !(awaitingCommit && web.isLoading), let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
+    if action.isEmpty && earlyScans > 0 { earlyScans -= 1 }
     let script = action.isEmpty ? AdapterScripts.script(for: host) : ""
     var args: Record = ["blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
                         "fastLabel": AppLanguage.text("Fast-forwarding"),

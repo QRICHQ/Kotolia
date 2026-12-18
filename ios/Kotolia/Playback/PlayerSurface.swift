@@ -134,7 +134,7 @@ struct PlayerSurface: View {
               Button(choice.title) {
                 let size = player.currentItem?.presentationSize ?? .zero
                 let rejected = { store.note = AppLanguage.text("Rotation is managed by the system in this window.") }
-                if !orientation.choose(choice, video: size, rejected: rejected) { rejected() }
+                orientation.select(choice, video: size, rejected: rejected)
                 revision += 1
               }
             }

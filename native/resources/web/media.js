@@ -42,12 +42,17 @@
     }
   }
   const media = [...document.querySelectorAll("video,audio")];
+  const expanded = document[Symbol.for("kotolia.inline")];
   const score = el => {
+    if (expanded?.expanded && expanded.video === el && !el.error) return Infinity;
     const rect = el.getBoundingClientRect();
+    if (el.tagName === "VIDEO" && (!rect.width || !rect.height || el.error ||
+        getComputedStyle(el).visibility === "hidden")) return -1;
     const visible = rect.top < innerHeight && rect.bottom > 0;
     return (!el.paused ? 1e10 : 0) + (visible ? 1e9 : 0) + rect.width * rect.height;
   };
-  const player = media.sort((a,b) => score(b) - score(a))[0];
+  const scores = new Map(media.map(el => [el,score(el)]));
+  const player = media.sort((a,b) => scores.get(b) - scores.get(a))[0];
   const validRate = value => Number.isFinite(value) && value >= 0.1 && value <= 30;
   const currentRate = el => el?.__kotoliaStep?.speed ?? el?.playbackRate ?? 1;
   function setRate(el, speed) {

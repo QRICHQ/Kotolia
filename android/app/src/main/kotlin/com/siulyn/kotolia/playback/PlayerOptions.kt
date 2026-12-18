@@ -22,9 +22,16 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float) 
     var zoom by mutableFloatStateOf(1f)
     var speed by mutableFloatStateOf(1f)
     var muted by mutableStateOf(false)
-    private val defaultDirection = if (prefs.getBoolean("autoRotateFullscreen", false))
+    private val defaultDirection get() = if (prefs.getBoolean("autoRotateFullscreen", false))
         ScreenDirection.Video else ScreenDirection.System
     var direction by mutableStateOf(defaultDirection)
+    fun chooseDirection(choice: ScreenDirection) {
+        direction = choice
+        if (choice == ScreenDirection.Video || choice == ScreenDirection.System) {
+            prefs.edit { putBoolean("autoRotateFullscreen", choice == ScreenDirection.Video) }
+        }
+    }
+
     var priorOrientation: Int? = null
     var rotationAvailable by mutableStateOf(false)
     var directionMenu by mutableStateOf(false)

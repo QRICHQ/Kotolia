@@ -115,7 +115,7 @@ internal fun DirectionMenu(options: PlayerOptions, interact: () -> Unit) {
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
                     trailingIcon = { if (options.direction == direction) Icon(Icons.Rounded.Check, null) },
-                    onClick = { options.directionMenu = false; options.direction = direction; interact() },
+                    onClick = { options.directionMenu = false; options.chooseDirection(direction); interact() },
                 )
             }
         }
