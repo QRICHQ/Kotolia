@@ -187,6 +187,36 @@
   const enabled = !blocked && script && location.protocol === "https:" && host === location.hostname;
   const previous = document[slot];
   if (previous && (!enabled || !previous.matches(script))) previous.dispose();
+  const webKey = Symbol.for("kotolia.webPlayer");
+  const src = player?.currentSrc || player?.src;
+  const webPlayer = !blocked && player?.tagName === "VIDEO" && !player.error &&
+    /^https?:$/.test(location.protocol) && /^(blob:|https?:)/.test(src);
+  const old = document[webKey];
+  const pageID = webPlayer ? location.origin + location.pathname + location.search : "";
+  if (old && (!webPlayer || old.video !== player || old.src !== src || old.pageID !== pageID)) {
+    old.dispose?.();
+    delete document[webKey];
+  }
+  if (webPlayer) {
+    const state = document[webKey] ??= {
+      video:player, src, pageID, key:Math.random().toString(36).slice(2),
+      valid() {
+        return document[webKey] === this && player.isConnected && !player.mediaKeys && !player.error &&
+          (player.currentSrc || player.src) === src && location.origin + location.pathname + location.search === pageID;
+      },
+      frame() {
+        if (!this.valid()) return null;
+        const r=player.getBoundingClientRect(), v=window.visualViewport;
+        const w=v?.width || innerWidth, h=v?.height || innerHeight;
+        return {source:this.key, time:Math.round(player.currentTime*1000),
+          duration:Number.isFinite(player.duration)?Math.round(player.duration*1000):0,
+          playing:player.paused?0:1,needsBuffer:needsBuffer(player),
+          x:(r.left-(v?.offsetLeft||0))/w,y:(r.top-(v?.offsetTop||0))/h,width:r.width/w,height:r.height/h,
+          hide:r.width<1 || r.height<1?1:0,bar:42/h};
+      }
+    };
+    result.webSource=state.key;
+  }
   if (blocked) {
     try { inline?.(player, result, null); } catch (_) {}
     return result;

@@ -7,6 +7,7 @@ final class LibraryStore: ObservableObject {
   var downloadingPack: Bool { packDownload?.paused == false }
 
   @Published var state: Record = [:]
+  var webAudio: WebCapture?
   var webLive: Bool { selected?.n("webLive") == 1 }
   var previousWebRun: String?
   var webCaptionSource: String { selected?.s("webCaptionSource") ?? "" }
@@ -215,7 +216,7 @@ final class LibraryStore: ObservableObject {
       cache.worker?.cancel()
       streamCache = nil
     }
-    prepareStream(&item)
+    if item.n("browserMedia") != 1 { prepareStream(&item) }
     recorded = false
     playbackCaptions.select(sameSeries: item.isEpisode && selected?.collectionID == item.collectionID)
     autoOffer = []
@@ -230,6 +231,8 @@ final class LibraryStore: ObservableObject {
     update("studio")
   }
   func close() {
+    webAudio?.end()
+    webAudio = nil
     streamCache?.worker?.cancel()
     streamCache = nil
     releasePlaybackDownload()

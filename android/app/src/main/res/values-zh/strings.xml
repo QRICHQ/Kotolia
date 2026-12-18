@@ -653,4 +653,15 @@
     <string name="app_release_open_failed">无法打开 GitHub</string>
     <string name="app_about">关于 Kotolia</string>
     <string name="app_project">GitHub 项目主页</string>
+    <string name="web_record">边播边保存</string>
+    <string name="web_record_note">只保存实际播放的部分。请保持网页打开，回到这里停止保存。</string>
+    <string name="web_record_stop">停止并保存</string>
+    <string name="web_capture_failed">无法读取此视频，请开始播放后再试。</string>
+    <string name="web_direct_failed">无法完整下载，请尝试边播边保存。</string>
+    <string name="web_import">导入字幕文件</string>
+    <string name="web_reuse">使用网站字幕</string>
+    <string name="web_audio">从播放中的音频生成字幕</string>
+    <string name="web_audio_note">请以正常速度播放视频，翻译将沿用字幕设置。</string>
+    <string name="web_full_download">完整下载视频</string>
+    <string name="web_save_busy">正在保存视频…</string>
 </resources>

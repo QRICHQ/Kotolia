@@ -17,6 +17,8 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
   private let inlinePlayer = Bundle.main.url(forResource: "inline", withExtension: "js")
     .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "undefined"
+  @Published var capture: WebCapture?
+  var captureTask: Task<Void, Never>?
   @Published var captionPrompt: URL?
   private var addedSource: URL?
   private var addedID = ""
@@ -136,6 +138,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   func close() { store?.selectTab(nil) }
 
   func park() {
+    captureTask?.cancel()
     generation += 1
     captionPrompt = nil
     if let store, store.browser === self, !store.webCaptionSource.isEmpty { store.close() }
@@ -144,6 +147,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   }
 
   func releaseWebView() {
+    captureTask?.cancel()
     generation += 1
     web.uiDelegate = nil
     web.navigationDelegate = nil
@@ -185,6 +189,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
   }
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    captureTask?.cancel()
     awaitingCommit = true
     Diagnostics.event("browser.started")
     generation += 1
@@ -287,7 +292,9 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     protected = protected || result.n("blocked") == 1
     if protected || result.n("inlineControls") != 1 || result.s("source") != captionPrompt?.absoluteString { captionPrompt = nil }
     if let store, store.browser === self, !store.webCaptionSource.isEmpty,
-       protected || result.n("inlineControls") != 1 || store.webCaptionSource != result.s("source") { store.close() }
+       protected || (store.selected?.n("browserMedia") == 1
+        ? store.webCaptionSource != result.s("webSource")
+        : result.n("inlineControls") != 1 || store.webCaptionSource != result.s("source")) { store.close() }
     if protected { videos = []; info = result; info["subtitles"] = []; info["blocked"] = 1; return }
     info = result
     let found = (result["links"] as? [String] ?? []).compactMap { link -> URL? in

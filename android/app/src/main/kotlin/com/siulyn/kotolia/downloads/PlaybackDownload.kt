@@ -193,7 +193,7 @@ internal class PlaybackDownload(
 
 internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
     val source = item.s("url")
-    val inlineLive = item.optBoolean("webLive") && item.s("webCaptionSource").isNotEmpty()
+    val inlineLive = item.optBoolean("browserMedia") || item.optBoolean("webLive") && item.s("webCaptionSource").isNotEmpty()
     if (streamCache?.source != source || item.s("kind") != "online_stream" || inlineLive) {
         streamCache?.worker?.cancel()
         streamCache = null

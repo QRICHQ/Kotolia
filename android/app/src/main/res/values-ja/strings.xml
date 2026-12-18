@@ -653,4 +653,15 @@
     <string name="app_release_open_failed">GitHub を開けませんでした</string>
     <string name="app_about">Kotolia について</string>
     <string name="app_project">GitHub リポジトリ</string>
+    <string name="web_record">再生しながら保存</string>
+    <string name="web_record_note">再生した部分だけを保存します。ページを開いたままにし、ここで保存を停止してください。</string>
+    <string name="web_record_stop">停止して保存</string>
+    <string name="web_capture_failed">動画を読み込めません。再生を開始してからもう一度お試しください。</string>
+    <string name="web_direct_failed">一括ダウンロードはできません。再生しながら保存してください。</string>
+    <string name="web_import">字幕ファイルを読み込む</string>
+    <string name="web_reuse">サイトの字幕を使う</string>
+    <string name="web_audio">再生中の音声から字幕を生成</string>
+    <string name="web_audio_note">通常速度で再生してください。翻訳には字幕の設定を使用します。</string>
+    <string name="web_full_download">動画全体をダウンロード</string>
+    <string name="web_save_busy">動画を保存中…</string>
 </resources>

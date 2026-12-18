@@ -45,6 +45,17 @@ struct BrowserView: View {
         .overlay { WebCaptions(page: page) }
         .ignoresSafeArea(.container)
       if expanded { WebOrientation(page: page) }
+      if let capture = page.capture {
+        VStack {
+          Button {
+            if capture.recording { capture.end(save: true) }
+            else { sheet = .videos }
+          } label: {
+            Text(capture.recording ? AppLanguage.text("Stop and save") : AppLanguage.text("Saving video…"))
+          }.buttonStyle(.borderedProminent)
+          Spacer()
+        }
+      }
       if page.failed {
         VStack(spacing: 12) {
           Text("Unable to load page")

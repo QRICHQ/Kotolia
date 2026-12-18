@@ -27,6 +27,7 @@ internal fun WebVideoDialog(
     downloading: String?,
     control: (String, Float?) -> Unit,
     open: (link: String, play: Boolean) -> Unit,
+    actions: @Composable () -> Unit,
     close: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -79,6 +80,7 @@ internal fun WebVideoDialog(
                         }
                     }
                 }
+                item { actions() }
                 if (info.optBoolean("error")) item { Text(stringResource(R.string.script_failure)) }
                 item {
                     Text(stringResource(when {

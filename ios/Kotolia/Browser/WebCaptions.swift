@@ -48,8 +48,9 @@ struct WebCaptions: View {
     recent = ""
     expires = .distantPast
     guard !source.isEmpty else { return }
+    let player = store.selected?.n("browserMedia") == 1 ? "webPlayer" : "inline"
     while !Task.isCancelled {
-      let result = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.inline')]?.frame()")
+      let result = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.\(player)')]?.frame()")
       guard !Task.isCancelled, store.webCaptionSource == source else { return }
       guard let row = result as? Record, row.s("source") == source else { store.close(); return }
       if store.webLive, let previous = store.previousWebRun, previous != store.studio.s("run"),
@@ -61,7 +62,7 @@ struct WebCaptions: View {
       frame = row
       store.playbackDuration = row.n("duration")
       store.playbackPosition(store.id, row.n("time"))
-      if row.n("playing") == 1 { store.recordPlayback(store.id) }
+      if player == "inline", row.n("playing") == 1 { store.recordPlayback(store.id) }
       store.followPlayback(store.id, playing: row.n("playing") == 1)
       try? await Task.sleep(for: .milliseconds(180))
     }

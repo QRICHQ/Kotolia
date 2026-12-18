@@ -251,6 +251,13 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.statusBarsPadding())) {
             AndroidView({ web }, Modifier.fillMaxSize())
             WebCaptions(store, media, web)
+            if (media.capture != null) {
+                TextButton({
+                    if (media.recording) media.capture?.end(true) else showVideo = true
+                }, Modifier.align(Alignment.TopEnd).statusBarsPadding(), colors = ButtonDefaults.filledTonalButtonColors()) {
+                    Text(stringResource(if (media.recording) R.string.web_record_stop else R.string.web_save_busy))
+                }
+            }
             if (expanded) WebOrientation(store, media)
         }
         if (!expanded) BrowserChrome(
@@ -337,6 +344,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             showVideo = false
             media.open(web, link, title, play)
         },
+        actions = { WebCaptureActions(store, media, web) { showVideo = false } },
         close = { showVideo = false },
     )
     saving?.let { entry ->

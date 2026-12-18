@@ -654,4 +654,15 @@
     <string name="app_release_open_failed">Could not open GitHub.</string>
     <string name="app_about">About Kotolia</string>
     <string name="app_project">GitHub repository</string>
+    <string name="web_record">Save while playing</string>
+    <string name="web_record_note">Only the part you play will be saved. Keep this page open and stop saving here.</string>
+    <string name="web_record_stop">Stop and save</string>
+    <string name="web_capture_failed">Cannot read this video. Start playback and try again.</string>
+    <string name="web_direct_failed">Full download unavailable. Try Save while playing.</string>
+    <string name="web_import">Import subtitle file</string>
+    <string name="web_reuse">Use website captions</string>
+    <string name="web_audio">Generate from playing audio</string>
+    <string name="web_audio_note">Play the video at normal speed. Translation follows your subtitle settings.</string>
+    <string name="web_full_download">Download full video</string>
+    <string name="web_save_busy">Saving video…</string>
 </resources>

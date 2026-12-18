@@ -1,10 +1,14 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 struct BrowserVideos: View {
   @ObservedObject var page: BrowserPage
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.dismiss) private var dismiss
+
+  @State private var picking = false
+  @State private var pending = ""
 
   private var activeSource: URL? { page.activeVideo }
   private var sources: [URL] {
@@ -16,6 +20,7 @@ struct BrowserVideos: View {
     NavigationStack {
       List {
         if page.info.n("player") == 1 { controls }
+        if !page.info.s("webSource").isEmpty && page.info.n("blocked") == 0 { captureActions }
         if page.info.n("error") == 1 { Text("The script failed. Using built-in detection.") }
         let subtitles = page.info.list("subtitles")
         if !subtitles.isEmpty && page.info.n("blocked") == 0 {
@@ -52,7 +57,53 @@ struct BrowserVideos: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
       .task { await page.scan() }
-    }.presentationDetents([.medium, .large])
+    }
+    .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
+      guard let file = try? result.get() else { return }
+      page.attach(store, source: pending) {
+        try await Task.detached {
+          let access = file.startAccessingSecurityScopedResource()
+          defer { if access { file.stopAccessingSecurityScopedResource() } }
+          let input = try FileHandle(forReadingFrom: file)
+          defer { try? input.close() }
+          let data = try input.read(upToCount: 8388609) ?? Data()
+          guard data.count <= 8388608 else { throw Problem(AppLanguage.text("Subtitle file is too large")) }
+          guard let text = String(data: data, encoding: .utf8) else {
+            throw Problem(AppLanguage.text("This subtitle track is unavailable."))
+          }
+          return text
+        }.value
+      }
+      dismiss()
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  @ViewBuilder private var captureActions: some View {
+    let source = page.info.s("webSource")
+    Section {
+      if !store.webCaptionSource.isEmpty {
+        Button("Stop") { store.close(); dismiss() }
+      } else {
+        Button("Import subtitle file") { pending = source; picking = true }
+        Button("Use website captions") {
+          page.attach(store, source: source) { try await WebCapture(page.web,source,"text").subtitles() }
+          dismiss()
+        }
+        Button("Generate from playing audio") { page.attach(store, source: source); dismiss() }
+      }
+    } footer: { Text("Play the video at normal speed. Translation follows your subtitle settings.") }
+    Section {
+      if let capture = page.capture {
+        if capture.recording { Button("Stop and save") { capture.end(save: true); dismiss() } }
+        else { Button("Cancel") { page.captureTask?.cancel(); dismiss() } }
+      } else {
+        if activeSource == nil {
+          Button("Download full video") { page.savePlayback(store, recording: false); dismiss() }
+        }
+        Button("Save while playing") { page.savePlayback(store, recording: true); dismiss() }
+      }
+    } footer: { Text("Only the part you play will be saved. Keep this page open and stop saving here.") }
   }
 
   private var controls: some View {

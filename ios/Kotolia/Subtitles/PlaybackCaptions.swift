@@ -64,7 +64,7 @@ extension LibraryStore {
         store.followPlayback(store.id, playing: false)
       }
     } else {
-      if !webCaptionSource.isEmpty { close(); return }
+      if !webCaptionSource.isEmpty && (webLive || timeline.rows.isEmpty) { close(); return }
       playbackCaptions.declinedOffer = true
       // Existing on-device recognition remains usable after declining a translation download.
       if studio.s("playbackAction") == "watch", playbackRequirements().isEmpty {

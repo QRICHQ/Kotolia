@@ -61,6 +61,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         get() = prefs.getString(TranslationBackend.key, null)?.takeIf { it in translationDevices }
             ?: translationDevices.keys.first()
     var state by mutableStateOf(JSONObject())
+    var webAudio: com.siulyn.kotolia.browser.WebCapture? = null
     val webLive get() = selected?.optBoolean("webLive") == true
     var previousWebRun by mutableStateOf<String?>(null)
     val webCaptionSource get() = selected?.s("webCaptionSource").orEmpty()
@@ -266,6 +267,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun close() {
+        webAudio?.end()
+        webAudio = null
         streamCache?.worker?.cancel()
         streamCache = null
         cloud.cancel()

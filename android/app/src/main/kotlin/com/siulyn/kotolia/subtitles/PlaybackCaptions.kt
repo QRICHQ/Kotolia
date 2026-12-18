@@ -73,7 +73,7 @@ internal class PlaybackCaptions {
         val missing = offer
         offer = emptyList()
         if (accept && missing.isNotEmpty()) startPlaybackTask(missing)
-        else if (!accept && webCaptionSource.isNotEmpty()) close()
+        else if (!accept && webCaptionSource.isNotEmpty() && (webLive || timeline.rows.isEmpty())) close()
     }
 
     private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {

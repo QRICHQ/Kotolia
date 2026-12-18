@@ -14,6 +14,9 @@ import org.json.JSONObject
 internal class WebMedia(private val store: LibraryStore) {
     private val scanner = store.app.assets.open("media.js").bufferedReader().use { it.readText() }
     private val inline = store.app.assets.open("inline.js").bufferedReader().use { it.readText() }
+    var capture by mutableStateOf<WebCapture?>(null)
+    var recording by mutableStateOf(false)
+    var transfer: kotlinx.coroutines.Job? = null
     var prompt by mutableStateOf("")
     private var addedSource = ""
     private var addedID = ""
@@ -29,6 +32,8 @@ internal class WebMedia(private val store: LibraryStore) {
     val found get() = links.isNotEmpty() || info.optBoolean("player") || info.list("subtitles").isNotEmpty()
 
     fun reset() {
+        transfer?.cancel()
+        capture = null
         generation++
         prompt = ""
         if (store.webCaptionSource.isNotEmpty()) store.close()
@@ -94,8 +99,10 @@ internal class WebMedia(private val store: LibraryStore) {
                     val intent = result.optJSONObject("inlineIntent")
                     val source = result.s("source")
                     if (source != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
-                    if (store.webCaptionSource.isNotEmpty() && (blocked || store.webCaptionSource != source ||
-                            !result.optBoolean("inlineControls"))) store.close()
+                    val matches = if (store.selected?.optBoolean("browserMedia") == true)
+                        result.s("webSource") == store.webCaptionSource
+                    else store.webCaptionSource == source && result.optBoolean("inlineControls")
+                    if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
                     if (!blocked && intent != null && intent.s("ticket") == ticket && intent.s("source") == source &&
                         source in links && store.prefs.getBoolean("inlinePlayer", true)) {
                         val name = intent.s("name")
