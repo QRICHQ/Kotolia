@@ -26,7 +26,8 @@ import kotlin.math.abs
 
 @Composable
 internal fun PlayerSurface(
-    session: PlaybackSession, options: PlayerOptions, captions: List<String>, pictures: List<com.siulyn.kotolia.core.RowData>, hasText: Boolean, status: String, modifier: Modifier,
+    session: PlaybackSession, options: PlayerOptions, captions: List<String>, pictures: List<com.siulyn.kotolia.core.RowData>,
+    hasSubtitles: Boolean, status: String, modifier: Modifier, onBack: () -> Unit, onCaptions: () -> Unit,
 ) {
     val player = session.player
     var controls by remember { mutableStateOf(true) }
@@ -61,8 +62,8 @@ internal fun PlayerSurface(
         onDispose { player.removeListener(listener) }
     }
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(visible, playing, interaction, sliding, accessibility, options.directionMenu) {
-        if (visible && playing && !sliding && !options.directionMenu) {
+    LaunchedEffect(visible, playing, interaction, sliding, accessibility) {
+        if (visible && playing && !sliding) {
             delay(accessibility?.calculateRecommendedTimeoutMillis(3200L, true, true, true) ?: 3200L)
             controls = false
         }
@@ -78,7 +79,7 @@ internal fun PlayerSurface(
         },
         contentAlignment = Alignment.Center,
     ) {
-        PlayerVideo(player, options, playing, rate, hasText || pictures.isNotEmpty())
+        PlayerVideo(player, options, playing, rate, hasSubtitles)
         PlayerGestures(
             player, available, options.swipeToSeek, playing, holding,
             { holding = it }, { preview = it }, { controls = !controls }, ::togglePlay, ::seek,
@@ -86,9 +87,12 @@ internal fun PlayerSurface(
         if (visible) Box(Modifier.matchParentSize().background(
             Brush.verticalGradient(listOf(Color.Black.copy(.75f), Color.Transparent, Color.Black.copy(.8f)))
         ))
-        if (pictures.isEmpty()) SubtitleOverlay(options, captions, visible, status.isNotEmpty())
-        else if (options.mode != "hidden") com.siulyn.kotolia.subtitles.PictureOverlay(pictures, session.position)
-        if (visible) PlayerControls(session, options, status, playing, ::togglePlay, ::seek, ::interact) { sliding = it }
+        if (preview == null) {
+            if (pictures.isEmpty()) SubtitleOverlay(options, captions, visible, status.isNotEmpty())
+            else if (options.mode != "hidden") com.siulyn.kotolia.subtitles.PictureOverlay(pictures, session.position)
+        }
+        if (visible) PlayerControls(session, options, status, playing, hasSubtitles, onBack, onCaptions,
+            ::togglePlay, ::seek, ::interact) { sliding = it }
         val target = preview
         if (available && (holding || target != null)) {
             val message = if (target == null) speedLabel(rate) + "  " +
@@ -100,7 +104,7 @@ internal fun PlayerSurface(
                     .padding(horizontal = 10.dp, vertical = 6.dp).testTag("player.preview"),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (target != null) SeekFrame(session, target.target)
+                if (target != null) SeekFrame(session, options, target.target)
                 Text(message, color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }

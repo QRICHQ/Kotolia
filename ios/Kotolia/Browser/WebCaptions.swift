@@ -4,6 +4,7 @@ import WebKit
 // The web page supplies timing and geometry only. Keep transcript text in SwiftUI.
 struct WebCaptions: View {
   @ObservedObject var page: BrowserPage
+  let insets: EdgeInsets
   @EnvironmentObject private var store: LibraryStore
   @State private var recent = ""
   @State private var expires = Date.distantPast
@@ -68,11 +69,6 @@ struct WebCaptions: View {
     }
   }
 
-  private func value(_ key: String) -> CGFloat {
-    let n = (frame[key] as? NSNumber)?.doubleValue ?? 0
-    return n.isFinite ? CGFloat(min(5,max(-5,n))) : 0
-  }
-
   private var caption: String {
     if store.webLive {
       guard frame.n("playing") == 1, expires > Date(), let last = store.timeline.rows.last else { return "" }
@@ -87,16 +83,17 @@ struct WebCaptions: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let bottom = value("y") + value("height") - value("bar")
-      if !store.webCaptionSource.isEmpty, frame.n("hide") == 0, (0...1).contains(bottom),
-         value("width") > 0, !caption.isEmpty {
+      let layout = WebVideoLayout(frame, size: geometry.size, insets: insets)
+      let bottom = layout.rect.maxY - layout.bar
+      if !store.webCaptionSource.isEmpty, frame.n("hide") == 0, (0...geometry.size.height).contains(bottom),
+         layout.rect.width > 0, !caption.isEmpty {
         Text(caption).font(.system(size: 15)).foregroundStyle(.white)
           .multilineTextAlignment(.center).lineLimit(4)
           .padding(.horizontal, 7).padding(.vertical, 3)
           .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 6))
           .padding(8)
-          .frame(width: geometry.size.width * value("width"), height: geometry.size.height * bottom, alignment: .bottom)
-          .offset(x: geometry.size.width * value("x"))
+          .frame(width: layout.rect.width, height: bottom, alignment: .bottom)
+          .offset(x: layout.rect.minX)
       }
     }
     .allowsHitTesting(false)

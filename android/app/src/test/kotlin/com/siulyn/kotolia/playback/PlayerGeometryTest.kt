@@ -1,11 +1,37 @@
 package com.siulyn.kotolia.playback
 
+import android.content.SharedPreferences
 import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.downloads.downloadableExtension
+import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test
 
 class PlayerGeometryTest {
+    @Test fun rotationIsTemporaryAndOnlySettingsChooseTheNextFullscreenDirection() {
+        val values = mutableMapOf<String, Any>()
+        val prefs = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
+            when (method.name) {
+                "getBoolean", "getString", "getFloat" -> values[args[0]] ?: args[1]
+                else -> error("Unexpected preference access: " + method.name)
+            }
+        } as SharedPreferences
+        assertEquals(ScreenDirection.Video, ScreenDirection.saved(prefs))
+        values["autoRotateFullscreen"] = false
+        assertEquals(ScreenDirection.System, ScreenDirection.saved(prefs))
+        for (setting in ScreenDirection.entries) {
+            values[ScreenDirection.KEY] = setting.id
+            val options = PlayerOptions(prefs, 3f, initialFullscreen = true)
+            assertEquals(setting, options.direction)
+            options.direction = ScreenDirection.rotated(isLandscape = false)
+            assertEquals(ScreenDirection.Landscape, options.direction)
+            options.direction = ScreenDirection.rotated(isLandscape = true)
+            assertEquals(ScreenDirection.Portrait, options.direction)
+            options.exitFullscreen()
+            assertEquals(setting, options.direction)
+        }
+    }
+
     @Test fun playbackBufferLeavesHeapForOtherScreens() {
         assertEquals(8 shl 20, playbackBufferBytes(64L shl 20))
         assertEquals(24 shl 20, playbackBufferBytes(256L shl 20))

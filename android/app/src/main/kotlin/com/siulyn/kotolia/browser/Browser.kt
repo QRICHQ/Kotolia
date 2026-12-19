@@ -250,6 +250,10 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         if (expanded || fullscreen != null) com.siulyn.kotolia.playback.ImmersiveSystemBars()
         Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.statusBarsPadding())) {
             AndroidView({ web }, Modifier.fillMaxSize())
+            val layer = media.info.optInt("layerID")
+            if (layer > 0 && media.info.optBoolean("inlineControls") && !media.blocked) {
+                key(layer) { WebPlayerControls(media, web, layer) }
+            }
             WebCaptions(store, media, web)
             if (media.capture != null) {
                 TextButton({
@@ -311,6 +315,11 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             },
         )
         fullscreen?.let { view -> AndroidView({ view }, Modifier.fillMaxSize().background(Color.Black)) }
+    }
+    media.settings?.let { settings ->
+        key(settings.optInt("id")) {
+            WebPlaybackSettings(settings) { action, value -> media.configure(web, settings, action, value) }
+        }
     }
     if (switcher) TabSwitcher(tabs) { switcher = false }
     linkMenu?.let { href ->

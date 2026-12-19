@@ -9,7 +9,7 @@ final class ViewingFlowTests: XCTestCase {
     continueAfterFailure = false
     app.launchArguments = [
       "-viewingTest", "-AppleLanguages", "(\(language))", "-appLanguage", language,
-      "-theme", dark ? "dark" : "light", "-autoPlayback", "NO", "-autoTranslate", movie == nil ? "YES" : "NO",
+      "-theme", dark ? "dark" : "light", "-autoTranslate", movie == nil ? "YES" : "NO",
       "-subtitleMode", "bilingual", "-target", "zh-CN"
     ] + arguments
     app.launchEnvironment["KOTOLIA_TEST_MOVIE"] = movie
@@ -135,14 +135,53 @@ final class ViewingFlowTests: XCTestCase {
     save("invalid-address-en")
   }
 
-  func testPlaybackHistoryAndFilmPolicy() async throws {
-    start(language: "en", movie: try await TestMovie.make())
-    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
-    tap(item("subtitles.more"))
-    tap(app.buttons["Subtitle settings for this video"].firstMatch)
-    XCTAssertTrue(app.buttons["Use global setting (currently off)"].firstMatch.waitForExistence(timeout: 4))
-    tap(app.buttons["Always off"].firstMatch)
-    save("film-policy")
+  func testDirectFullscreenRotationOnlyLastsUntilExit() async throws {
+    start(language: "en", movie: try await TestMovie.make(),
+          arguments: ["-movieWithoutSubtitles", "-fullscreenDirection", "video"])
+    let cover = item("library.featuredCover")
+    let rotate = item("player.orientation")
+    tap(cover)
+    XCTAssertTrue(rotate.waitForExistence(timeout: 8))
+    tap(item("player.playPause"))
+    func waitForLandscape(_ landscape: Bool) {
+      let expected = NSPredicate { [self] _, _ in
+        (self.app.frame.width > self.app.frame.height) == landscape
+      }
+      let ready = XCTNSPredicateExpectation(predicate: expected, object: app)
+      XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 6), .completed)
+    }
+    waitForLandscape(true)
+    tap(rotate)
+    waitForLandscape(false)
+    tap(item("player.fullscreen"))
+    tap(cover)
+    XCTAssertTrue(rotate.waitForExistence(timeout: 8))
+    waitForLandscape(true)
+  }
+
+  func testUncaptionedMovieStartsFullscreenWithoutGeneration() async throws {
+    start(language: "en", movie: try await TestMovie.make(),
+          arguments: ["-movieWithoutSubtitles", "-autoPlayback", "YES"])
+    tap(item("library.featuredCover"))
+    let full = item("player.fullscreen")
+    XCTAssertTrue(full.waitForExistence(timeout: 8))
+    XCTAssertEqual(full.label, "Back")
+    tap(item("player.playPause"))
+    XCTAssertFalse(item("subtitles.generate").exists)
+    XCTAssertFalse(app.alerts.firstMatch.exists)
+    let cc = item("player.captions")
+    XCTAssertEqual(cc.label, "Create subtitles")
+    tap(cc)
+    let prompt = app.alerts.firstMatch
+    XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+    XCTAssertTrue(prompt.buttons["Import SRT"].exists)
+    XCTAssertTrue(prompt.buttons["Download and start"].exists || prompt.buttons["Start"].exists)
+    tap(prompt.buttons["Cancel"])
+    XCTAssertEqual(cc.label, "Create subtitles")
+    XCTAssertFalse(item("subtitles.generate").exists)
+    tap(full)
+    XCTAssertTrue(item("library.featuredCover").waitForExistence(timeout: 5))
+    XCTAssertFalse(item("player.surface").exists)
   }
 
   func testPlaybackHistoryList() {
@@ -437,6 +476,13 @@ final class ViewingFlowTests: XCTestCase {
     }
     tap(pause)
     XCTAssertTrue(item("player.timeline").waitForExistence(timeout: 5))
+    let cc = item("player.captions")
+    XCTAssertEqual(cc.label, "Hide subtitles")
+    tap(cc)
+    XCTAssertEqual(cc.label, "Show subtitles")
+    tap(cc)
+    XCTAssertEqual(cc.label, "Hide subtitles")
+    XCTAssertFalse(app.alerts.firstMatch.exists)
     let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.32))
     let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.32))
     let timeline = item("player.timeline")

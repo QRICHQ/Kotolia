@@ -59,9 +59,6 @@ final class LibraryStore: ObservableObject {
   var playbackHistory: [Record] {
     playableMedia.filter { $0.n("playedOrder") > 0 }.sorted { $0.n("playedOrder") > $1.n("playedOrder") }
   }
-  var captionPolicy: String {
-    playableMedia.first { $0.identifier == id }?.s("captionPolicy") ?? "inherit"
-  }
   private var recorded = false
   func recordPlayback(_ key: String) {
     guard !recorded, key == id else { return }
@@ -70,10 +67,6 @@ final class LibraryStore: ObservableObject {
   }
   @Published private(set) var generating = false
 
-  var autoPlayback: Bool {
-    let prefs = UserDefaults.standard
-    return prefs.object(forKey: "autoPlayback") == nil || prefs.bool(forKey: "autoPlayback")
-  }
   var autoTranslate: Bool { SubtitlePreferences().autoTranslate }
   var canAutoTranslate: Bool {
     autoTranslate && studio.n("translationPaused") == 0

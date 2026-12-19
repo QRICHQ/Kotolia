@@ -94,7 +94,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val playableMedia get() = media + state.list("streams")
     val playbackHistory get() = playableMedia.filter { it.optLong("playedOrder") > 0 }
         .sortedByDescending { it.optLong("playedOrder") }
-    val captionPolicy get() = playableMedia.firstOrNull { it.s("id") == id }?.s("captionPolicy") ?: "inherit"
     private var recorded = false
     fun recordPlayback(key: String) {
         if (recorded || key != id) return
@@ -104,7 +103,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var generating by mutableStateOf(false)
         private set
 
-    val autoPlayback get() = prefs.getBoolean("autoPlayback", true)
     val autoTranslate get() = prefs.getBoolean("autoTranslate", true)
     private var following = false
 

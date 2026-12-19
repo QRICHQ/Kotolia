@@ -2,23 +2,25 @@ package com.siulyn.kotolia.library
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -34,6 +36,7 @@ import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.CollectionChoice
 import com.siulyn.kotolia.shared.KotoliaLogo
+import com.siulyn.kotolia.shared.LocalDockInset
 
 @Composable
 internal fun LibrarySpotlight(
@@ -48,13 +51,13 @@ internal fun LibrarySpotlight(
     }
     val ordered = remember(grid, sort) { grid.orderedVideos(sort) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val height = minOf(maxWidth * .84f, maxOf(190.dp, maxHeight * .42f))
+        val height = minOf(maxWidth * .84f, maxOf(190.dp, (maxHeight - LocalDockInset.current) * .42f))
         val minimum = if (LocalDensity.current.fontScale > 1.5f) 272.dp else 150.dp
         val columns = ((maxWidth - 20.dp) / minimum).toInt().coerceIn(1, 5)
         val fullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns), modifier = Modifier.fillMaxSize(), state = shelf,
-            contentPadding = PaddingValues(bottom = 20.dp),
+            contentPadding = PaddingValues(bottom = LocalDockInset.current + 12.dp),
         ) {
             item("spotlight", span = fullRow) {
                 FeaturedVideo(store, contents, pager, height, actions, episodes, move, remove)
@@ -77,12 +80,12 @@ internal fun LibrarySpotlight(
                 }
             }
             itemsIndexed(ordered, key = { _, item -> item.collectionId }) { index, item ->
-                Box(Modifier.shelfInsets(index, columns)) {
+                Box(Modifier.animateItem().shelfInsets(index, columns)) {
                     ShelfCard(store, grid, item, episodes, move, remove)
                 }
             }
             itemsIndexed(grid.emptySeries, key = { _, item -> item.s("id") }) { index, item ->
-                Box(Modifier.shelfInsets(index + ordered.size, columns)) {
+                Box(Modifier.animateItem().shelfInsets(index + ordered.size, columns)) {
                     EmptySeriesCard(store, item, aspectRatio = 1.6f) { episodes(item.s("id")) }
                 }
             }
@@ -135,25 +138,31 @@ private fun FeaturedVideo(
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 actions()
             }
-            if (items.size > 1) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(items.size) { index ->
-                    Box(Modifier.size(6.dp).background(colors.onSurface.copy(
-                        alpha = if (pager.currentPage == index) 1f else .3f), CircleShape))
+            if (items.size > 1) Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)
+                .size(width = 14.dp * items.size, height = 6.dp)) {
+                val step = size.width / items.size
+                fun point(index: Float) = Offset((index + .5f) * step, center.y)
+                repeat(items.size) {
+                    drawCircle(colors.onSurface.copy(alpha = .25f), size.height / 2, point(it.toFloat()))
                 }
+                val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, items.lastIndex.toFloat())
+                val stretch = .5f - kotlin.math.abs(position % 1f - .5f)
+                if (stretch == 0f) drawCircle(colors.onSurface, size.height / 2, point(position))
+                else drawLine(colors.onSurface, point(position - stretch), point(position + stretch),
+                    strokeWidth = size.height, cap = StrokeCap.Round)
             }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Row(Modifier.widthIn(max = 760.dp).padding(start = 16.dp, top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(video.displayTitle, Modifier.semantics { heading() }, style = type.headlineMedium,
-                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (video.isEpisode) Text(stringResource(R.string.library_episode, video.optInt("episode", 1)),
-                            style = type.bodyMedium, color = colors.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(video.displayTitle, Modifier.weight(1f, fill = false).semantics { heading() },
+                            style = type.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (video.optInt("tracks") > 0) Icon(Icons.Rounded.ClosedCaption, stringResource(R.string.subtitles),
-                            Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            Modifier.size(19.dp), tint = colors.onSurfaceVariant)
                     }
+                    if (video.isEpisode) Text(stringResource(R.string.library_episode, video.optInt("episode", 1)),
+                        style = type.bodyMedium, color = colors.onSurfaceVariant)
                 }
                 FavoriteButton(store, video)
                 if (video.isEpisode) IconButton({ episodes(video.collectionId) }) {

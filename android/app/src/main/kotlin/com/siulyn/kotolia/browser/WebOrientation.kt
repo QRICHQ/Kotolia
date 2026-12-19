@@ -10,7 +10,7 @@ import com.siulyn.kotolia.playback.*
 internal fun WebOrientation(media: WebMedia) {
     val activity = LocalActivity.current ?: return
     val rotation = media.rotation
-    val choice = ScreenDirection.entries.getOrNull(rotation?.optInt("direction") ?: 0) ?: ScreenDirection.System
+    val choice = ScreenDirection.fromId(rotation?.optString("direction")) ?: ScreenDirection.System
     val locked = rotation?.optInt("locked") == 1
     val original = remember(activity) { activity.requestedOrientation }
     val available = playerFold() == null && !remember(LocalConfiguration.current) { activity.isInMultiWindowMode }

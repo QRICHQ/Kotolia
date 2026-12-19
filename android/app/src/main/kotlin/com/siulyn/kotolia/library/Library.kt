@@ -94,8 +94,10 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     }
     LaunchedEffect(selected, active == null) { if (active == null) selected = null }
     if (active != null) {
-        SeriesDetail(store, active, { selected = null }, { removeId = it })
-    } else Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(bottom = LocalDockInset.current)) {
+            SeriesDetail(store, active, { selected = null }, { removeId = it })
+        }
+    } else Column(Modifier.fillMaxSize().padding(bottom = if (home) 0.dp else LocalDockInset.current)) {
         val actions: @Composable () -> Unit = {
             if (media.isNotEmpty()) LibraryAction(Icons.Outlined.Search, R.string.search_videos) { searching = true }
             if (home) LibraryAction(Icons.Outlined.Folder, R.string.manage_library) { browsing = true }

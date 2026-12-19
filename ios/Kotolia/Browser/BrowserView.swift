@@ -42,7 +42,12 @@ struct BrowserView: View {
       let insets = UIEdgeInsets(top: safeArea.top, left: safeArea.leading,
                                 bottom: safeArea.bottom, right: safeArea.trailing)
       WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, viewportInsets: expanded ? .zero : insets)
-        .overlay { WebCaptions(page: page) }
+        .overlay {
+          if page.info.n("inlineControls") == 1 && page.info.n("layerID") > 0 {
+            WebPlayerControls(page: page, id: page.info.n("layerID"), insets: safeArea).id(page.info.n("layerID"))
+          }
+        }
+        .overlay { WebCaptions(page: page, insets: safeArea) }
         .ignoresSafeArea(.container)
       if expanded { WebOrientation(page: page) }
       if let capture = page.capture {
@@ -97,6 +102,17 @@ struct BrowserView: View {
         if !Task.isCancelled { await page.scan() }
       }
     }
+    .overlay {
+      PlaybackSettingsPanel(presented: page.playbackMenu != nil, close: {
+        if let menu = page.playbackMenu { page.inlineCommand("configure", id: menu.id, action: "close") }
+      }) { EmptyView() } content: {
+        if let menu = page.playbackMenu {
+          WebPlaybackSettings(menu: menu) { action, value in
+            page.inlineCommand("configure", id: menu.id, action: action, value: value)
+          }.id(menu.id)
+        }
+      }
+    }
     .sheet(item: $sheet) { selection in
       switch selection {
       case .history:
@@ -123,5 +139,30 @@ struct BrowserView: View {
         }
       }
     }
+  }
+}
+
+// WebKit measures vertical fractions against the unobscured visual viewport.
+// Resolve both axes at the same CSS scale, independent of the floating toolbar.
+struct WebVideoLayout {
+  let rect: CGRect
+  let bar: CGFloat
+
+  init(_ frame: Record, size: CGSize, insets: EdgeInsets) {
+    func value(_ key: String) -> CGFloat {
+      let number = (frame[key] as? NSNumber)?.doubleValue ?? 0
+      return number.isFinite ? CGFloat(min(10, max(-10, number))) : 0
+    }
+    if frame.n("expanded") == 1 {
+      rect = CGRect(origin: .zero, size: size)
+      bar = size.height * value("bar") + insets.bottom
+      return
+    }
+    let width = max(0, size.width - insets.leading - insets.trailing)
+    let height = width * value("viewportAspect")
+    let w = width * value("width"), h = height * value("height")
+    rect = CGRect(x: insets.leading + width * value("x"), y: insets.top + height * value("y"),
+                  width: max(0, w), height: max(0, h))
+    bar = height * value("bar")
   }
 }

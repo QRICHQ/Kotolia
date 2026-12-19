@@ -12,8 +12,7 @@ struct WebOrientation: View {
   private func rejected() { store.note = AppLanguage.text("Rotation is managed by the system in this window.") }
 
   private var choice: ScreenDirection {
-    let index = page.rotation?.n("direction") ?? 0
-    return ScreenDirection.allCases.indices.contains(index) ? ScreenDirection.allCases[index] : .system
+    ScreenDirection(rawValue: page.rotation?.s("direction") ?? "") ?? .system
   }
   private var locked: Bool { page.rotation?.n("locked") == 1 }
 

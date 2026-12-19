@@ -221,7 +221,7 @@
         return {source:this.key, time:Math.round(clock(player).currentTime*1000),
           duration:Number.isFinite(clock(player).duration)?Math.round(clock(player).duration*1000):0,
           playing:player.paused?0:1,needsBuffer:needsBuffer(player),
-          x:(r.left-(v?.offsetLeft||0))/w,y:(r.top-(v?.offsetTop||0))/h,width:r.width/w,height:r.height/h,
+          x:(r.left-(v?.offsetLeft||0))/w,y:(r.top-(v?.offsetTop||0))/h,width:r.width/w,height:r.height/h,viewportAspect:h/w,
           hide:r.width<1 || r.height<1?1:0,bar:42/h};
       }
     };

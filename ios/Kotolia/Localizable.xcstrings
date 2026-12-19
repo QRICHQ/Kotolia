@@ -1220,29 +1220,6 @@
         }
       }
     },
-    "Automatic captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatic captions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动生成"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動生成"
-          }
-        }
-      }
-    },
     "Video scripts and browsing history": {
       "extractionState": "manual",
       "localizations": {
@@ -2734,29 +2711,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "字幕を生成"
-          }
-        }
-      }
-    },
-    "Create subtitles during playback": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create subtitles during playback"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "播放时自动生成字幕"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再生中に字幕を自動生成"
           }
         }
       }
@@ -4716,144 +4670,6 @@
         }
       }
     },
-    "Subtitle settings for this video": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Subtitle settings for this video"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本片字幕设置"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この動画の字幕設定"
-          }
-        }
-      }
-    },
-    "Generate subtitles automatically for this video": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generate subtitles automatically for this video"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "播放本片时自动生成字幕"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この動画の再生時に字幕を自動生成"
-          }
-        }
-      }
-    },
-    "Use global setting (currently on)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use global setting (currently on)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用全局设置（当前开启）"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全体設定に従う（現在オン）"
-          }
-        }
-      }
-    },
-    "Use global setting (currently off)": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use global setting (currently off)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用全局设置（当前关闭）"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全体設定に従う（現在オフ）"
-          }
-        }
-      }
-    },
-    "Always on": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always on"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "始终开启"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "常にオン"
-          }
-        }
-      }
-    },
-    "Always off": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always off"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "始终关闭"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "常にオフ"
-          }
-        }
-      }
-    },
     "Stop generating subtitles?": {
       "extractionState": "manual",
       "localizations": {
@@ -4873,52 +4689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "字幕の生成を停止しますか？"
-          }
-        }
-      }
-    },
-    "Stop this time only": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop this time only"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅本次停止"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今回だけ停止"
-          }
-        }
-      }
-    },
-    "Stop and disable automatic generation for this video": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop and disable automatic generation for this video"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本片不再自动生成"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この動画では今後自動生成しない"
           }
         }
       }
@@ -6901,29 +6671,6 @@
         }
       }
     },
-    "Play in Kotolia to generate subtitles automatically.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play in Kotolia to generate subtitles automatically."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Kotolia 播放可自动生成字幕。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kotoliaで再生すると字幕を自動生成できます。"
-          }
-        }
-      }
-    },
     "Play or pause": {
       "extractionState": "manual",
       "localizations": {
@@ -8167,25 +7914,48 @@
         }
       }
     },
-    "Starts at the playhead. Manually created or imported subtitles can also be translated automatically. Streaming uses extra data.": {
+    "This video has no subtitles. Create them from the audio?": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starts at the playhead. Manually created or imported subtitles can also be translated automatically. Streaming uses extra data."
+            "value": "This video has no subtitles. Create them from the audio?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从播放位置继续。手动生成或导入字幕也可自动翻译。在线识别会增加流量。"
+            "value": "该视频暂无字幕，要根据视频中的语音生成字幕吗？"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再生位置から開始します。手動で生成・読み込みした字幕も自動翻訳できます。オンライン認識では追加の通信が発生します。"
+            "value": "この動画には字幕がありません。音声から字幕を作成しますか？"
+          }
+        }
+      }
+    },
+    "Videos without subtitles open in full screen. Tap CC to create or import subtitles. Existing and new subtitles can be translated automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos without subtitles open in full screen. Tap CC to create or import subtitles. Existing and new subtitles can be translated automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无字幕视频默认全屏播放。点播放器上方的 CC 可生成或导入字幕。已有字幕和新字幕都可自动翻译。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕のない動画は全画面で開きます。上部の CC をタップすると字幕を作成または読み込めます。既存の字幕も新しい字幕も自動翻訳できます。"
           }
         }
       }
@@ -10260,25 +10030,25 @@
         }
       }
     },
-    "Auto-rotate in full screen": {
+    "Full-screen orientation": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto-rotate in full screen"
+            "value": "Full-screen orientation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全屏时自动旋转"
+            "value": "全屏方向"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フルスクリーンで自動回転"
+            "value": "全画面時の向き"
           }
         }
       }
@@ -13163,25 +12933,25 @@
         }
       }
     },
-    "Screen orientation": {
+    "Rotate screen": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Screen orientation"
+            "value": "Rotate screen"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕方向"
+            "value": "旋转屏幕"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面の向き"
+            "value": "画面を回転"
           }
         }
       }

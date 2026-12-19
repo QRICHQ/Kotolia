@@ -84,6 +84,41 @@ final class PlayerInteractionTests: XCTestCase {
     XCTAssertLessThanOrEqual(fitted.measuredHeight, fitted.frame.height)
   }
 
+  func testFullscreenDirectionDefaultsToVideoAndPreservesExplicitPreferences() throws {
+    let suite = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    XCTAssertEqual(ScreenDirection.saved(in: defaults), .video)
+    defaults.set(true, forKey: "autoRotateFullscreen")
+    XCTAssertEqual(ScreenDirection.saved(in: defaults), .video)
+    defaults.set(false, forKey: "autoRotateFullscreen")
+    XCTAssertEqual(ScreenDirection.saved(in: defaults), .system)
+    for choice in ScreenDirection.allCases {
+      defaults.set(choice.rawValue, forKey: ScreenDirection.key)
+      XCTAssertEqual(ScreenDirection.saved(in: defaults), choice)
+    }
+    XCTAssertEqual(ScreenDirection.rotated(from: .portrait), .landscape)
+    XCTAssertEqual(ScreenDirection.rotated(from: .landscapeRight), .portrait)
+    XCTAssertNil(ScreenDirection.rotated(from: .unknown))
+  }
+
+  @MainActor
+  func testDirectFullscreenWaitsForWindowAndCancelsPendingRotationOnExit() {
+    let playback = PlaybackOrientation()
+    let video = CGSize(width: 1920, height: 1080)
+    playback.enterFullscreen(defaultDirection: .video, video: .zero)
+    XCTAssertEqual(playback.pending, .video)
+    playback.applyPending(video: video)
+    XCTAssertEqual(playback.pending, .video)
+    playback.leave(restore: true)
+    XCTAssertNil(playback.pending)
+    playback.enterFullscreen(defaultDirection: .portrait, video: .zero)
+    XCTAssertEqual(playback.pending, .portrait)
+    playback.leave(restore: false)
+    playback.enterFullscreen(defaultDirection: .system, video: video)
+    XCTAssertNil(playback.pending)
+  }
+
   func testExplicitOrientationOverridesTheMovieAspect() {
     let video = CGSize(width: 1920, height: 1080)
     XCTAssertNil(ScreenDirection.system.mask(for: video))

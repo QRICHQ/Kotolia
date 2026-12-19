@@ -5,7 +5,7 @@ import SwiftUI
 // Keep the fullscreen session when changing episodes, while replacing the player and timeline.
 struct PlaybackHost: View {
   let media: Record
-  @State private var fullscreen = false
+  @State private var fullscreenChoice: Bool?
   @StateObject private var orientation = PlaybackOrientation()
 
   private var title: String {
@@ -15,7 +15,7 @@ struct PlaybackHost: View {
 
   var body: some View {
     NavigationStack {
-      PlaybackView(media: media, fullscreen: $fullscreen, orientation: orientation)
+      PlaybackView(media: media, fullscreenChoice: $fullscreenChoice, orientation: orientation)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
@@ -39,10 +39,19 @@ struct PlaybackView: View {
   @State private var lastSave = 0
   @State private var cursor = SubtitleCursor()
   @State private var options = PlaybackOptions()
-  @Binding var fullscreen: Bool
-  @State private var waitingForSize = false
+  @Binding var fullscreenChoice: Bool?
+  @State private var initialFullscreen: Bool?
+  private var fullscreen: Bool { fullscreenChoice ?? initialFullscreen ?? (media.n("tracks") == 0) }
+  private var loaded: Bool { store.studio["rows"] != nil }
+  private var hasSubtitles: Bool {
+    !store.timeline.rows.isEmpty || !store.pictureCues.isEmpty || (!loaded && media.n("tracks") > 0)
+  }
+  @State private var generationPrompt = false
+  private func resolveOpeningLayout() {
+    guard loaded, initialFullscreen == nil else { return }
+    initialFullscreen = !hasSubtitles
+  }
   @ObservedObject var orientation: PlaybackOrientation
-  @AppStorage("autoRotateFullscreen") private var autoRotate = false
   @AppStorage("autoPlayNext") private var autoPlayNext = true
   @State private var edit: EditItem?
   private let clock = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
@@ -51,9 +60,6 @@ struct PlaybackView: View {
       (player.currentItem?.status == .readyToPlay && player.currentItem?.duration.isIndefinite == true))
   }
   var online: Bool { media.s("kind") == "online_stream" }
-  private var showStudio: Bool {
-    !online || (!media.s("preview").isEmpty && store.saving?.endpoint == media.s("preview")) || store.media.contains { $0.identifier == media.identifier }
-  }
   var url: URL? {
     if !media.s("waitingForCache").isEmpty { return nil }
     if online { return try? webURL(media.s("preview").isEmpty ? media.s("url") : media.s("preview")) }
@@ -99,13 +105,21 @@ struct PlaybackView: View {
     let seekable = !online || player.currentItem?.seekableTimeRanges.isEmpty == false
     return PlayerSurface(fast: fast, time: time, duration: duration,
                          caption: caption, seekable: seekable, divided: divided,
-                         options: $options, fullscreen: $fullscreen, orientation: orientation, seek: seek)
+                         options: $options, fullscreen: Binding(get: { fullscreen }, set: { fullscreenChoice = $0 }),
+                         orientation: orientation, seek: seek, hasSubtitles: hasSubtitles,
+                         back: back, requestCaptions: requestCaptions)
+  }
+
+  private func requestCaptions() {
+    if store.captionActive || store.playbackDownload != nil { fullscreenChoice = false }
+    else if store.hasActiveTask { store.note = AppLanguage.text("Wait for the current task to finish.") }
+    else { generationPrompt = true }
   }
 
   private func back() {
     if options.drawer { options.drawer = false }
     else if options.adjustingBox { options.adjustingBox = false }
-    else if fullscreen { fullscreen = false }
+    else if fullscreen && hasSubtitles { fullscreenChoice = false }
     else { store.close() }
   }
 
@@ -114,14 +128,9 @@ struct PlaybackView: View {
     return false
   }
 
-  private func requestOrientation() {
-    guard fullscreen, orientation.direction == .video, !orientation.locked else {
-      waitingForSize = false
-      return
-    }
-    let size = player.currentItem?.presentationSize ?? .zero
-    waitingForSize = size.width <= 0 || size.height <= 0
-    if !waitingForSize { orientation.choose(.video, video: size) }
+  private func enterFullscreen() {
+    orientation.enterFullscreen(defaultDirection: ScreenDirection.saved(),
+                                video: player.currentItem?.presentationSize ?? .zero)
   }
 
   private var subtitles: some View {
@@ -159,14 +168,14 @@ struct PlaybackView: View {
       // and transcription session belong to this screen, not either pane.
       ArrangementView {
         picture(divided: true)
-          .overlay { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) }
+          .overlay { drawer }
       } secondary: {
         subtitles
           .environment(\.colorScheme, fullscreen ? .dark : colorScheme)
       }
       .arrangementViewStyle(.split)
       .background(fullscreen ? Color.black : Color(uiColor: .systemBackground))
-    } else if fullscreen || !showStudio {
+    } else if fullscreen {
       picture()
     } else {
       // The system split style can collapse the second pane at compact
@@ -181,28 +190,27 @@ struct PlaybackView: View {
     }
   }
 
+  private var drawer: some View {
+    PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) {
+      fullscreenChoice = false
+    }
+  }
+
   var body: some View {
     GeometryReader { frame in
-      let divided = showStudio && isDivided(frame)
+      let divided = isDivided(frame)
       panes(frame, divided: divided)
         .overlay {
-          if !divided { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) }
+          if !divided { drawer }
         }
-        .onChange(of: fullscreen) { active in
-          waitingForSize = false
-          if active && !divided {
-            if autoRotate {
-              let size = player.currentItem?.presentationSize ?? .zero
-              orientation.choose(.video, video: size)
-              waitingForSize = size.width <= 0 || size.height <= 0
-            }
-          } else { orientation.leave(restore: !divided) }
+        .onAppear {
+          resolveOpeningLayout()
+          if fullscreen && !divided { enterFullscreen() }
         }
-        .onChange(of: divided) { divided in
-          if divided {
-            waitingForSize = false
-            orientation.leave(restore: false)
-          }
+        .onChange(of: loaded) { _ in resolveOpeningLayout() }
+        .onChange(of: fullscreen && !divided) { active in
+          if active { enterFullscreen() }
+          else { orientation.leave(restore: !divided) }
         }
     }
     .background(PlaybackWindow(orientation: orientation))
@@ -216,6 +224,10 @@ struct PlaybackView: View {
       }
     }
     .accessibilityAction(.escape) { back() }
+    .modifier(PlayerCaptionPrompt(presented: $generationPrompt, mode: $options.mode, media: media, time: time))
+    .onChange(of: hasSubtitles) { available in
+      if available { generationPrompt = false }
+    }
     .toolbar(fullscreen ? .hidden : .visible, for: .navigationBar)
     .statusBarHidden(fullscreen)
     .alert("Download offline subtitle models?", isPresented: Binding(
@@ -243,7 +255,7 @@ struct PlaybackView: View {
       playerItem.add(AVPlayerItemVideoOutput(pixelBufferAttributes: nil))
       fast.stop(sync: false)
       player.replaceCurrentItem(with: playerItem)
-      if fullscreen && orientation.direction == .video { waitingForSize = true }
+      if fullscreen && orientation.direction == .video { enterFullscreen() }
       let start = time > 0 ? time : media.n("position")
       if start > 0 && !live && !store.webLive { seek(start) }
       fast.play(options.speed, store: store)
@@ -259,8 +271,8 @@ struct PlaybackView: View {
     }
     .onReceive(clock) { _ in
       if fast.active.timeControlStatus == .playing { store.recordPlayback(media.identifier) }
-      if waitingForSize {
-        requestOrientation()
+      if fullscreen && orientation.pending != nil {
+        orientation.applyPending(video: player.currentItem?.presentationSize ?? .zero)
       }
       let seconds = fast.seconds
       let length = player.currentItem?.duration.seconds ?? 0

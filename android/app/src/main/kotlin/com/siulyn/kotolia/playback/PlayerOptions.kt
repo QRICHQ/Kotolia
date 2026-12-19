@@ -7,14 +7,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.edit
 import com.siulyn.kotolia.app.LibraryStore
 
-internal enum class ScreenDirection { System, Video, Landscape, Portrait }
+internal enum class ScreenDirection(val id: String) {
+    Video("video"), System("system"), Landscape("landscape"), Portrait("portrait");
+
+    companion object {
+        const val KEY = "fullscreenDirection"
+
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+
+        fun saved(prefs: SharedPreferences) =
+            fromId(prefs.getString(KEY, null)) ?: if (prefs.getBoolean("autoRotateFullscreen", true)) Video else System
+
+        fun rotated(isLandscape: Boolean) = if (isLandscape) Portrait else Landscape
+    }
+}
 internal enum class VideoFit { Fit, Fill, Stretch, Widescreen, Standard }
 
 /** Playback-only overrides are scoped to this media. Hold speed, caption size and placement are preferences. */
 @Stable
-internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float) {
+internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float, initialFullscreen: Boolean = false) {
     var texture = java.lang.ref.WeakReference<android.view.TextureView>(null)
-    var fullscreen by mutableStateOf(false)
+    var defaultFullscreen by mutableStateOf(initialFullscreen)
+    var fullscreenChoice by mutableStateOf<Boolean?>(null)
+    var fullscreen: Boolean
+        get() = fullscreenChoice ?: defaultFullscreen
+        set(value) { fullscreenChoice = value }
     var rotationLocked by mutableStateOf(false)
     var drawer by mutableStateOf(false)
     var adjusting by mutableStateOf(false)
@@ -22,19 +39,9 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float) 
     var zoom by mutableFloatStateOf(1f)
     var speed by mutableFloatStateOf(1f)
     var muted by mutableStateOf(false)
-    private val defaultDirection get() = if (prefs.getBoolean("autoRotateFullscreen", false))
-        ScreenDirection.Video else ScreenDirection.System
-    var direction by mutableStateOf(defaultDirection)
-    fun chooseDirection(choice: ScreenDirection) {
-        direction = choice
-        if (choice == ScreenDirection.Video || choice == ScreenDirection.System) {
-            prefs.edit { putBoolean("autoRotateFullscreen", choice == ScreenDirection.Video) }
-        }
-    }
-
+    var direction by mutableStateOf(ScreenDirection.saved(prefs))
     var priorOrientation: Int? = null
     var rotationAvailable by mutableStateOf(false)
-    var directionMenu by mutableStateOf(false)
     val swipeToSeek = prefs.getBoolean("swipeToSeek", true)
     var mode by mutableStateOf(prefs.getString("subtitleMode", "bilingual") ?: "bilingual")
         private set
@@ -91,8 +98,7 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float) 
 
     fun exitFullscreen() {
         priorOrientation = null
-        direction = defaultDirection
-        directionMenu = false
+        direction = ScreenDirection.saved(prefs)
         rotationLocked = false
         fullscreen = false
     }
@@ -102,11 +108,12 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float) 
 internal fun rememberPlayerOptions(store: LibraryStore): PlayerOptions =
     rememberSaveable(saver = listSaver(
         save = { options: PlayerOptions ->
-            with(options) { listOf(fullscreen, rotationLocked, fit.name, zoom, speed, muted, mode, lastMode, direction.name) }
+            with(options) { listOf(fullscreen, rotationLocked, fit.name, zoom, speed, muted, mode, lastMode, direction.name,
+                fullscreenChoice != null) }
         },
         restore = { saved ->
-            PlayerOptions(store.prefs, store.holdSpeed).apply {
-                fullscreen = saved[0] as Boolean
+            PlayerOptions(store.prefs, store.holdSpeed, saved[0] as Boolean).apply {
+                if (saved.getOrNull(9) != false) fullscreenChoice = saved[0] as Boolean
                 rotationLocked = saved[1] as Boolean
                 fit = VideoFit.valueOf(saved[2] as String)
                 zoom = saved[3] as Float
@@ -117,4 +124,4 @@ internal fun rememberPlayerOptions(store: LibraryStore): PlayerOptions =
                 saved.getOrNull(8)?.let { direction = ScreenDirection.valueOf(it as String) }
             }
         },
-    )) { PlayerOptions(store.prefs, store.holdSpeed) }
+    )) { PlayerOptions(store.prefs, store.holdSpeed, store.selected?.optInt("tracks") == 0) }
