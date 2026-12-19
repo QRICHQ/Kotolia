@@ -127,6 +127,13 @@
     <string name="add_favorite_hint">从视频的更多菜单选择「收藏」即可加入这里。</string>
     <string name="no_favorites_yet">还没有收藏</string>
     <string name="folder_is_empty">文件夹为空</string>
+    <string name="video_library">片库</string>
+    <string name="manage_library">管理片库</string>
+    <string name="library_recently_added">最近添加</string>
+    <string name="library_recently_played">最近播放</string>
+    <string name="library_by_title">按标题</string>
+    <string name="filter_library">筛选片库</string>
+    <string name="library_sort">排序方式</string>
     <string name="view_all_videos">查看全部视频</string>
     <string name="no_unfiled_videos">没有未分类的视频</string>
     <string name="move_to_folder_hint">从视频的更多菜单选择「移动到文件夹」。</string>

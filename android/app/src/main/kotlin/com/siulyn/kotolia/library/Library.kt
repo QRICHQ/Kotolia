@@ -3,7 +3,10 @@ package com.siulyn.kotolia.library
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Search
@@ -47,7 +50,13 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     var creating by rememberSaveable { mutableStateOf(false) }
     val folder = store.libraryFolder
     val current = folders.find { it.s("id") == folder }
-    val contents = remember(media, folder, series) { LibraryContents(media, folder, "", series) }
+    val all = remember(media, series) { LibraryContents(media, "all", "", series) }
+    val contents = if (folder == "all") all else remember(media, folder, series) {
+        LibraryContents(media, folder, "", series)
+    }
+    // Keep both scroll positions while the series screen replaces the library.
+    val shelf = rememberLazyGridState()
+    val pager = rememberPagerState { all.featured.size }
     val empty = media.isEmpty() && series.isEmpty() && folders.isEmpty()
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -62,11 +71,20 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
         { FolderActions({ editId = folder }, { deleteFolder = true }) }
     }
     fun choose(id: String) {
+        if (id != store.libraryFolder && shelf.firstVisibleItemIndex > 0) shelf.requestScrollToItem(0)
         store.libraryFolder = id
         list.requestScrollToItem(0)
         if (id == "all") filters.requestScrollToItem(0)
     }
 
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val home = !browsing && media.isNotEmpty()
+    val canGoHome = !home && media.isNotEmpty()
+    fun goHome() {
+        choose("all")
+        browsing = false
+    }
+    BackHandler(canGoHome || folder != "all") { goHome() }
     val active = series.find { it.s("id") == selected }
     BackHandler(selected != null) { selected = null }
     if (searching) LibrarySearch(store, media) { searching = false }
@@ -78,21 +96,24 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     if (active != null) {
         SeriesDetail(store, active, { selected = null }, { removeId = it })
     } else Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(horizontal = 16.dp)) {
-            PageHeader(stringResource(R.string.library)) {
-                if (media.isNotEmpty()) LibraryAction(Icons.Outlined.Search, R.string.search_videos) { searching = true }
-                Box {
-                    LibraryAction(Icons.Outlined.Add, R.string.series_add_menu) { adding = true }
-                    DropdownMenu(adding, { adding = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
-                            leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
-                        DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
-                            leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
-                        DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { adding = false; editId = "" },
-                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) })
-                    }
+        val actions: @Composable () -> Unit = {
+            if (media.isNotEmpty()) LibraryAction(Icons.Outlined.Search, R.string.search_videos) { searching = true }
+            if (home) LibraryAction(Icons.Outlined.Folder, R.string.manage_library) { browsing = true }
+            Box {
+                LibraryAction(Icons.Outlined.Add, R.string.series_add_menu) { adding = true }
+                DropdownMenu(adding, { adding = false }) {
+                    DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
+                        leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
+                        leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { adding = false; editId = "" },
+                        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) })
                 }
             }
+        }
+        if (!home) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (canGoHome) LibraryAction(Icons.AutoMirrored.Rounded.ArrowBack, R.string.back, ::goHome)
+            PageHeader(stringResource(R.string.library), actions)
         }
         if (empty) {
             Home(open) { store.tab = 0 }
@@ -121,6 +142,11 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
             }
             Row {
                 if (split) CollectionFilters(choices, folder, ::choose, contents.counts, side = true, folderActions = options)
+                if (home) {
+                    LibrarySpotlight(store, all, contents, shelf, pager, choices, ::choose, actions,
+                        episodes = { selected = it }, move = { moveId = it }, remove = { removeId = it })
+                    return@Row
+                }
                 if (contents.isEmpty) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (!split) Box(Modifier.padding(horizontal = 16.dp)) { filterBar() }

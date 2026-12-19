@@ -433,6 +433,7 @@ def run(root, real=False):
     call('forgetPlayback', id=key)
     call('favorite', id=key)
     saved = next(m for m in call('state')['media'] if m['id'] == key)
+    assert saved['addedOrder'] == stream['addedOrder'] > 0
     assert saved['favorite'] and not saved['playedOrder'] and saved['captionPolicy'] == 'off'
     call('played', id=key)
     call('clearPlayback')

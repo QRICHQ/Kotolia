@@ -36,12 +36,13 @@ private val covers = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
 private val frames = Dispatchers.IO.limitedParallelism(2)
 
 @Composable
-internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier = Modifier.size(92.dp, 58.dp)) {
+internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier = Modifier.size(92.dp, 58.dp),
+                        featured: Boolean = false) {
     val path = item.s("path")
     val reference = item.s("reference")
     val context = LocalContext.current
     val id = item.s("id")
-    val key = "$id:$path:$reference:${store.coverRevision}"
+    val key = "$id:$path:$reference:${store.coverRevision}:$featured"
     val frame by produceState(covers.get(key), key) {
         value = covers.get(key)
         if (value != null) return@produceState
@@ -62,10 +63,11 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
                     val length = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
                     val timestamp = runCatching { File(store.root, "covers/$id.time").readText().toLong() }.getOrNull()
                     val at = timestamp?.coerceIn(0, length)?.times(1000) ?: (length * 100).coerceAtMost(30_000_000L)
+                    val width = if (featured) 960 else 320
                     val frame = if (Build.VERSION.SDK_INT >= 27)
-                        reader.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
+                        reader.getScaledFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, width, if (featured) 960 else 180)
                     else reader.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let {
-                        it.scale(320, (320L * it.height / it.width).toInt().coerceIn(1, 480))
+                        it.scale(width, (width.toLong() * it.height / it.width).toInt().coerceIn(1, width * 2))
                     }
                     frame?.also { covers.put(key, it) }
                 } finally { reader.release() }
@@ -74,7 +76,7 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
     }
     val hue = (item.collectionId.hashCode() and 0xffff) % 360f
     val gradient = Brush.linearGradient(listOf(Color.hsv(hue, .46f, .56f), Color.hsv((hue + 32f) % 360f, .66f, .28f)))
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(gradient),
+    Box(modifier.clip(RoundedCornerShape(if (featured) 0.dp else 12.dp)).background(gradient),
         contentAlignment = Alignment.Center) {
         val image = frame
         if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -86,7 +88,7 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
 }
 
 @Composable
-internal fun SeriesArtwork(store: LibraryStore, id: String, modifier: Modifier) {
+internal fun SeriesArtwork(store: LibraryStore, id: String, modifier: Modifier, featured: Boolean = false) {
     if (id !in store.seriesArtwork) return
     val key = "$id:${store.coverRevision}"
     val image by produceState(covers.get(key), key) {
@@ -95,5 +97,5 @@ internal fun SeriesArtwork(store: LibraryStore, id: String, modifier: Modifier) 
                 ?.also { covers.put(key, it) }
         }
     }
-    image?.let { Image(it.asImageBitmap(), null, modifier.clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop) }
+    image?.let { Image(it.asImageBitmap(), null, modifier.clip(RoundedCornerShape(if (featured) 0.dp else 14.dp)), contentScale = ContentScale.Crop) }
 }

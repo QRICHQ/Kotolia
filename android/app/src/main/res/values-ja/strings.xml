@@ -127,6 +127,13 @@
     <string name="add_favorite_hint">動画のメニューから「お気に入りに追加」を選んでください。</string>
     <string name="no_favorites_yet">お気に入りはまだありません</string>
     <string name="folder_is_empty">このフォルダは空です</string>
+    <string name="video_library">ビデオライブラリ</string>
+    <string name="manage_library">ライブラリを管理</string>
+    <string name="library_recently_added">追加日順</string>
+    <string name="library_recently_played">最近再生した順</string>
+    <string name="library_by_title">タイトル順</string>
+    <string name="filter_library">ライブラリを絞り込む</string>
+    <string name="library_sort">並べ替え</string>
     <string name="view_all_videos">すべての動画を表示</string>
     <string name="no_unfiled_videos">未分類の動画はありません</string>
     <string name="move_to_folder_hint">動画のメニューから「フォルダに移動」を選んでください。</string>

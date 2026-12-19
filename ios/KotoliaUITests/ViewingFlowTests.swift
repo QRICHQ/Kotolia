@@ -59,6 +59,28 @@ final class ViewingFlowTests: XCTestCase {
     }
   }
 
+  func testLibrarySpotlightAndCatalog() async throws {
+    start(language: "en", movie: try await TestMovie.make())
+    let cover = item("library.featuredCover")
+    XCTAssertTrue(cover.waitForExistence(timeout: 8))
+    XCTAssertFalse(app.sliders.firstMatch.exists)
+    XCTAssertFalse(app.buttons["Play"].firstMatch.exists)
+    XCTAssertTrue(item("library.shelfCover").exists)
+    tap(item("library.sort"))
+    tap(app.buttons["By title"].firstMatch)
+    tap(item("library.scope"))
+    tap(app.buttons["Favorites"].firstMatch)
+    XCTAssertTrue(app.staticTexts["No favorites yet"].waitForExistence(timeout: 5))
+    tap(app.buttons["View all videos"].firstMatch)
+    XCTAssertTrue(item("library.shelfCover").waitForExistence(timeout: 5))
+    tap(item("library.catalog"))
+    tap(item("library.filter.favorites"))
+    XCTAssertTrue(item("library.showAll").waitForExistence(timeout: 5))
+    tap(item("library.home"))
+    tap(cover)
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+  }
+
   func testTopLevelModels() {
     start()
     XCTAssertTrue(item("library.openVideo").waitForExistence(timeout: 8))

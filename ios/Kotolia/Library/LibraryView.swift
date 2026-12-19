@@ -7,6 +7,7 @@ struct LibraryView: View {
   @State private var creatingSeries = false
   @State private var adding: Record?
   @State private var searching = false
+  @State private var browsing = false
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.dynamicTypeSize) private var typeSize
   let openBrowser: () -> Void
@@ -27,29 +28,52 @@ struct LibraryView: View {
 
   var body: some View {
     let contents = LibraryContents(store.media, folder: folder, search: "", series: series)
+    let home = !browsing && !store.media.isEmpty
     NavigationStack {
       AdaptivePanes {
-        videoList(contents, filters: hasFilters)
+        videoList(contents, filters: hasFilters, home: home)
       } primary: {
         folderList(contents.counts)
       } secondary: {
-        videoList(contents, filters: false)
+        videoList(contents, filters: false, home: home)
       }
-      .navigationTitle("Library")
+      .navigationTitle(home ? "" : "Library")
+      .navigationBarTitleDisplayMode(home ? .inline : .automatic)
+      .toolbarBackground(home ? .hidden : .automatic, for: .navigationBar)
       .toolbar {
-        if !store.media.isEmpty {
-          Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
-          .accessibilityIdentifier("library.search")
+        if home {
+          if #available(iOS 26, *) {
+            ToolbarItem(placement: .navigationBarLeading) { brand }
+              .sharedBackgroundVisibility(.hidden)
+          } else {
+            ToolbarItem(placement: .navigationBarLeading) { brand }
+          }
+        } else if !store.media.isEmpty {
+          ToolbarItem(placement: .navigationBarLeading) {
+            Button { folder = "all"; browsing = false } label: {
+              Label("Back", systemImage: "chevron.backward")
+            }.accessibilityIdentifier("library.home")
+          }
         }
-        Menu {
-          Button { picking = true } label: { Label("Import video", systemImage: "film") }
-            .accessibilityIdentifier("library.import")
-          Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
-            .accessibilityIdentifier("library.newSeries")
-          Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
-        } label: {
-          Label("Add to library", systemImage: "plus")
-        }.accessibilityIdentifier("library.add")
+        ToolbarItemGroup(placement: .navigationBarTrailing) {
+          if !store.media.isEmpty {
+            Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
+              .accessibilityIdentifier("library.search")
+          }
+          if home {
+            Button { browsing = true } label: { Label("Manage library", systemImage: "folder") }
+              .accessibilityIdentifier("library.catalog")
+          }
+          Menu {
+            Button { picking = true } label: { Label("Import video", systemImage: "film") }
+              .accessibilityIdentifier("library.import")
+            Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
+              .accessibilityIdentifier("library.newSeries")
+            Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
+          } label: {
+            Label("Add to library", systemImage: "plus")
+          }.accessibilityIdentifier("library.add")
+        }
       }
       .navigationDestination(isPresented: Binding(
         get: { selected != nil }, set: { if !$0 { selected = nil } }
@@ -122,6 +146,13 @@ struct LibraryView: View {
     }
   }
 
+  private var brand: some View {
+    HStack(spacing: 4) {
+      KotoliaLogo(height: 36)
+      Text(verbatim: "Kotolia").font(.title3.bold()).dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }.fixedSize().accessibilityLabel("Library")
+  }
+
   private func editFolder(_ item: Record? = nil, filing: String? = nil) {
     folderID = item?.identifier ?? ""
     name = item?.s("title") ?? ""
@@ -129,7 +160,19 @@ struct LibraryView: View {
     editingFolder = true
   }
 
-  private func videoList(_ contents: LibraryContents, filters: Bool) -> some View {
+  @ViewBuilder private func videoList(_ contents: LibraryContents, filters: Bool, home: Bool) -> some View {
+    if home {
+      let all = folder == "all" ? contents : LibraryContents(store.media, folder: "all", search: "", series: series)
+      LibrarySpotlight(contents: all, folder: $folder, folders: folders, grid: contents,
+                       episodes: { selected = $0 }) { item, style in
+        card(item, all, style: style)
+      }
+    } else {
+      catalog(contents, filters: filters)
+    }
+  }
+
+  private func catalog(_ contents: LibraryContents, filters: Bool) -> some View {
     GeometryReader { proxy in
       VStack(spacing: 0) {
         if filters {
@@ -155,7 +198,7 @@ struct LibraryView: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 12) {
               ForEach(contents.inProgress, id: \.collectionID) { item in
-                card(item, contents, resume: true)
+                card(item, contents, style: .resume)
                   .frame(width: min(352, max(1, width - 32) * (contents.inProgress.count == 1 ? 1 : 0.8)))
               }
             }.padding(.horizontal, 16)
@@ -172,7 +215,7 @@ struct LibraryView: View {
               EmptySeriesCard(show: show) { selected = show.identifier }
             }
             ForEach(contents.videos, id: \.collectionID) { item in
-              card(item, contents, resume: false)
+              card(item, contents, style: .grid)
             }
           }.padding(.horizontal, 16)
         }
@@ -182,9 +225,9 @@ struct LibraryView: View {
     .id(folder)
   }
 
-  private func card(_ item: Record, _ contents: LibraryContents, resume: Bool) -> some View {
+  private func card(_ item: Record, _ contents: LibraryContents, style: LibraryVideoRow.Style) -> some View {
     LibraryVideoRow(item: item, cover: contents.cover(for: item),
-                    count: contents.episodes[item.collectionID]?.count ?? 1, resume: resume,
+                    count: contents.episodes[item.collectionID]?.count ?? 1, style: style,
                     episodes: { selected = item.collectionID }, add: { adding = item },
                     move: { moving = item }, remove: { removing = item })
   }

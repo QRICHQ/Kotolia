@@ -128,6 +128,13 @@
     <string name="add_favorite_hint">Choose Add to favorites in a video’s menu.</string>
     <string name="no_favorites_yet">No favorites yet</string>
     <string name="folder_is_empty">This folder is empty</string>
+    <string name="video_library">Video library</string>
+    <string name="manage_library">Manage library</string>
+    <string name="library_recently_added">Recently added</string>
+    <string name="library_recently_played">Recently played</string>
+    <string name="library_by_title">By title</string>
+    <string name="filter_library">Filter library</string>
+    <string name="library_sort">Sort by</string>
     <string name="view_all_videos">View all videos</string>
     <string name="no_unfiled_videos">No unfiled videos</string>
     <string name="move_to_folder_hint">Choose Move to folder in a video’s menu.</string>

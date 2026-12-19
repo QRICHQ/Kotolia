@@ -67,10 +67,13 @@ internal fun LibraryVideoRow(store: LibraryStore, video: RowData, remove: () -> 
 }
 
 @Composable
-internal fun VideoMenu(store: LibraryStore, video: RowData, move: (() -> Unit)? = null, remove: (() -> Unit)? = null) {
+internal fun VideoMenu(
+    store: LibraryStore, video: RowData, move: (() -> Unit)? = null, remove: (() -> Unit)? = null,
+    expanded: MutableState<Boolean> = remember(video.s("id")) { mutableStateOf(false) },
+) {
     val favorite = video.optInt("favorite") == 1
     val title = video.s("title")
-    var menu by remember { mutableStateOf(false) }
+    var menu by expanded
     var renumber by remember { mutableStateOf<Boolean?>(null) }
     val id = video.s("id")
     val chooseCover = rememberCoverPicker(store, id)
