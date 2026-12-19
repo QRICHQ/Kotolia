@@ -19,7 +19,7 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
       <style>body{margin:0;height:3000px}main{position:relative;margin-top:230px}
       video{display:block;width:100%;height:220px}</style>
       <main><video controls preload="none" src="movie.mp4"></video></main>`);
-    const ui = {ticket:"test", hold:3, generate:"Generate", stop:"Stop", exit:"Exit", apply:"Apply",play:"Play", rate:"Speed", position:"Position", download:"Download",back:"Back",forward:"Forward",
+    const ui = {ticket:"test",orientation:"Rotate",directions:["System","Video","Landscape","Portrait"],lock:"Lock",unlock:"Unlock", hold:3, generate:"Generate", stop:"Stop", exit:"Exit", apply:"Apply",play:"Play", rate:"Speed", position:"Position", download:"Download",back:"Back",forward:"Forward",
       add:"Add to library",savedLabel:"Saved",settings:"Playback settings",close:"Close",zoom:"Zoom",ratio:"Ratio",longRate:"Hold",reset:"Reset",off:"Off",cc:"Subtitles", more:"More",fit:"Fit",fill:"Fill",stretch:"Stretch",empty:"No captions", sound:"Sound", full:"Full"};
     const scan = (enabled=true) => page.evaluate(media+"("+JSON.stringify(enabled?{ui}:{})+","+inline+")");
     const box = () => page.locator("video + div").boundingBox();
@@ -62,6 +62,12 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     await button("Full").click();
     assert.equal((await scan()).expanded,1);
     assert.equal((await box()).height,780);
+    await button("Rotate").click();
+    await button("Portrait").click();
+    await button("Lock").click();
+    assert.deepEqual((await scan()).rotation,{ticket:"test",locked:1,direction:3});
+    assert.equal(await button("Rotate").isDisabled(),true);
+    await button("Unlock").click();
     assert.equal((await box()).y,0);
     await button("More").click();
     await page.getByRole("textbox",{name:"Speed"}).fill("1.8");
@@ -130,6 +136,12 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
       await page.mouse.move(area.x+from,y);
       await page.mouse.down();
       await page.mouse.move(area.x+to,y+dy,{steps:8});
+      if (from===80 && to===275) {
+        const card=await page.locator(".scrub").boundingBox();
+        assert.ok(card.width<200 && Math.abs(card.x+card.width/2-area.x-area.width/2)<1);
+        assert.equal((await scan()).visibleControls,0);
+        assert.match(await page.locator(".scrub span").textContent(),/00:05 +\+00:05/);
+      }
       const before=await video.evaluate(e=>e.currentTime);
       await page.mouse.up();
       return before;
@@ -222,6 +234,29 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     await video.evaluate(e=>Object.defineProperty(e,"mediaKeys",{value:{}}));
     await scan();
     assert.equal(await page.locator("main > div").count(),0);
+    // An MSE video may load a master, a rendition and an unrelated preview.
+    await page.unrouteAll();
+    await page.route("https://example.org/**",route=>route.fulfill({
+      contentType:"text/html",body:'<video preload="none" controls style="width:360px;height:210px"></video>'}));
+    await page.goto("https://example.org/watch");
+    await page.evaluate(()=>{
+      const movie=document.querySelector("video");
+      Object.defineProperty(movie,"currentSrc",{value:"blob:https://example.org/video"});
+      window.manifests=["/master.m3u8"];
+      performance.getEntriesByType=()=>manifests.map(name=>({name}));
+    });
+    assert.equal((await scan()).inlineControls,true);
+    await page.evaluate(()=>{
+      window.firstLayer=document.querySelector("video + div");
+      manifests.push("/rendition.m3u8");
+    });
+    const ambiguous=await scan();
+    assert.equal(ambiguous.inlineControls,true);
+    assert.equal(ambiguous.source,"");
+    assert.ok(await page.evaluate(()=>firstLayer.isConnected && !document.querySelector("video").controls));
+    await page.evaluate(()=>{manifests.length=1});
+    assert.equal((await scan()).source,"https://example.org/master.m3u8");
+    assert.ok(await page.evaluate(()=>firstLayer.isConnected));
     console.log("Inline geometry, controls, trusted clicks, lazy playback and cleanup passed");
   } finally {
     await browser.close();

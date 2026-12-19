@@ -12,6 +12,14 @@ targets:
         buildPhase: resources
       - path: ../native/resources/web/userscripts.js
         buildPhase: resources
+      - path: ../native/build/deps/hls.light.min.js
+        buildPhase: resources
+      - path: ../native/build/deps/hls-license.txt
+        buildPhase: resources
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../native/resources/web/fast-hls.js
+        buildPhase: resources
       - path: ../native/resources/web/inline.js
         buildPhase: resources
       - path: ../native/resources/web/ad-hosts.txt

@@ -90,6 +90,12 @@ for (const value of [0, -1, NaN, 30.01, Infinity]) {
   assert.equal(speed(value).rateError, true);
   assert.equal(player.playbackRate, 30);
 }
+player.currentSrc = base + "/movie.m3u8?quality=best";
+assert.equal(scan({action:"speed",rate:3,apple:true}).rate,3);
+assert.equal(scan({action:"speed",rate:3}).rate,3);
+player.currentSrc = base + "/movie.mp4";
+assert.equal(scan({action:"speed",rate:3,apple:true}).rate,3);
+delete player.currentSrc;
 speed(1.25);
 assert.equal(run("cc").captions,true);
 assert.equal(run("play").playing,true);
@@ -216,3 +222,58 @@ player.mediaKeys = {};
 assert.equal(run("", extension).links.length, 0);
 assert.equal(document.unloaded, 2);
 console.log("Subtitle tracks, source changes and protected page cleanup passed");
+
+// WKWebView replaces native HLS with an MSE blob. Keep the original source
+// identity and progress, including release before the first frame is ready.
+{
+  const source = base + "/movie.m3u8?quality=best";
+  const v = {...element(source), src:source, currentSrc:source, paused:false, tagName:"VIDEO",
+    disableRemotePlayback:false, isConnected:true, getAttribute:name=>name==="src"?source:null,
+    setAttribute(name,value){this[name]=value;}, load(){this.currentSrc=this.src;},
+    addEventListener(name,callback){this[name]=callback;}};
+  const page = {baseURI:base, addEventListener(){}, querySelectorAll:selector=>selector==="video,audio"?[v]:[]};
+  const context = {...scope, location:new URL(base), document:page, window:{ManagedMediaSource:true, addEventListener(){}},
+    setTimeout, clearTimeout, AbortController};
+  const setup = vm.runInNewContext(fs.readFileSync(__dirname+"/../resources/web/fast-hls.js","utf8"), context);
+  let engine;
+  class FakeHls {
+    static Events = {ERROR:"error"};
+    static isSupported(){return true;}
+    constructor(config){engine=this; this.config=config;}
+    on(name,callback){this[name]=callback;}
+    attachMedia(video){video.currentSrc=video.src="blob:local"; video.currentTime=0; video.duration=NaN;}
+    loadSource(value){this.url=value;}
+    destroy(){this.destroyed=true;}
+  }
+  setup(()=>FakeHls);
+  const read = vm.runInNewContext(scanner, context);
+  const change = rate => read({apple:true, action:"speed", rate});
+  const before = read({apple:true});
+  change(1.5);
+  assert.equal(engine, undefined);
+  assert.equal(change(3).rate, 3);
+  assert.equal(engine.config.startPosition,12);
+  assert.equal(engine.url,source);
+  const pending = read({apple:true});
+  assert.equal(pending.source,source);
+  assert.equal(pending.webSource,before.webSource);
+  assert.equal(pending.time,12000);
+  assert.equal(pending.duration,40000);
+  change(1.5);
+  v.currentTime=12;
+  v.duration=40;
+  v.loadeddata();
+  assert.equal(v.playbackRate,1.5);
+  change(3);
+  v.currentTime=19;
+  engine.error(null,{fatal:true});
+  assert.equal(engine.destroyed,true);
+  assert.equal(v.src,source);
+  assert.equal(v.currentTime,19);
+  assert.equal(v.disableRemotePlayback,false);
+  assert.equal(v.paused,false);
+  v.mediaKeys={};
+  const previous=engine;
+  change(3);
+  assert.equal(engine,previous);
+}

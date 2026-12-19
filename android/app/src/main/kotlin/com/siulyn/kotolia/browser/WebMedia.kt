@@ -14,6 +14,11 @@ import org.json.JSONObject
 internal class WebMedia(private val store: LibraryStore) {
     private val scanner = store.app.assets.open("media.js").bufferedReader().use { it.readText() }
     private val inline = store.app.assets.open("inline.js").bufferedReader().use { it.readText() }
+    var rotationAvailable = true
+    val rotation: JSONObject?
+        get() = info.optJSONObject("rotation")?.takeIf {
+            !blocked && info.optInt("expanded") == 1 && info.optBoolean("inlineControls") && it.s("ticket") == ticket
+        }
     var capture by mutableStateOf<WebCapture?>(null)
     var recording by mutableStateOf(false)
     var transfer: kotlinx.coroutines.Job? = null
@@ -59,6 +64,12 @@ internal class WebMedia(private val store: LibraryStore) {
             val cached = store.saving?.takeIf { it.source == source }?.downloaded.orEmpty()
             input.put("ui", obj("captionRanges" to (captions ?: org.json.JSONArray()),
                 "downloaded" to org.json.JSONArray(cached), "ticket" to ticket, "hold" to store.holdSpeed,
+                "android" to true, "rotationAvailable" to rotationAvailable,
+                "defaultDirection" to if (store.prefs.getBoolean("autoRotateFullscreen", false)) 1 else 0,
+                "orientation" to store.message(R.string.screen_orientation),
+                "lock" to store.message(R.string.lock_rotation), "unlock" to store.message(R.string.unlock_rotation),
+                "directions" to org.json.JSONArray(listOf(R.string.orientation_system, R.string.orientation_video,
+                    R.string.orientation_landscape, R.string.orientation_portrait).map { store.message(it) }),
                 "add" to store.message(R.string.save_media), "savedLabel" to store.message(R.string.saved_to_library),
                 "saved" to store.media.any { it.s("url") == info.s("source") && it.s("url").isNotEmpty() ||
                     addedSource == info.s("source") && it.s("id") == addedID },

@@ -29,7 +29,9 @@ import com.siulyn.kotolia.core.s
 import java.io.File
 import kotlinx.coroutines.*
 
-private val covers = LruCache<String, Bitmap>(48)
+private val covers = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+}
 @OptIn(ExperimentalCoroutinesApi::class)
 private val frames = Dispatchers.IO.limitedParallelism(2)
 
@@ -45,7 +47,7 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
         if (value != null) return@produceState
         value = withContext(frames) {
             val saved = File(store.root, "covers/$id.jpg")
-            if (saved.isFile) android.graphics.BitmapFactory.decodeFile(saved.path)?.let {
+            if (saved.isFile) sampled { android.graphics.BitmapFactory.decodeFile(saved.path, it) }?.let {
                 covers.put(key, it)
                 return@withContext it
             }
@@ -89,7 +91,7 @@ internal fun SeriesArtwork(store: LibraryStore, id: String, modifier: Modifier) 
     val key = "$id:${store.coverRevision}"
     val image by produceState(covers.get(key), key) {
         value = covers.get(key) ?: withContext(frames) {
-            android.graphics.BitmapFactory.decodeFile(File(store.root, "covers/$id.jpg").path)
+            sampled { android.graphics.BitmapFactory.decodeFile(File(store.root, "covers/$id.jpg").path, it) }
                 ?.also { covers.put(key, it) }
         }
     }

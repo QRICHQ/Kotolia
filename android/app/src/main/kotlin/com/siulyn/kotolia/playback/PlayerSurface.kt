@@ -94,13 +94,15 @@ internal fun PlayerSurface(
             val message = if (target == null) speedLabel(rate) + "  " +
                 stringResource(if (rate > 1f) R.string.fast_forwarding else R.string.playing)
             else clock(target.target) + "   " + (if (target.delta < 0) "−" else "+") + clock(abs(target.delta))
-            Text(
-                message,
+            Column(
                 Modifier.align(if (holding) Alignment.TopCenter else Alignment.Center)
-                    .padding(12.dp).background(Color.Black.copy(.8f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 8.dp).testTag("player.preview"),
-                color = Color.White, style = MaterialTheme.typography.titleMedium,
-            )
+                    .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp).testTag("player.preview"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (target != null) SeekFrame(session, target.target)
+                Text(message, color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

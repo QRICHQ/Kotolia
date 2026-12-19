@@ -417,7 +417,13 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("player.timeline").waitForExistence(timeout: 5))
     let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.32))
     let end = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.32))
-    let previous = item("player.timeline").value as? String
+    let timeline = item("player.timeline")
+    timeline.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+    let jumped = NSPredicate(format: "value BEGINSWITH '00:4'")
+    let moved = XCTNSPredicateExpectation(predicate: jumped, object: timeline)
+    await fulfillment(of: [moved], timeout: 5)
+    XCTAssertEqual(pause.label, "Play")
+    let previous = timeline.value as? String
     start.press(forDuration: 0.05, thenDragTo: end)
     XCTAssertNotEqual(item("player.timeline").value as? String, previous)
     tap(item("player.fullscreen"))

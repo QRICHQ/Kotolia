@@ -1,6 +1,13 @@
 package com.siulyn.kotolia.playback
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.shadow
+import com.siulyn.kotolia.shared.speedLabel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -36,6 +43,8 @@ internal fun PlayerControls(
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize().testTag("player.controls")) {
             val full = options.fullscreen
+            val showTime = maxWidth >= 314.dp
+            val showSpeed = maxWidth >= 268.dp
             val small = maxWidth < 440.dp
             val canRotate = full && options.rotationAvailable && maxWidth >= 200.dp
             val roomForCaptions = maxWidth >= if (canRotate) 248.dp else 200.dp
@@ -60,7 +69,10 @@ internal fun PlayerControls(
                     Icon(if (captions) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
                         stringResource(if (captions) R.string.hide_subtitles else R.string.show_subtitles))
                 }
-                if (canRotate) DirectionMenu(options, interact)
+                if (canRotate) IconButton({ options.directionMenu = true; interact() },
+                    Modifier.testTag("player.orientation"), enabled = !options.rotationLocked) {
+                    Icon(Icons.Rounded.ScreenRotation, stringResource(R.string.screen_orientation))
+                }
                 if (canRotate) IconButton({
                     options.rotationLocked = !options.rotationLocked
                     interact()
@@ -76,35 +88,61 @@ internal fun PlayerControls(
                 status, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 48.dp, end = 12.dp),
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (!playing && maxWidth >= 264.dp && maxHeight >= 160.dp) {
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (session.seekable) FilledIconButton({ seek(session.position - 10000) },
+                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
+                        Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
+                    }
+                    FilledIconButton(togglePlay, Modifier.size(56.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
+                        Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play), Modifier.size(32.dp))
+                    }
+                    if (session.seekable) FilledIconButton({ seek(session.position + 10000) },
+                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
+                        Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
+                    }
+                }
+            }
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!small && session.seekable) IconButton({ seek(session.position - 10000) }) {
+                if (!small && playing && session.seekable) IconButton({ seek(session.position - 10000) }) {
                     Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
                 }
                 IconButton(togglePlay, Modifier.testTag("player.play")) {
                     Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(30.dp))
                 }
-                if (!small && session.seekable) IconButton({ seek(session.position + 10000) }) {
+                if (!small && playing && session.seekable) IconButton({ seek(session.position + 10000) }) {
                     Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
                 }
-                PlayerTimeline(session, seek, sliding, roomForSound)
+                PlayerTimeline(session, seek, sliding, roomForSound && showTime)
+                if (showSpeed) {
+                    TextButton(onClick = {
+                        val speeds = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
+                        options.speed = speeds[(speeds.indexOf(options.speed) + 1) % speeds.size]
+                        interact()
+                    }, contentPadding = PaddingValues(horizontal = 3.dp), modifier = Modifier.widthIn(min = 48.dp)) {
+                        Text(speedLabel(options.speed), color = Color.White, maxLines = 1)
+                    }
+                }
             }
+            if (canRotate && options.directionMenu) DirectionMenu(options, interact)
         }
     }
 }
 
 @Composable
-internal fun DirectionMenu(options: PlayerOptions, interact: () -> Unit) {
-    Box {
-        IconButton({ options.directionMenu = true; interact() },
-            Modifier.testTag("player.orientation"), enabled = !options.rotationLocked) {
-            Icon(Icons.Rounded.ScreenRotation, stringResource(R.string.screen_orientation),
-                tint = Color.White.copy(alpha = if (options.rotationLocked) .38f else 1f))
-        }
-        DropdownMenu(options.directionMenu, { options.directionMenu = false; interact() }) {
+private fun DirectionMenu(options: PlayerOptions, interact: () -> Unit) {
+    val dismiss = { options.directionMenu = false; interact() }
+    BackHandler(onBack = dismiss)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(.25f)).clickable(onClick = dismiss),
+        contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 224.dp).clip(MaterialTheme.shapes.large)
+            .background(Color(0xF01C1D22)).verticalScroll(rememberScrollState())) {
             ScreenDirection.entries.forEach { direction ->
                 val label = when (direction) {
                     ScreenDirection.System -> R.string.orientation_system
@@ -113,8 +151,8 @@ internal fun DirectionMenu(options: PlayerOptions, interact: () -> Unit) {
                     ScreenDirection.Portrait -> R.string.orientation_portrait
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    trailingIcon = { if (options.direction == direction) Icon(Icons.Rounded.Check, null) },
+                    text = { Text(stringResource(label), color = Color.White) },
+                    trailingIcon = { if (options.direction == direction) Icon(Icons.Rounded.Check, null, tint = Color.White) },
                     onClick = { options.directionMenu = false; options.chooseDirection(direction); interact() },
                 )
             }
@@ -138,6 +176,9 @@ private fun RowScope.PlayerTimeline(
             { sliding(true); dragging = it },
             Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = positionLabel }
                 .testTag("player.timeline"),
+            thumb = {
+                Box(Modifier.size(16.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape))
+            },
             track = {
                 Canvas(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)) {
                     val width = size.width

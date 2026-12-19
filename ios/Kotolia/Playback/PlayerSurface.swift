@@ -1,12 +1,12 @@
 import AVKit
 import SwiftUI
 
-private final class PictureView: UIView {
+final class PictureView: UIView {
   override class var layerClass: AnyClass { AVPlayerLayer.self }
   var video: AVPlayerLayer { layer as! AVPlayerLayer }
 }
 
-private struct Picture: UIViewRepresentable {
+struct Picture: UIViewRepresentable {
   let player: AVPlayer
   let gravity: AVLayerVideoGravity
 
@@ -36,7 +36,8 @@ private extension View {
 }
 
 struct PlayerSurface: View {
-  let player: AVPlayer
+  @ObservedObject var fast: HLSFastPlayback
+  private var player: AVPlayer { fast.player }
   let time: Int
   let duration: Int
   let caption: String
@@ -57,7 +58,9 @@ struct PlayerSurface: View {
   @AppStorage("swipeToSeek") private var swipe = true
   @State private var preview: SeekPreview?
   @AppStorage("holdSpeed") private var storedHoldSpeed = 3.0
-  private var holdSpeed: Double { PlaybackSpeed.hold(storedHoldSpeed) }
+  private var holdSpeed: Double {
+    PlaybackSpeed.hold(storedHoldSpeed)
+  }
   @State private var held = false
   private var accelerating: Bool { held && playing }
   @State private var drag: Double?
@@ -79,10 +82,10 @@ struct PlayerSurface: View {
     revision += 1
   }
   func togglePlay() {
-    if playing { player.pause() }
+    if playing { fast.pause() }
     else {
       if duration > 0 && time >= duration - 100 { seek(0) }
-      player.playImmediately(atRate: Float(speed))
+      fast.play(speed, store: store)
     }
     revision += 1
   }
@@ -98,6 +101,7 @@ struct PlayerSurface: View {
         icon(muted ? AppLanguage.text("Unmute") : AppLanguage.text("Mute"), muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
           options.muted.toggle()
           player.isMuted = muted
+          fast.queue?.isMuted = muted
           revision += 1
         }
         icon(mode == "hidden" ? AppLanguage.text("Show subtitles") : AppLanguage.text("Hide subtitles"),
@@ -129,16 +133,6 @@ struct PlayerSurface: View {
           .accessibilityIdentifier("player.orientation")
           .accessibilityValue(orientation.direction.title)
           .disabled(orientation.locked)
-          .confirmationDialog("Screen orientation", isPresented: $choosingDirection, titleVisibility: .visible) {
-            ForEach(ScreenDirection.allCases, id: \.self) { choice in
-              Button(choice.title) {
-                let size = player.currentItem?.presentationSize ?? .zero
-                let rejected = { store.note = AppLanguage.text("Rotation is managed by the system in this window.") }
-                orientation.select(choice, video: size, rejected: rejected)
-                revision += 1
-              }
-            }
-          }
           icon(orientation.locked ? AppLanguage.text("Unlock rotation") : AppLanguage.text("Lock rotation"),
                orientation.locked ? "lock.rotation" : "lock.open") {
             if !orientation.toggleLock() { store.note = AppLanguage.text("Rotation is managed by the system in this window.") }
@@ -217,18 +211,21 @@ struct PlayerSurface: View {
   private var timeline: some View {
     HStack(spacing: 10) {
       Text(timeLabel(Int(drag ?? Double(time))))
-      Slider(value: Binding(get: { drag ?? Double(min(duration, time)) }, set: { drag = $0 }),
-             in: 0...Double(duration)) { active in
-        if !active {
-          if let drag { seek(Int(drag)) }
-          drag = nil
-          revision += 1
-        }
-      }.accessibilityLabel("Playback progress").accessibilityIdentifier("player.timeline").tint(.white).environment(\.colorScheme, .dark)
+      PlaybackSlider(position: time, duration: duration, drag: $drag) { target in
+        seek(target)
+        revision += 1
+      }.frame(height: 44)
         .background {
-          TimelineView(.periodic(from: .now, by: 0.5)) { _ in coverage }
+          TimelineView(.periodic(from: .now, by: 0.5)) { _ in coverage.padding(.horizontal, 8) }
         }
       Text(timeLabel(duration))
+      Button {
+        let rates = [0.75, 1, 1.25, 1.5, 2, 3]
+        options.speed = rates[((rates.firstIndex(of: speed) ?? -1) + 1) % rates.count]
+        revision += 1
+      } label: {
+        Text(speed.formatted() + "×").frame(minWidth: 36, minHeight: 44).contentShape(Rectangle())
+      }.accessibilityLabel("Playback speed").accessibilityValue(speed.formatted() + "×")
     }.monospacedDigit().font(.caption.weight(.medium)).lineLimit(1)
       .padding(.horizontal, 16).frame(height: 44)
   }
@@ -239,7 +236,7 @@ struct PlayerSurface: View {
       let frame = fit < 3 ? bounds : AVMakeRect(
         aspectRatio: fit == 3 ? CGSize(width: 16, height: 9) : CGSize(width: 4, height: 3),
         insideRect: bounds)
-      Picture(player: player, gravity: gravity)
+      Picture(player: fast.active, gravity: gravity)
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(options.zoom)
         .position(x: frame.midX, y: frame.midY)
@@ -309,10 +306,10 @@ struct PlayerSurface: View {
                     adjusting: $options.adjustingBox)
       }
       if let preview {
-        Text(preview.label).font(.headline.monospacedDigit())
-          .padding(.horizontal, 16).padding(.vertical, 10)
-          .background(.black.opacity(0.8), in: Capsule()).allowsHitTesting(false)
-          .accessibilityIdentifier("player.seekPreview")
+        SeekCard(preview: preview, item: player.currentItem)
+          .allowsHitTesting(false).accessibilityIdentifier("player.seekPreview")
+      } else if accelerating && fast.preparing {
+        ProgressView().tint(.white).allowsHitTesting(false)
       } else if accelerating {
         Text(holdSpeed.formatted() + "×  " + (holdSpeed > 1 ? AppLanguage.text("Fast-forwarding") : AppLanguage.text("Playing")))
           .font(.subheadline.bold())
@@ -321,21 +318,49 @@ struct PlayerSurface: View {
           .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
       } else if visible {
         overlay
+        if choosingDirection {
+          Color.black.opacity(0.22).onTapGesture { choosingDirection = false }
+          ScrollView {
+            VStack(spacing: 0) {
+              ForEach(ScreenDirection.allCases, id: \.self) { choice in
+                Button {
+                  choosingDirection = false
+                  orientation.select(choice, video: player.currentItem?.presentationSize ?? .zero) {
+                    store.note = AppLanguage.text("Rotation is managed by the system in this window.")
+                  }
+                  revision += 1
+                } label: {
+                  HStack {
+                    Text(choice.title)
+                    Spacer()
+                    if choice == orientation.direction { Image(systemName: "checkmark") }
+                  }.padding(.horizontal, 16).frame(minHeight: 44).contentShape(Rectangle())
+                }
+              }
+            }
+          }.frame(maxWidth: 224, maxHeight: 176)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .environment(\.colorScheme, .dark)
+        }
       }
     }
     .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: visible)
     .clipped().foregroundStyle(.white).buttonStyle(.plain)
     .onReceive(player.publisher(for: \.timeControlStatus)) { status in
-      playing = status != .paused
+      playing = status != .paused || fast.queue != nil
+      if !playing { controls = true }
+    }
+    .onChange(of: fast.queue != nil) { active in
+      playing = active || player.timeControlStatus != .paused
       if !playing { controls = true }
     }
     .onChange(of: accelerating) { active in
-      guard player.timeControlStatus != .paused else { return }
-      player.rate = Float(active ? holdSpeed : speed)
+      guard playing else { return }
+      fast.play(active ? holdSpeed : speed, store: store)
     }
     .onChange(of: speed) { speed in
       player.defaultRate = Float(speed)
-      if playing && !accelerating { player.rate = Float(speed) }
+      if playing && !accelerating { fast.play(speed, store: store) }
       revision += 1
     }
     .task(id: store.studio.s("run") + String(store.pictureCues.isEmpty)) {
@@ -352,9 +377,11 @@ struct PlayerSurface: View {
         else if old == "hidden" { item.selectMediaOptionAutomatically(in: group) }
       }
     }
+    .onChange(of: fullscreen) { _ in choosingDirection = false }
+    .onChange(of: divided) { _ in choosingDirection = false }
     .onChange(of: voiceOver) { if $0 { controls = true } }
     .onDisappear {
-      if accelerating && player.timeControlStatus != .paused { player.rate = Float(speed) }
+      if accelerating && fast.active.timeControlStatus != .paused { fast.play(speed, store: store) }
     }
     .task(id: autoHide ? revision : -1) {
       guard autoHide else { return }

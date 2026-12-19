@@ -1,5 +1,5 @@
 // Evaluated in the active top-level document. No native object is exposed.
-(({ui, host, blockAds = false, script, action, rate, holdSpeed = 3, fastLabel = "Fast-forwarding", playLabel = "Playing"}, inline) => {
+(({ui, apple = false, host, blockAds = false, script, action, rate, holdSpeed = 3, fastLabel = "Fast-forwarding", playLabel = "Playing"}, inline) => {
   // Only hide explicitly labelled ad containers. Removing the stylesheet
   // restores the page without reloading it or overwriting inline styles.
   const overlays = ".ad-popup,.ads-popup,.popup-ad,.ad-modal,.ad-overlay,.advertisement-overlay," +
@@ -54,9 +54,18 @@
   const scores = new Map(media.map(el => [el,score(el)]));
   const player = media.sort((a,b) => scores.get(b) - scores.get(a))[0];
   const validRate = value => Number.isFinite(value) && value >= 0.1 && value <= 30;
+  const fastHLS = (apple || ui?.apple) && document[Symbol.for("kotolia.hls")];
+  const original = el => fastHLS?.current?.(el)?.source || el?.currentSrc || el?.src;
+  function clock(el) {
+    const pending = fastHLS?.current?.(el);
+    return pending?.loading ? {currentTime:pending.start, duration:pending.duration} : el;
+  }
   const currentRate = el => el?.__kotoliaStep?.speed ?? el?.playbackRate ?? 1;
   function setRate(el, speed) {
     if (!validRate(speed)) return false;
+    if (fastHLS && !blocked) {
+      try { if (fastHLS.set(el, speed)) return true; } catch (_) {}
+    }
     const old = el.__kotoliaStep;
     if (old) {
       clearInterval(old.timer);
@@ -67,6 +76,7 @@
     try { el.playbackRate = speed; } catch (_) {}
     if (Math.abs(el.playbackRate - speed) < 0.001) return true;
     try { el.playbackRate = before; } catch (_) {}
+    if (apple || ui?.apple) return false;
     // Engines with a rate ceiling can still scan a seekable video by time.
     if (!Number.isFinite(el.duration) || !el.seekable?.length) return false;
     const step = { speed, muted: el.muted };
@@ -124,7 +134,7 @@
     }, true);
     for (const e of ["pointerup", "pointercancel", "blur", "pagehide"]) window.addEventListener(e, reset, true);
     document.addEventListener("visibilitychange", reset);
-    document.addEventListener("pause", e => { if (target === e.target) reset(); }, true);
+    document.addEventListener("pause", e => { if (target === e.target && !fastHLS?.current?.(target)?.loading) reset(); }, true);
   }
   const blocked = media.some(el => !!el.mediaKeys);
   const tracks = player ? Array.from(player.textTracks || []).filter(t =>
@@ -138,7 +148,7 @@
           player.currentTime = Math.max(0, Math.min(player.duration, player.currentTime + (action === "forward" ? 10 : -10)));
         break;
       case "speed": {
-        const rates = [0.75, 1, 1.25, 1.5, 2];
+        const rates = apple ? [0.75, 1, 1.25, 1.5, 2, 3] : [0.75, 1, 1.25, 1.5, 2];
         const next = rate === undefined ? rates[(rates.indexOf(currentRate(player)) + 1) % rates.length] : rate;
         rateError = !setRate(player, next);
         break;
@@ -176,8 +186,8 @@
   const result = {
     needsBuffer: needsBuffer(player),
     blocked, player: !!player, playing: !!player && !player.paused,
-    time: Math.floor((player?.currentTime || 0) * 1000),
-    duration: Number.isFinite(player?.duration) ? Math.floor(player.duration * 1000) : 0,
+    time: Math.floor((clock(player)?.currentTime || 0) * 1000),
+    duration: Number.isFinite(clock(player)?.duration) ? Math.floor(clock(player).duration * 1000) : 0,
     tracks: tracks.length, captions: tracks.some(t => t.mode === "showing"),
     rate: currentRate(player), rateError, fit: player?.style.objectFit || "contain",
     links: [], source: "", error: false
@@ -188,7 +198,7 @@
   const previous = document[slot];
   if (previous && (!enabled || !previous.matches(script))) previous.dispose();
   const webKey = Symbol.for("kotolia.webPlayer");
-  const src = player?.currentSrc || player?.src;
+  const src = original(player);
   const webPlayer = !blocked && player?.tagName === "VIDEO" && !player.error &&
     /^https?:$/.test(location.protocol) && /^(blob:|https?:)/.test(src);
   const old = document[webKey];
@@ -202,14 +212,14 @@
       video:player, src, pageID, key:Math.random().toString(36).slice(2),
       valid() {
         return document[webKey] === this && player.isConnected && !player.mediaKeys && !player.error &&
-          (player.currentSrc || player.src) === src && location.origin + location.pathname + location.search === pageID;
+          original(player) === src && location.origin + location.pathname + location.search === pageID;
       },
       frame() {
         if (!this.valid()) return null;
         const r=player.getBoundingClientRect(), v=window.visualViewport;
         const w=v?.width || innerWidth, h=v?.height || innerHeight;
-        return {source:this.key, time:Math.round(player.currentTime*1000),
-          duration:Number.isFinite(player.duration)?Math.round(player.duration*1000):0,
+        return {source:this.key, time:Math.round(clock(player).currentTime*1000),
+          duration:Number.isFinite(clock(player).duration)?Math.round(clock(player).duration*1000):0,
           playing:player.paused?0:1,needsBuffer:needsBuffer(player),
           x:(r.left-(v?.offsetLeft||0))/w,y:(r.top-(v?.offsetTop||0))/h,width:r.width/w,height:r.height/h,
           hide:r.width<1 || r.height<1?1:0,bar:42/h};
@@ -239,7 +249,7 @@
     if (!config || config.length > 65536) return "";
     try { return url(JSON.parse(config)?.video?.url); } catch (_) { return ""; }
   }
-  const sources = el => [el.currentSrc, el.src, configuredSource(el), el.getAttribute("data-source"), el.getAttribute("data-src"),
+  const sources = el => [original(el), el.src, configuredSource(el), el.getAttribute("data-source"), el.getAttribute("data-src"),
     ...Array.from(el.querySelectorAll("source"), s => s.src || s.getAttribute("data-src"))];
   const direct = media.flatMap(sources);
   const defaults = [...direct, ...resources.filter(x => /\.m3u8([?#]|$)/i.test(x)), ...resources];
@@ -289,7 +299,7 @@
       }
       if (state) {
         state.api = api;
-        const source = player?.currentSrc || player?.src || "";
+        const source = original(player) || "";
         if (player && (state.player !== player || state.source !== source))
           state.instance.onPlayerReady?.(api);
         state.player = player;
@@ -334,6 +344,6 @@
   }
   else if (chosen.length === 1) result.source = chosen[0].url;
   else if (player && result.links.length === 1) result.source = result.links[0];
-  try { inline?.(player, result, ui, currentRate, setRate, needsBuffer); } catch (_) {}
+  try { inline?.(player, result, ui, currentRate, setRate, needsBuffer, clock); } catch (_) {}
   return result;
 })

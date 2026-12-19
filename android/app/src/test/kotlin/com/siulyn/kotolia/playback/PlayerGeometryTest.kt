@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlayerGeometryTest {
+    @Test fun playbackBufferLeavesHeapForOtherScreens() {
+        assertEquals(8 shl 20, playbackBufferBytes(64L shl 20))
+        assertEquals(24 shl 20, playbackBufferBytes(256L shl 20))
+        assertEquals(24 shl 20, playbackBufferBytes(512L shl 20))
+    }
+
     @Test fun playerDownloadsUseTheOriginalSupportedWebSource() {
         assertEquals("m3u8", downloadableExtension("https://example.org/movie.M3U8?v=1"))
         assertEquals("mp4", downloadableExtension("https://example.org/movie.mp4"))

@@ -219,7 +219,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     LaunchedEffect(media.generation) {
         var attempts = 0
         while (isActive) {
-            delay(if (attempts++ < 4) 350L else 1200L)
+            delay(if (media.info.optInt("expanded") == 1) 300L else if (attempts++ < 4) 350L else 1200L)
             media.scan(web)
         }
     }
@@ -258,7 +258,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
                     Text(stringResource(if (media.recording) R.string.web_record_stop else R.string.web_save_busy))
                 }
             }
-            if (expanded) WebOrientation(store, media)
+            if (expanded) WebOrientation(media)
         }
         if (!expanded) BrowserChrome(
             Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height },

@@ -20,10 +20,9 @@ android {
     }
     buildTypes {
         debug {
-            // Keep the synthetic UI test library and preferences separate.
-            if (providers.gradleProperty("kotoliaViewingTest").orNull == "true") {
-                applicationIdSuffix = ".viewing"
-            }
+            // Keep development installs separate from release data and isolated UI fixtures.
+            applicationIdSuffix = if (providers.gradleProperty("kotoliaViewingTest").orNull == "true")
+                ".viewing" else ".scrubprobe"
         }
     }
     buildFeatures { compose = true }

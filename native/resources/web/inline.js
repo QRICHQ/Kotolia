@@ -1,25 +1,29 @@
 // The site retains the media pipeline (including MSE). Only replace the controls.
 // Native actions carry no URL. Consume them on a fresh scan of the same source.
-((video, result, ui, speed, setSpeed, needsBuffer) => {
+((video, result, ui, speed, setSpeed, needsBuffer, readClock = el => el) => {
   const key = Symbol.for("kotolia.inline");
   const prior = document[key];
   const failed = Symbol.for("kotolia.inline.failed");
   if (!ui && video) delete video[failed];
   const eligible = ui && video?.tagName === "VIDEO" && !result.blocked && !video.error &&
-    result.source && video.isConnected && video.parentElement && !video.closest("a[href]") &&
+    (result.source || result.webSource) && video.isConnected && video.parentElement && !video.closest("a[href]") &&
     (video.currentSrc || video.src || video.querySelector("source[src]") || video.hasAttribute("data-source") || video.hasAttribute("data-src"));
-  if (prior && (!eligible || prior.video !== video || prior.source !== result.source || !prior.node.isConnected))
+  // The element owns controls. A changing list of manifest candidates must not
+  // interrupt playback or associate an old download action with a different URL.
+  const identity = result.webSource || result.source;
+  if (prior && (!eligible || prior.video !== video || prior.identity !== identity || !prior.node.isConnected))
     prior.remove();
   if (!eligible) return;
-  if (video[failed] === result.source && video.paused) return;
+  if (video[failed] === identity && video.paused) return;
   delete video[failed];
   result.videoWidth=video.videoWidth;
   result.videoHeight=video.videoHeight;
   if (document[key]) {
-    const intent = document[key].refresh(ui.active, ui.saved, ui.captionRanges, ui.downloaded);
+    const intent = document[key].refresh(ui, result.source);
     result.liveStream = (video.duration===Infinity || video.readyState>=1 && !Number.isFinite(video.duration)) ? 1 : 0;
     result.visibleControls = document[key]?.visible ? 1 : 0;
     result.expanded = document[key]?.expanded ? 1 : 0;
+    if (result.expanded) result.rotation = document[key].rotation;
     result.inlineControls = nodeActive();
     if (intent) result.inlineIntent = intent;
     return;
@@ -28,6 +32,7 @@
   const box = video.getBoundingClientRect();
   if (box.width < 200 || box.height < 100 || getComputedStyle(video).visibility === "hidden") return;
   const node = document.createElement("div");
+  if (ui.apple) node.setAttribute("data-apple","");
   const root = node.attachShadow({mode:"closed"});
   const saved = new Map();
   function override(prop,value) {
@@ -43,7 +48,8 @@
     collapse();
     controller.abort();
     release();
-    clearTimeout(noteTimer);
+    if (ui.apple) document[Symbol.for("kotolia.hls")]?.stop(video);
+    clearTimeout(tapTimer);
     clearTimeout(timeout);
     node.remove();
     for (const [prop,[value,priority,applied]] of saved)
@@ -83,7 +89,7 @@
     time{font:500 11px system-ui;font-variant-numeric:tabular-nums}
     header button:first-child{margin-right:auto}
     .side{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:#0006}
-    .panel,.notice{position:absolute;right:8px;top:46px;background:#14171eef;border-radius:14px;z-index:2;max-height:calc(100% - 48px);overflow:auto}
+    .panel{position:absolute;background:#14171eef;border-radius:14px;z-index:2;max-height:calc(100% - 48px);overflow:auto}
     .panel{top:3px;right:3px;width:min(310px,88%);max-height:calc(100% - 6px);padding:4px 9px 10px;
       overscroll-behavior:contain;box-shadow:0 4px 16px #0004;backdrop-filter:blur(16px)}
     .panel div{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
@@ -100,7 +106,29 @@
     :host([data-expanded]) section{touch-action:pinch-zoom}
     :host([data-expanded]) header{top:max(4px,env(safe-area-inset-top))}
     :host([data-expanded]) footer{bottom:max(4px,env(safe-area-inset-bottom))}
-    .notice{left:8px;right:8px;text-align:center;padding:7px;pointer-events:none}
+    .scrub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;
+      align-items:center;flex-direction:column;gap:5px;background:#101116db;border-radius:14px;
+      padding:7px 10px;pointer-events:none;white-space:pre;font-variant-numeric:tabular-nums}
+    .scrub canvas{width:132px;height:74px;object-fit:contain;border-radius:9px;background:#000}
+    .scrub span{font-size:14px;letter-spacing:.2px}
+    :host([data-apple]) .scrub{border:1px solid #ffffff30;backdrop-filter:blur(16px)}
+    :host([data-apple]) header button{background:#18181c61;backdrop-filter:blur(14px)}
+    :host([data-apple]) .sound{order:-2}
+    :host([data-apple]) .cc{order:-1;margin-right:auto}
+    :host([data-apple]) header button:first-child{margin-right:0}
+    :host([data-apple]) .full{order:2}
+    :host([data-apple]) .more{order:3}
+    :host([data-apple]) .center,:host([data-apple]) .jump{background:#15151878;backdrop-filter:blur(14px)}
+    :host([data-compact]) .center,:host([data-compact]) .jump{top:25px;width:42px;height:42px}
+    :host([data-compact]) .center svg{width:22px;height:22px}
+    :host([data-compact]) .jump.back{left:calc(50% - 44px)!important}
+    :host([data-compact]) .jump.forward{left:calc(50% + 44px)!important}
+    :host([data-compact]) .jump svg{width:25px;height:25px}
+    :host([data-apple]) .timeline input::-webkit-slider-thumb{width:30px;height:20px;margin-top:-7px;border-radius:11px}
+    :host([data-apple]) .timeline canvas{left:15px;width:calc(100% - 30px)}
+    :host(:not([data-expanded])) .rotation{display:none}
+    .rotation:disabled{opacity:.45}
+    @container(max-width:300px){.rotation{min-width:32px;padding:0}}
     .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);
       background:#0009;border-radius:12px;padding:3px 8px;font:600 12px system-ui;pointer-events:none}
     :host([data-expanded]) .boost{top:calc(12px + env(safe-area-inset-top))}
@@ -120,15 +148,8 @@
   const boost=element(root,"span","boost");
   boost.hidden=true;
   const top = element(surface,"header"), bar = element(surface,"footer");
-  const panel=element(surface,"div","panel"), notice=element(surface,"div","notice");
-  panel.hidden=notice.hidden=true;
-  let noteTimer;
-  function hint(text) {
-    notice.textContent=text;
-    notice.hidden=false;
-    clearTimeout(noteTimer);
-    noteTimer=setTimeout(()=>notice.hidden=true,1600);
-  }
+  const panel=element(surface,"div","panel");
+  panel.hidden=true;
   const icons = {
     play:"M6 4L20 12L6 20Z", pause:"M8 5V19M16 5V19", download:"M12 3V15M6 10L12 16L18 10M4 16V21H20V16",
     expand:"M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15", sound:"M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q25 12 19 19",
@@ -157,7 +178,7 @@
     return b;
   }
   function request(name) {
-    if (video.mediaKeys || video.error || pending) return;
+    if (!result.source || video.mediaKeys || video.error || pending) return;
     pending = {name, ticket:ui.ticket, source:result.source};
     if (name !== "save") return;
     pending.time = Math.max(0, Math.floor(video.currentTime * 1000));
@@ -177,7 +198,7 @@
   let assigned = "";
   function fallback() {
     if (document[key]?.node !== node) return;
-    video[failed] = result.source;
+    video[failed] = identity;
     remove();
     if (assigned && video.src === assigned) {
       video.removeAttribute("src");
@@ -208,6 +229,10 @@
   function collapse() {
     if (!expanded) return;
     expanded=false;
+    direction=ui.defaultDirection || 0;
+    locked=false;
+    updateRotation();
+    closePanel();
     backdrop.remove();
     node.removeAttribute("data-expanded");
     while (restore.length) restore.pop()();
@@ -255,11 +280,14 @@
     icon(full,"shrink");
     full.setAttribute("aria-label",ui.exit);
     resize();
+    sync();
   }
   const full=button(top,ui.full,expand);
+  full.className="full";
   icon(full,"expand");
   listen(document,"keydown",e=>{if (expanded && e.key==="Escape") collapse();});
   const sound=button(top,ui.sound,()=>{video.muted=!video.muted;});
+  sound.className="sound";
   const download=button(surface,ui.download,()=>request("download"));
   download.className="side";
   icon(download,"download");
@@ -273,7 +301,7 @@
       video.currentTime=Math.max(video.seekable.start(0),Math.min(
         video.seekable.end(video.seekable.length-1),video.currentTime+seconds));
     });
-    b.className="jump";
+    b.className=seconds<0?"jump back":"jump forward";
     b.style.left=seconds<0?"calc(50% - 62px)":"calc(50% + 62px)";
     icons.jump="M5 6A9 9 0 1 1 3 14M5 2V6H10";
     icon(b,"jump");
@@ -326,13 +354,13 @@
   listen(seek,"input",()=>{if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);drawRanges();reveal();});
   const duration = element(bar,"time");
   const rate = button(bar,ui.rate,()=>{
-    const rates=[0.75,1,1.25,1.5,2];
+    const rates=ui.apple?[0.75,1,1.25,1.5,2,3]:[0.75,1,1.25,1.5,2];
     setSpeed(video,rates[(rates.indexOf(speed(video))+1)%rates.length]);
     sync();
   });
   const tracks = () => Array.from(video.textTracks || []).filter(t=>["subtitles","captions"].includes(t.kind));
   let active=!!ui.active, savedVideo=!!ui.saved;
-  const onDemand=()=>Number.isFinite(video.duration) && video.duration>0 && !/\.flv(?:[?#]|$)/i.test(result.source);
+  const onDemand=()=>!!result.source && Number.isFinite(video.duration) && video.duration>0 && !/\.flv(?:[?#]|$)/i.test(result.source);
   const cc = button(top,ui.cc,()=>{
     panel.hidden=true;
     const list=tracks();
@@ -437,7 +465,7 @@
     choice(scale,ui.reset,false,()=>{zoom=1;resize();});
     const list=tracks();
     const captions=group(ui.cc);
-    choice(captions,active?ui.stop:ui.generate,active,()=>request(active?"stop":"generate"));
+    if (result.source) choice(captions,active?ui.stop:ui.generate,active,()=>request(active?"stop":"generate"));
     if (!list.length) element(captions,"span").textContent=ui.empty;
     else {
       const select=index=>list.forEach((t,i)=>t.mode=i===index?"showing":"disabled");
@@ -446,12 +474,37 @@
     }
     panel.scrollTop=0;
   }
-  button(top,ui.more,()=>{
+  let direction=ui.defaultDirection || 0, locked=false;
+  icons.rotate="M3 9a9 9 0 1 1 1 8M3 3v6h6";
+  icons.locked="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3";
+  icons.unlocked="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0";
+  const rotate=button(top,ui.orientation,()=>{
+    if (!expanded || locked) return;
+    panel.replaceChildren();
+    const header=group();
+    element(header,"strong").textContent=ui.orientation;
+    button(header,ui.close,closePanel).textContent="×";
+    ui.directions.forEach((label,index)=>choice(group(),label,index===direction,()=>{direction=index;}));
     panel.hidden=false;
-    notice.hidden=true;
+    reveal();
+  });
+  const lock=button(top,ui.lock,()=>{locked=!locked;updateRotation();});
+  rotate.className=lock.className="rotation";
+  icon(rotate,"rotate");
+  function updateRotation() {
+    rotate.hidden=lock.hidden=!ui.directions || ui.rotationAvailable===false;
+    rotate.disabled=locked;
+    lock.setAttribute("aria-label",locked?ui.unlock:ui.lock);
+    icon(lock,locked?"locked":"unlocked");
+  }
+  updateRotation();
+  const more=button(top,ui.more,()=>{
+    panel.hidden=false;
     menu();
     reveal();
-  }).textContent="•••";
+  });
+  more.textContent="•••";
+  more.className="more";
   const clock = t => !Number.isFinite(t) ? "--:--" :
     [Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].slice(t<3600?1:0)
       .map(n=>String(n).padStart(2,"0")).join(":");
@@ -460,18 +513,25 @@
     icon(sound,video.muted?"muted":"sound");
     sound.setAttribute("aria-label",video.muted?ui.unmute:ui.sound);
     download.style.top="50%";
-    center.hidden=!video.paused || node.clientHeight<142;
-    back.hidden=forward.hidden=center.hidden || node.clientWidth<264 ||
+    const compact=ui.apple && node.clientHeight<280 && node.clientWidth>=268 && !expanded;
+    node.toggleAttribute("data-compact",!!compact);
+    const transport=ui.apple && (compact || node.clientHeight>=280);
+    center.hidden=!transport && (!video.paused || node.clientHeight<142);
+    play.hidden=!!transport;
+    back.hidden=forward.hidden=center.hidden || node.clientWidth<(compact?366:264) ||
       !Number.isFinite(video.duration) || !video.seekable.length;
-    elapsed.textContent=clock(video.currentTime);
-    duration.textContent=clock(video.duration);
+    const display=readClock(video);
+    elapsed.textContent=clock(display.currentTime);
+    duration.textContent=clock(display.duration);
     seek.disabled=!Number.isFinite(video.duration);
-    download.hidden=video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
-    seek.max=seek.disabled?"1":String(video.duration);
-    seek.value=String(video.currentTime);
+    cc.disabled=!result.source && !tracks().length;
+    download.hidden=!result.source || video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
+    seek.max=Number.isFinite(display.duration)?String(display.duration):"1";
+    seek.value=String(display.currentTime);
     drawRanges();
     const label=speed(video)+"×";
     if (rate.textContent!==label) rate.textContent=label;
+    if (holding!=null) boost.textContent=label;
     cc.setAttribute("aria-pressed",String(active || tracks().some(t=>t.mode==="showing")));
     cc.classList.toggle("on",active || tracks().some(t=>t.mode==="showing"));
   }
@@ -480,18 +540,84 @@
     surface.classList.remove("off");
     if (!video.paused && panel.hidden && holding==null) timeout=setTimeout(()=>surface.classList.add("off"),2700);
   }
-  let drag;
+  // Keep the site's playhead untouched until release. MSE blobs cannot be
+  // attached to a second decoder; retain a small ring of already displayed frames.
+  const scrub=element(root,"div","scrub"), still=element(scrub,"canvas"), stamp=element(scrub,"span");
+  scrub.hidden=still.hidden=true;
+  let drag, probe, frameTimer, tapTimer, lastTap, lastSample=-1;
+  const frames=[];
+  function paint(target,source) {
+    if (!source.videoWidth || source.readyState<2) return false;
+    const scale=Math.min(224/source.videoWidth,126/source.videoHeight);
+    target.width=Math.max(1,Math.round(source.videoWidth*scale));
+    target.height=Math.max(1,Math.round(source.videoHeight*scale));
+    try {
+      target.getContext("2d").drawImage(source,0,0,target.width,target.height);
+      return true;
+    } catch { return false; }
+  }
+  listen(video,"timeupdate",()=>{
+    if (!video.currentSrc.startsWith("blob:") || !Number.isFinite(video.duration) ||
+        video.mediaKeys || Math.abs(lastSample-video.currentTime)<1) return;
+    const canvas=frames.length<24?document.createElement("canvas"):frames.shift().canvas;
+    if (paint(canvas,video)) {
+      lastSample=video.currentTime;
+      frames.push({time:lastSample,canvas});
+    }
+  });
+  function previewFrame() {
+    if (drag?.target==null || video.mediaKeys) return;
+    const target=drag.target;
+    if (Math.abs(video.currentTime-target)<0.5 && paint(still,video)) {still.hidden=false;return;}
+    if (video.currentSrc.startsWith("blob:")) {
+      const near=frames.reduce((best,f)=>Math.abs(f.time-target)<Math.abs(best.time-target)?f:best,{time:Infinity});
+      still.hidden=Math.abs(near.time-target)>1.25;
+      if (!still.hidden) {
+        still.width=near.canvas.width;
+        still.height=near.canvas.height;
+        still.getContext("2d").drawImage(near.canvas,0,0);
+      }
+      return;
+    }
+    if (!/^https?:/.test(video.currentSrc) || video.srcObject) return;
+    if (!probe) {
+      probe=document.createElement("video");
+      probe.muted=probe.playsInline=true;
+      probe.preload="metadata";
+      if (video.crossOrigin) probe.crossOrigin=video.crossOrigin;
+      probe.onloadedmetadata=previewFrame;
+      probe.onseeked=probe.onloadeddata=()=>{
+        if (drag?.target==null || video.mediaKeys || video.currentSrc!==drag.source) return;
+        if (Math.abs(probe.currentTime-drag.target)>0.6) {previewFrame();return;}
+        still.hidden=!paint(still,probe);
+      };
+      probe.src=video.currentSrc;
+    }
+    if (probe.readyState && !probe.seeking && Number.isFinite(probe.duration)) {
+      try { probe.currentTime=Math.min(target,Math.max(0,probe.duration-.04)); } catch {}
+    }
+  }
+  function endPreview() {
+    clearTimeout(frameTimer);
+    frameTimer=null;
+    if (probe) {
+      probe.onseeked=probe.onloadedmetadata=probe.onloadeddata=null;
+      probe.removeAttribute("src");
+      probe.load();
+      probe=null;
+    }
+    still.hidden=scrub.hidden=true;
+  }
   if (ui.swipe !== false) surface.style.touchAction="pan-y pinch-zoom";
   function release() {
     clearTimeout(holdTimer);
     if (drag?.target!=null) {
-      notice.hidden=true;
+      endPreview();
       reveal();
     }
     drag=null;
     if (holding!=null) {
       setSpeed(video,holding);
-      notice.hidden=true;
       holding=null;
       boost.hidden=true;
       if (held && !video.paused) surface.classList.add("off");
@@ -509,7 +635,7 @@
     const canSeek=ui.swipe!==false && x>24 && x<box.width-24 &&
       Number.isFinite(video.duration) && video.duration>0 && video.seekable.length>0;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,origin:video.currentTime,canSeek,
-      source:video.currentSrc,span:Math.min(120,video.duration,Math.max(10,video.duration/10))};
+      source:video.currentSrc,span:Math.min(120,video.duration,Math.max(10,video.duration/(ui.apple?10:ui.android?3:10)))};
     if (video.paused) return;
     holdTimer=setTimeout(()=>{
       holding=speed(video);
@@ -530,7 +656,10 @@
       held=true;
       if (!drag.canSeek || Math.abs(dx)<=Math.abs(dy)*1.3) return release();
       surface.setPointerCapture(e.pointerId);
-      reveal();
+      clearTimeout(tapTimer);
+      lastTap=null;
+      surface.classList.add("off");
+      scrub.hidden=false;
       clearTimeout(timeout);
     }
     const ranges=video.seekable;
@@ -538,8 +667,8 @@
     const target=drag.origin+drag.span*Math.max(-1,Math.min(1,dx/drag.width));
     drag.target=Math.max(ranges.start(0),Math.min(target,ranges.end(ranges.length-1)));
     const delta=drag.target-drag.origin;
-    hint(clock(drag.target)+"   "+(delta<0?"−":"+")+clock(Math.abs(delta)));
-    clearTimeout(noteTimer);
+    stamp.textContent=clock(drag.target)+"   "+(delta<0?"−":"+")+clock(Math.abs(delta));
+    if (!frameTimer) frameTimer=setTimeout(()=>{frameTimer=null;previewFrame();},75);
   });
   listen(surface,"pointerup",e=>{
     const end=drag;
@@ -549,15 +678,31 @@
   });
   for (const name of ["pointercancel","pointerleave","lostpointercapture"]) listen(surface,name,release);
   listen(window,"blur",release);
-  listen(video,"pause",release);
+  listen(video,"pause",()=>{
+    if (!ui.apple || !document[Symbol.for("kotolia.hls")]?.current(video)?.loading) release();
+  });
   listen(document,"visibilitychange",release);
   listen(surface,"click",e=>{
     e.stopPropagation();
     if (!e.isTrusted || held || e.target!==surface) return;
     if (!panel.hidden) { panel.hidden=true; reveal(); return; }
-    if (video.paused) toggle();
-    else if (surface.classList.contains("off")) reveal();
-    else surface.classList.add("off");
+    const x=(e.clientX-surface.getBoundingClientRect().left)/surface.clientWidth;
+    if (lastTap!=null && Math.abs(lastTap-x)<.22) {
+      clearTimeout(tapTimer);
+      lastTap=null;
+      if (x>=.35 && x<=.65) toggle();
+      else if (video.seekable.length && Number.isFinite(video.duration))
+        video.currentTime=Math.max(0,Math.min(video.duration,video.currentTime+(x<.35?-10:10)));
+      reveal();
+      return;
+    }
+    clearTimeout(tapTimer);
+    lastTap=x;
+    tapTimer=setTimeout(()=>{
+      lastTap=null;
+      if (surface.classList.contains("off")) reveal();
+      else surface.classList.add("off");
+    },260);
   });
   function position() {
     if (!video.isConnected || !node.isConnected || video.parentElement!==node.parentElement || video.mediaKeys) return remove();
@@ -599,7 +744,8 @@
     listen(video,"error",fallback);
     for (const event of ["play","pause","ended","volumechange","timeupdate","ratechange","loadedmetadata"])
       listen(video,event,()=>{sync();if (event==="pause" || event==="play") reveal();});
-    document[key]={node, video, source:result.source, remove, expand, collapse,
+    document[key]={node, video, identity, get source(){return result.source;},
+      get rotation(){return {direction,locked:locked?1:0,ticket:ui.ticket};}, remove, expand, collapse,
       get expanded(){return expanded;},
       get visible(){return !surface.classList.contains("off") && panel.hidden;},
       frame(){
@@ -607,15 +753,22 @@
         const r=node.getBoundingClientRect();
         const viewport=window.visualViewport;
         const w=viewport?.width || innerWidth, h=viewport?.height || innerHeight;
-        return {needsBuffer:needsBuffer(video),source:result.source,time:Math.round(video.currentTime*1000),duration:Number.isFinite(video.duration)?Math.round(video.duration*1000):0,
+        return {needsBuffer:needsBuffer(video),source:result.source,time:Math.round(readClock(video).currentTime*1000),duration:Number.isFinite(readClock(video).duration)?Math.round(readClock(video).duration*1000):0,
           playing:video.paused?0:1,x:(r.left-(viewport?.offsetLeft||0))/w,y:(r.top-(viewport?.offsetTop||0))/h,
-          width:r.width/w,height:r.height/h,hide:panel.hidden?0:1,bar:surface.classList.contains("off")?0:44/h};
+          width:r.width/w,height:r.height/h,hide:panel.hidden && scrub.hidden?0:1,bar:surface.classList.contains("off")?0:44/h};
       },
-      refresh(enabled,inLibrary,captions,cached){
-      generated=enabled && Array.isArray(captions)?captions:[];
-      downloaded=Array.isArray(cached)?cached:[];
-      savedVideo=!!inLibrary;
-      active=!!enabled;
+      refresh(next,source){
+      ui=next;
+      if (source!==result.source) {
+        result.source=source;
+        pending=null;
+        closePanel();
+      }
+      updateRotation();
+      generated=ui.active && Array.isArray(ui.captionRanges)?ui.captionRanges:[];
+      downloaded=Array.isArray(ui.downloaded)?ui.downloaded:[];
+      savedVideo=!!ui.saved;
+      active=!!ui.active;
       if (active) for (const t of tracks()) if (t.mode==="showing") t.mode="disabled";
       position(); sync();
       const intent=pending;

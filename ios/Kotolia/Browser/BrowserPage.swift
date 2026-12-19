@@ -11,7 +11,21 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   let web: WKWebView = {
     let config = WKWebViewConfiguration()
     config.allowsInlineMediaPlayback = true
+    if let script = BrowserPage.fastHLS {
+      config.userContentController.addUserScript(
+        WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     return WKWebView(frame: .zero, configuration: config)
+  }()
+  private static let fastHLS: String? = {
+    func script(_ name: String) -> String? {
+      Bundle.main.url(forResource: name, withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+    guard let engine = script("hls.light.min"), let setup = script("fast-hls") else { return nil }
+    // Lazy CommonJS module. Leave the site's own Hls constructor untouched.
+    return setup + "(() => {const module={exports:{}}, exports=module.exports;\n" +
+      engine + "\nreturn module.exports;})"
   }()
   private let scanner = Bundle.main.url(forResource: "media", withExtension: "js")
     .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
@@ -22,6 +36,12 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   @Published var captionPrompt: URL?
   private var addedSource: URL?
   private var addedID = ""
+  var rotationAvailable = true
+  var rotation: Record? {
+    guard !protected, info.n("expanded") == 1, info.n("inlineControls") == 1,
+          let rotation = info["rotation"] as? Record, rotation.s("ticket") == ticket else { return nil }
+    return rotation
+  }
   private var ticket = UUID().uuidString
   private weak var store: LibraryStore?
   private var scroll = BrowserScroll()
@@ -29,7 +49,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   private var awaitingCommit = false
   private var earlyScans = 0
 
-  var scanDelay: Duration { earlyScans > 0 ? .milliseconds(350) : .milliseconds(1200) }
+  var scanDelay: Duration { info.n("expanded") == 1 || earlyScans > 0 ? .milliseconds(350) : .milliseconds(1200) }
   private var protected = false
   private var suspended = false
   var restoredHistory: Any?
@@ -251,7 +271,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     guard !suspended, !(awaitingCommit && web.isLoading), let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
     if action.isEmpty && earlyScans > 0 { earlyScans -= 1 }
     let script = action.isEmpty ? AdapterScripts.script(for: host) : ""
-    var args: Record = ["blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
+    var args: Record = ["apple": true, "blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
                         "fastLabel": AppLanguage.text("Fast-forwarding"),
                         "playLabel": AppLanguage.text("Playing"),
                         "holdSpeed": PlaybackSpeed.hold(UserDefaults.standard.double(forKey: "holdSpeed"))]
@@ -264,6 +284,11 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.studio.list("captionRanges") : nil } ?? []
       let cached = store?.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
       args["ui"] = ["captionRanges": ranges, "downloaded": cached, "ticket": ticket, "hold": args["holdSpeed"] ?? 3,
+        "apple": true, "rotationAvailable": rotationAvailable,
+        "orientation": AppLanguage.text("Screen orientation"),
+        "directions": ScreenDirection.allCases.map { $0.title },
+        "defaultDirection": UserDefaults.standard.bool(forKey: "autoRotateFullscreen") ? 1 : 0,
+        "lock": AppLanguage.text("Lock rotation"), "unlock": AppLanguage.text("Unlock rotation"),
         "add": AppLanguage.text("Add to library"), "savedLabel": AppLanguage.text("Saved to library"), "saved": saved,
         "active": !(store?.webCaptionSource.isEmpty ?? true), "generate": AppLanguage.text("Generate while watching"),
         "stop": AppLanguage.text("Stop"), "apply": AppLanguage.text("Apply"), "exit": AppLanguage.text("Exit full screen"),

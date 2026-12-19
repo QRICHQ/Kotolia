@@ -775,6 +775,11 @@ def test_hls():
             assert 'error' not in result,result
             subprocess.run(['ffmpeg','-v','error','-xerror','-i',dest/'video','-f','null','-'],check=True)
             if kind == 'mpegts':
+                window = call('merge', id='video', plan=dict(plan, playbackWindow=True), preview=True)
+                assert 'error' not in window, window
+                start = subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
+                    '-show_entries','stream=start_time','-of','csv=p=0',dest/'video'])
+                assert abs(float(start)) < .1, start
                 # Joining the same TS twice reproduces a new epoch with a reset clock.
                 count = len(plan['parts'])
                 for j in range(count):

@@ -31,7 +31,8 @@ struct PlaybackView: View {
   @EnvironmentObject var store: LibraryStore
   @Environment(\.scenePhase) private var scene
   @Environment(\.colorScheme) private var colorScheme
-  @State private var player = AVPlayer()
+  @StateObject private var fast = HLSFastPlayback()
+  private var player: AVPlayer { fast.player }
   @State private var failed = false
   @State private var time = 0
   @State private var duration = 0
@@ -67,7 +68,7 @@ struct PlaybackView: View {
   @State private var expires = Date.distantPast
   var caption: String {
     if store.webLive {
-      guard expires > Date(), player.timeControlStatus == .playing, let last = store.timeline.rows.last else { return "" }
+      guard expires > Date(), fast.active.timeControlStatus == .playing, let last = store.timeline.rows.last else { return "" }
       return SubtitleTimeline.text(last, mode: options.mode == "hidden" ? "bilingual" : options.mode)
     }
     return selection.active.prefix(2).map { SubtitleTimeline.text(store.timeline.rows[$0], mode: options.mode) }
@@ -76,9 +77,12 @@ struct PlaybackView: View {
   func seek(_ ms: Int) {
     let ms = max(0, duration > 0 ? min(ms, duration) : ms)
     store.playbackPosition(media.identifier, ms)
+    let restart = fast.queue != nil || fast.preparing
+    fast.stop(sync: false)
     player.seek(
       to: CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000), toleranceBefore: .zero,
       toleranceAfter: .zero)
+    if restart { fast.play(options.speed, store: store) }
   }
   func save() {
     guard duration > 0 else { return }
@@ -93,7 +97,7 @@ struct PlaybackView: View {
   }
   private func picture(divided: Bool = false) -> some View {
     let seekable = !online || player.currentItem?.seekableTimeRanges.isEmpty == false
-    return PlayerSurface(player: player, time: time, duration: duration,
+    return PlayerSurface(fast: fast, time: time, duration: duration,
                          caption: caption, seekable: seekable, divided: divided,
                          options: $options, fullscreen: $fullscreen, orientation: orientation, seek: seek)
   }
@@ -125,7 +129,7 @@ struct PlaybackView: View {
       if failed { Text("The system player can’t open this video.").foregroundStyle(.red).padding(6) }
       if !fullscreen { PlaybackEpisodes(media: media) }
       StudioBar(media: media, time: time, mode: $options.mode) {
-        player.pause()
+        fast.pause()
         edit = EditItem(row: [
           "start": max(0, time - offset), "end": max(0, time - offset) + 2500,
         ])
@@ -140,9 +144,9 @@ struct PlaybackView: View {
         SubtitleList(timeline: store.timeline, selection: selection, offset: offset,
                      mode: options.mode, cursor: $cursor) { position in
           seek(position)
-          player.playImmediately(atRate: Float(options.speed))
+          fast.play(options.speed, store: store)
         } edit: { row in
-          player.pause()
+          fast.pause()
           edit = EditItem(row: row)
         }
       }
@@ -155,7 +159,7 @@ struct PlaybackView: View {
       // and transcription session belong to this screen, not either pane.
       ArrangementView {
         picture(divided: true)
-          .overlay { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: player) }
+          .overlay { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) }
       } secondary: {
         subtitles
           .environment(\.colorScheme, fullscreen ? .dark : colorScheme)
@@ -182,7 +186,7 @@ struct PlaybackView: View {
       let divided = showStudio && isDivided(frame)
       panes(frame, divided: divided)
         .overlay {
-          if !divided { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: player) }
+          if !divided { PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) }
         }
         .onChange(of: fullscreen) { active in
           waitingForSize = false
@@ -237,11 +241,12 @@ struct PlaybackView: View {
       Diagnostics.event(url.isFileURL ? "player.open_local" : "player.open_remote")
       let playerItem = AVPlayerItem(url: url)
       playerItem.add(AVPlayerItemVideoOutput(pixelBufferAttributes: nil))
+      fast.stop(sync: false)
       player.replaceCurrentItem(with: playerItem)
       if fullscreen && orientation.direction == .video { waitingForSize = true }
       let start = time > 0 ? time : media.n("position")
       if start > 0 && !live && !store.webLive { seek(start) }
-      player.playImmediately(atRate: Float(options.speed))
+      fast.play(options.speed, store: store)
     }
     .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
       .receive(on: RunLoop.main)) { notification in
@@ -253,26 +258,26 @@ struct PlaybackView: View {
       store.openMedia(next)
     }
     .onReceive(clock) { _ in
-      if player.timeControlStatus == .playing { store.recordPlayback(media.identifier) }
+      if fast.active.timeControlStatus == .playing { store.recordPlayback(media.identifier) }
       if waitingForSize {
         requestOrientation()
       }
-      let seconds = player.currentTime().seconds
+      let seconds = fast.seconds
       let length = player.currentItem?.duration.seconds ?? 0
-      if media.s("kind") == "online_stream", let current = player.currentItem {
-        let playhead = player.currentTime()
+      if online, let current = fast.active.currentItem {
+        let playhead = fast.active.currentTime()
         let end = current.loadedTimeRanges.map { $0.timeRangeValue }
-          .first { $0.containsTime(playhead) }?.end.seconds ?? seconds
-        let low = end - seconds < 4 * Double(player.rate) && (!length.isFinite || end < length - 0.15)
-        store.playbackTraffic.update(player.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
-          (player.timeControlStatus == .playing && low), feedingPlayer: !media.s("preview").isEmpty)
+          .first { $0.containsTime(playhead) }?.end.seconds ?? playhead.seconds
+        let low = end - playhead.seconds < 4 * Double(fast.active.rate) && (!length.isFinite || end < length - 0.15)
+        store.playbackTraffic.update(fast.active.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
+          (fast.active.timeControlStatus == .playing && low), feedingPlayer: !media.s("preview").isEmpty)
       }
       if seconds.isFinite && seconds < 1e10 {
         time = Int(max(0, seconds) * 1000)
         store.playbackPosition(media.identifier, time)
       }
       if store.webLive {
-        store.followPlayback(media.identifier, playing: player.timeControlStatus == .playing)
+        store.followPlayback(media.identifier, playing: fast.active.timeControlStatus == .playing)
         if let previous = store.previousWebRun, previous != store.studio.s("run"), let last = store.timeline.rows.last {
           let key = String(last.n("start")) + last.s("translation")
           if recentLive != key { recentLive = key; expires = Date().addingTimeInterval(5.5) }
@@ -281,7 +286,7 @@ struct PlaybackView: View {
         duration = Int(length * 1000)
         store.playbackDuration = duration
         if player.currentItem?.status == .readyToPlay {
-          store.followPlayback(media.identifier, playing: player.timeControlStatus == .playing)
+          store.followPlayback(media.identifier, playing: fast.active.timeControlStatus == .playing)
         }
       }
       if abs(time - lastSave) > 5000 { save() }
@@ -296,13 +301,14 @@ struct PlaybackView: View {
     }
     .onChange(of: scene) {
       if $0 == .background {
-        player.pause()
+        fast.pause()
         save()
       }
     }
     .onDisappear {
       Diagnostics.event("player.close")
       save()
+      fast.stop(sync: false)
       player.pause()
       player.replaceCurrentItem(with: nil)
     }

@@ -3,6 +3,22 @@ import XCTest
 @testable import Kotolia
 
 final class PlayerInteractionTests: XCTestCase {
+  func testFastPlaybackKeepsTheRequestedSpeedAndWindowTimeline() throws {
+    XCTAssertEqual(PlaybackSpeed.hold(3), 3)
+    XCTAssertEqual(PlaybackSpeed.parse("3"), 3)
+    let parts = (0..<12).map { ["sequence": $0, "duration": 2000] }
+    let plan: Record = ["parts": [[:]] + parts + parts, "fragmented": true, "split": 13]
+    let source = try XCTUnwrap(HLSWindows(endpoint: "http://127.0.0.1:1234/test/index.m3u8", plan: plan))
+    let first = try XCTUnwrap(source.window(at: 4500))
+    XCTAssertEqual(first.start, 4000)
+    XCTAssertEqual(first.end, 14000)
+    XCTAssertEqual(first.video.first?.initialization, 0)
+    XCTAssertEqual(first.audio.first?.index, 15)
+    XCTAssertEqual(source.window(at: first.end)?.start, first.end)
+    XCTAssertNil(source.window(at: 24000))
+    XCTAssertNil(HLSWindows(endpoint: "https://example.org/index.m3u8", plan: plan))
+  }
+
   func testSwipeKeepsTouchOriginAndClampsBothEndsAndLongMovies() throws {
     XCTAssertNil(SeekPreview(origin: 100, duration: 0, delta: 30, width: 320))
     XCTAssertNil(SeekPreview(origin: 100, duration: 5000, delta: 30, width: 0))
