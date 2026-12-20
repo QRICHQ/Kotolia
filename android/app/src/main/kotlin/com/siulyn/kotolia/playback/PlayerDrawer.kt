@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.SpeedDialog
 import com.siulyn.kotolia.shared.speedLabel
 import com.siulyn.kotolia.subtitles.subtitleDisplayOptions
@@ -46,25 +47,27 @@ internal fun PlayerDrawer(
                 "speed" -> options.speed = value.toFloat()
                 "hold" -> options.chooseHoldSpeed(value.toFloat())
                 "fit" -> options.fit = VideoFit.entries[value.toInt()]
-                "zoom" -> options.zoom = value.toFloat() / 100
+                "zoom" -> options.adjustZoom(value.toFloat() / 100)
             }
         }
-        if (options.fullscreen && !hasSubtitles) {
-            SettingLine(Icons.Rounded.Subtitles, stringResource(R.string.subtitle_actions)) {
-                close()
-                options.exitFullscreen()
+        Group {
+            if (options.fullscreen && !hasSubtitles) {
+                SettingLine(Icons.Rounded.Subtitles, stringResource(R.string.subtitle_actions)) {
+                    close()
+                    options.exitFullscreen()
+                }
             }
+            val modes = subtitleDisplayOptions()
+            SettingMenu(Icons.Rounded.ClosedCaption, stringResource(R.string.subtitle_display), modes.values.toList(),
+                modes.keys.indexOf(options.mode)) { options.display(modes.keys.elementAt(it)) }
+            val sizes = listOf(16, 20, 24)
+            SettingMenu(Icons.Rounded.FormatSize, stringResource(R.string.subtitle_size),
+                listOf(stringResource(R.string.standard), stringResource(R.string.large), stringResource(R.string.extra_large)),
+                sizes.indexOf(options.font)) { options.chooseFont(sizes[it]) }
+            SettingLine(Icons.Rounded.OpenWith, stringResource(R.string.adjust_subtitle_box),
+                modifier = Modifier.testTag("player.adjust")) { options.adjustBox() }
+            if (cover != null) SettingLine(Icons.Rounded.Photo, stringResource(R.string.frame_cover)) { close(); cover() }
         }
-        val modes = subtitleDisplayOptions()
-        SettingMenu(Icons.Rounded.ClosedCaption, stringResource(R.string.subtitle_display), modes.values.toList(),
-            modes.keys.indexOf(options.mode)) { options.display(modes.keys.elementAt(it)) }
-        val sizes = listOf(16, 20, 24)
-        SettingMenu(Icons.Rounded.FormatSize, stringResource(R.string.subtitle_size),
-            listOf(stringResource(R.string.standard), stringResource(R.string.large), stringResource(R.string.extra_large)),
-            sizes.indexOf(options.font)) { options.chooseFont(sizes[it]) }
-        SettingLine(Icons.Rounded.OpenWith, stringResource(R.string.adjust_subtitle_box),
-            modifier = Modifier.testTag("player.adjust")) { options.adjustBox() }
-        if (cover != null) SettingLine(Icons.Rounded.Photo, stringResource(R.string.frame_cover)) { close(); cover() }
     }
 }
 
@@ -78,13 +81,14 @@ internal fun PlaybackPanel(
     val scroll = rememberScrollState()
     val body: @Composable (() -> Unit) -> Unit = { dismiss ->
         Column(Modifier.fillMaxWidth().semantics { paneTitle = title }.testTag("player.drawer")) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 actions()
                 IconButton(dismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(vertical = 8.dp),
-                content = content)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         }
     }
     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -102,13 +106,14 @@ internal fun PlaybackPanel(
                 enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
                 Surface(Modifier.width(width).fillMaxHeight(),
                     shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                    color = BottomSheetDefaults.ContainerColor, shadowElevation = 5.dp) {
+                    color = MaterialTheme.colorScheme.background, shadowElevation = 5.dp) {
                     Box(Modifier.safeDrawingPadding().padding(top = 8.dp)) { body(dismiss) }
                 }
             }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             body(close)
         }
     }
@@ -120,27 +125,30 @@ internal fun PlaybackPreferences(
 ) {
     var editingHold by remember { mutableStateOf<Boolean?>(null) }
     val colors = MaterialTheme.colorScheme
-    SettingLine(Icons.Rounded.Speed, stringResource(R.string.playback_speed), speedLabel(speed),
-        modifier = Modifier.testTag("player.speed")) { editingHold = false }
-    SettingLine(Icons.Rounded.TouchApp, stringResource(R.string.long_press_speed), speedLabel(hold),
-        modifier = Modifier.testTag("player.holdSpeed")) { editingHold = true }
-    HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = colors.outlineVariant)
-    SettingMenu(Icons.Rounded.AspectRatio, stringResource(R.string.aspect_ratio),
-        listOf(stringResource(R.string.fit), stringResource(R.string.fill), stringResource(R.string.stretch), "16:9", "4:3"),
-        fit) { change("fit", it) }
-    val label = stringResource(R.string.web_zoom)
-    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.ZoomIn, null, tint = colors.onSurfaceVariant)
-        Text(label, Modifier.weight(1f).padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
-        Text("$zoom%", color = colors.primary, style = MaterialTheme.typography.labelLarge)
-        IconButton({ change("zoom", 100) }, enabled = zoom != 100) {
-            Icon(Icons.Rounded.RestartAlt, stringResource(R.string.reset))
-        }
+    Group {
+        SettingLine(Icons.Rounded.Speed, stringResource(R.string.playback_speed), speedLabel(speed),
+            modifier = Modifier.testTag("player.speed")) { editingHold = false }
+        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), thickness = .5.dp, color = colors.outlineVariant.copy(.55f))
+        SettingLine(Icons.Rounded.TouchApp, stringResource(R.string.long_press_speed), speedLabel(hold),
+            modifier = Modifier.testTag("player.holdSpeed")) { editingHold = true }
     }
-    Slider(zoom.toFloat(), { change("zoom", it.roundToInt()) },
-        Modifier.padding(horizontal = 24.dp).testTag("player.zoom").semantics { contentDescription = label },
-        valueRange = 50f..maxZoom.toFloat(), steps = (maxZoom - 50) / 5 - 1)
-    HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 6.dp), color = colors.outlineVariant)
+    Group {
+        SettingMenu(Icons.Rounded.AspectRatio, stringResource(R.string.aspect_ratio),
+            listOf(stringResource(R.string.fit), stringResource(R.string.fill), stringResource(R.string.stretch), "16:9", "4:3"),
+            fit) { change("fit", it) }
+        val label = stringResource(R.string.web_zoom)
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.ZoomIn, null, tint = colors.onSurfaceVariant)
+            Text(label, Modifier.weight(1f).padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+            Text("$zoom%", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+            IconButton({ change("zoom", 100) }, enabled = zoom != 100) {
+                Icon(Icons.Rounded.RestartAlt, stringResource(R.string.reset))
+            }
+        }
+        Slider(zoom.toFloat(), { change("zoom", it.roundToInt()) },
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp).testTag("player.zoom").semantics { contentDescription = label },
+            valueRange = 50f..maxZoom.toFloat())
+    }
     editingHold?.let { longPress ->
         SpeedDialog(if (longPress) hold else speed, longPress, { editingHold = null }) {
             change(if (longPress) "hold" else "speed", it)
@@ -152,10 +160,10 @@ internal fun PlaybackPreferences(
 internal fun SettingLine(icon: ImageVector, label: String, value: String? = null, hint: String? = null,
                          modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp)
-        .padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.titleMedium)
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (value != null) {
@@ -172,7 +180,8 @@ internal fun SettingMenu(icon: ImageVector, label: String, items: List<String>, 
     Box(contentAlignment = Alignment.CenterEnd) {
         SettingLine(icon, label, items.getOrElse(selected) { items.first() }) { open = true }
         Box(Modifier.padding(end = 24.dp)) {
-            DropdownMenu(open, { open = false }) {
+            DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium,
+                containerColor = MaterialTheme.colorScheme.surface) {
                 items.forEachIndexed { index, name ->
                     DropdownMenuItem(text = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         trailingIcon = { if (index == selected) Icon(Icons.Rounded.Check, null) },

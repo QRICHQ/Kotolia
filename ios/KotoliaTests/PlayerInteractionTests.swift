@@ -29,6 +29,18 @@ final class PlayerInteractionTests: XCTestCase {
     XCTAssertEqual(SeekPreview(origin: 1000, duration: 60000, delta: 80, width: 400)?.target, 3000)
   }
 
+  func testPicturePinchAnchorsFocusAndClampsLetterboxPan() {
+    let screen = CGSize(width: 400, height: 800)
+    let initial = PictureTransform.offset(.zero, focus: CGPoint(x: 70, y: 80), motion: CGSize(width: 10, height: 12),
+                                          factor: 2, zoom: 2, viewport: screen, aspect: 16 / 9)
+    XCTAssertEqual(initial, CGSize(width: -60, height: 0))
+    let edge = PictureTransform.offset(initial, focus: .zero, motion: CGSize(width: 800, height: 800),
+                                       factor: 1, zoom: 2, viewport: screen, aspect: 16 / 9)
+    XCTAssertEqual(edge, CGSize(width: 200, height: 0))
+    XCTAssertEqual(PictureTransform.offset(edge, focus: .zero, motion: .zero, factor: 0.5, zoom: 1,
+                                           viewport: screen, aspect: 16 / 9), .zero)
+  }
+
   func testEdgeAndVerticalPansStayAvailableToSystem() {
     let horizontal = CGPoint(x: 80, y: 4)
     XCTAssertFalse(SeekPreview.allowsPan(start: 20, width: 350, velocity: horizontal))

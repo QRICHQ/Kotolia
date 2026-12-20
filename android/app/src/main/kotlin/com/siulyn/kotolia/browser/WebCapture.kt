@@ -1,11 +1,5 @@
 package com.siulyn.kotolia.browser
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.res.stringResource
 import android.media.MediaMetadataRetriever
 import android.util.Base64
 import android.webkit.WebView
@@ -153,64 +147,14 @@ internal fun WebMedia.attach(store: LibraryStore, web: WebView, source: String, 
     }
 }
 
-@androidx.compose.runtime.Composable
-internal fun WebCaptureActions(store: LibraryStore, media: WebMedia, web: WebView, close: () -> Unit) {
-    val source = media.info.s("webSource")
-    if (media.blocked || source.isEmpty()) return
-    val resolver = web.context.contentResolver
-    var pending by remember { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) media.attach(store, web, pending) {
-            withContext(Dispatchers.IO) {
-                resolver.openInputStream(uri)?.use { input ->
-                    val buffer = ByteArray(8192)
-                    val data = ByteArrayOutputStream()
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        checkForUser(data.size() + count <= 8388608) { store.message(R.string.subtitle_file_is_too_large) }
-                        data.write(buffer, 0, count)
-                    }
-                    data.toString("UTF-8")
-                } ?: throw UserFailure(store.message(R.string.unable_to_read_subtitles))
-            }
-        }
-        close()
-    }
-    fun save(kind: String) {
-        val session = WebCapture(web, source, kind)
-        val title = web.title ?: store.message(R.string.web_video)
-        media.capture = session
-        media.recording = kind == "record"
-        media.transfer = store.launch {
-            try { session.save(store, title) }
-            finally { if (media.capture === session) media.capture = null }
-        }
-        close()
-    }
-    Column {
-        if (store.webCaptionSource.isNotEmpty()) {
-            TextButton({ store.close(); close() }) { Text(stringResource(R.string.stop)) }
-        } else {
-            TextButton({ pending = source; picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.web_import)) }
-            TextButton({
-                media.attach(store, web, source) { WebCapture(web, source, "text").text() }
-                close()
-            }) { Text(stringResource(R.string.web_reuse)) }
-            TextButton({ media.attach(store, web, source); close() }) { Text(stringResource(R.string.web_audio)) }
-            Text(stringResource(R.string.web_audio_note), style = MaterialTheme.typography.bodySmall)
-        }
-        if (media.capture != null) {
-            TextButton({
-                if (media.recording) media.capture?.end(true) else media.transfer?.cancel()
-                close()
-            }) { Text(stringResource(if (media.recording) R.string.web_record_stop else R.string.cancel)) }
-        } else {
-            if (media.info.s("source").isEmpty()) {
-                TextButton({ save("download") }) { Text(stringResource(R.string.web_full_download)) }
-            }
-            TextButton({ save("record") }) { Text(stringResource(R.string.web_record)) }
-            Text(stringResource(R.string.web_record_note), style = MaterialTheme.typography.bodySmall)
-        }
+internal fun WebMedia.savePlayback(store: LibraryStore, web: WebView) {
+    val source = info.s("webSource")
+    if (blocked || capture != null || source.isEmpty()) return
+    val session = WebCapture(web, source, "download")
+    val title = web.title ?: store.message(R.string.web_video)
+    capture = session
+    transfer = store.launch {
+        try { session.save(store, title) }
+        finally { if (capture === session) capture = null }
     }
 }

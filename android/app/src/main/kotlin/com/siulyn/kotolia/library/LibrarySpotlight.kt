@@ -115,14 +115,15 @@ private fun FeaturedVideo(
         Box(Modifier.fillMaxWidth().height(height)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].collectionId }) { page ->
                 val item = items[page]
+                val origin = remember(item) { CoverOrigin() }
                 Box(Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.play)) {
                     val duration = item.optLong("duration")
                     val target = if (duration > 0 && item.optLong("position") >= duration) {
                         RowData(item.toString()).put("position", 0L)
                     } else item
-                    store.openMedia(target)
+                    store.openMedia(target, origin)
                 }.semantics { contentDescription = item.displayTitle }) {
-                    VideoCover(store, contents.coverFor(item), Modifier.matchParentSize(), featured = true)
+                    VideoCover(store, contents.coverFor(item), Modifier.matchParentSize(), featured = true, origin = origin)
                     if (item.isEpisode) SeriesArtwork(store, item.collectionId, Modifier.matchParentSize(), featured = true)
                 }
             }
@@ -192,7 +193,8 @@ private fun LibraryControls(
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
             }
-            DropdownMenu(filtering, { filtering = false }) {
+            DropdownMenu(filtering, { filtering = false }, shape = MaterialTheme.shapes.medium,
+                containerColor = colors.surface) {
                 choices.forEach { choice ->
                     DropdownMenuItem(
                         text = { Text(choice.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -212,7 +214,8 @@ private fun LibraryControls(
                 if (!large) Text(label, color = colors.primary, style = type.labelLarge)
                 Icon(Icons.Rounded.SwapVert, if (large) label else null, Modifier.size(18.dp), tint = colors.primary)
             }
-            DropdownMenu(sorting, { sorting = false }) {
+            DropdownMenu(sorting, { sorting = false }, shape = MaterialTheme.shapes.medium,
+                containerColor = colors.surface) {
                 LibrarySort.entries.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(stringResource(option.label)) },
@@ -239,7 +242,8 @@ private fun ShelfCard(
 ) {
     val id = video.s("id")
     val menu = remember(id) { mutableStateOf(false) }
-    val open = { if (video.isEpisode) episodes(video.collectionId) else store.openMedia(video) }
+    val origin = remember(id) { CoverOrigin() }
+    val open = { if (video.isEpisode) episodes(video.collectionId) else store.openMedia(video, origin) }
     val interaction = if (video.isEpisode) {
         Modifier.clickable(onClickLabel = stringResource(R.string.library_episodes), onClick = open)
     } else {
@@ -249,7 +253,7 @@ private fun ShelfCard(
     }
     Column(Modifier.fillMaxWidth().then(interaction)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
-            VideoCover(store, grid.coverFor(video), Modifier.matchParentSize())
+            VideoCover(store, grid.coverFor(video), Modifier.matchParentSize(), origin = origin)
             if (video.isEpisode) {
                 SeriesArtwork(store, video.collectionId, Modifier.matchParentSize())
                 Row(Modifier.align(Alignment.BottomEnd).padding(7.dp).background(Color.Black.copy(.7f), CircleShape)

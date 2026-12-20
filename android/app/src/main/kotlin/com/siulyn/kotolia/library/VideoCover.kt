@@ -15,6 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
@@ -35,9 +39,16 @@ private val covers = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
 @OptIn(ExperimentalCoroutinesApi::class)
 private val frames = Dispatchers.IO.limitedParallelism(2)
 
+/** Keep the artwork already on screen, including its position before the library leaves composition. */
+internal class CoverOrigin {
+    var bounds = Rect.Zero
+    var bitmap: Bitmap? = null
+    var featured = false
+}
+
 @Composable
 internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier = Modifier.size(92.dp, 58.dp),
-                        featured: Boolean = false) {
+                        featured: Boolean = false, origin: CoverOrigin? = null) {
     val path = item.s("path")
     val reference = item.s("reference")
     val context = LocalContext.current
@@ -76,7 +87,12 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
     }
     val hue = (item.collectionId.hashCode() and 0xffff) % 360f
     val gradient = Brush.linearGradient(listOf(Color.hsv(hue, .46f, .56f), Color.hsv((hue + 32f) % 360f, .66f, .28f)))
-    Box(modifier.clip(RoundedCornerShape(if (featured) 0.dp else 12.dp)).background(gradient),
+    val anchored = if (origin == null) modifier else {
+        SideEffect { origin.bitmap = frame; origin.featured = featured }
+        modifier.onGloballyPositioned { if (store.openingCover !== origin) origin.bounds = it.boundsInWindow() }
+            .alpha(if (store.openingCover === origin) 0f else 1f)
+    }
+    Box(anchored.clip(RoundedCornerShape(if (featured) 0.dp else 12.dp)).background(gradient),
         contentAlignment = Alignment.Center) {
         val image = frame
         if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

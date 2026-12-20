@@ -18,8 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -227,8 +225,7 @@ private fun ExploreHome(store: LibraryStore, draft: MutableState<String>, inline
                 KotoliaLogo(Modifier.height(logoHeight))
                 Text("Kotolia", Modifier.padding(top = 8.dp, bottom = 24.dp).semantics { heading() },
                     style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black,
-                    color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f)
-                        Color(0xFFD9E8FF) else Color(0xFF0F3D70))
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             OutlinedTextField(
                 input, { input = it; invalid = false },

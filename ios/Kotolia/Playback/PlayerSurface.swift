@@ -4,13 +4,23 @@ import SwiftUI
 final class PictureView: UIView {
   override class var layerClass: AnyClass { AVPlayerLayer.self }
   var video: AVPlayerLayer { layer as! AVPlayerLayer }
+  var readiness: NSKeyValueObservation?
 }
 
 struct Picture: UIViewRepresentable {
   let player: AVPlayer
   let gravity: AVLayerVideoGravity
 
-  func makeUIView(context: Context) -> PictureView { PictureView() }
+  var onReady: (() -> Void)?
+  func makeUIView(context: Context) -> PictureView {
+    let view = PictureView()
+    if let onReady {
+      view.readiness = view.video.observe(\.isReadyForDisplay, options: [.new]) { _, change in
+        if change.newValue == true { DispatchQueue.main.async { onReady() } }
+      }
+    }
+    return view
+  }
   func updateUIView(_ view: PictureView, context: Context) {
     if view.video.player !== player { view.video.player = player }
     view.video.videoGravity = gravity
@@ -56,6 +66,7 @@ struct PlayerSurface: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @State private var controls = true
+  @State private var firstFrame = false
   @State private var playing = false
   @AppStorage("swipeToSeek") private var swipe = true
   @State private var preview: SeekPreview?
@@ -64,6 +75,7 @@ struct PlayerSurface: View {
     PlaybackSpeed.hold(storedHoldSpeed)
   }
   @State private var held = false
+  @State private var pinching = false
   private var accelerating: Bool { held && playing }
   @State private var drag: Double?
   @State private var revision = 0
@@ -72,7 +84,7 @@ struct PlayerSurface: View {
   private var muted: Bool { options.muted }
   private var mode: String { options.mode }
   private var length: Int { seekable ? duration : 0 }
-  private var visible: Bool { controls && !accelerating && preview == nil && !options.adjustingBox && !options.drawer }
+  private var visible: Bool { controls && !pinching && !accelerating && preview == nil && !options.adjustingBox && !options.drawer }
   private var autoHide: Bool { !voiceOver && visible && playing && drag == nil }
   private var gravity: AVLayerVideoGravity {
     fit == 0 ? .resizeAspect : fit == 1 ? .resizeAspectFill : .resize
@@ -244,16 +256,27 @@ struct PlayerSurface: View {
       let frame = fit < 3 ? bounds : AVMakeRect(
         aspectRatio: fit == 3 ? CGSize(width: 16, height: 9) : CGSize(width: 4, height: 3),
         insideRect: bounds)
-      Picture(player: fast.active, gravity: gravity)
+      Picture(player: fast.active, gravity: gravity, onReady: { firstFrame = true })
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(options.zoom)
+        .offset(fullscreen ? options.pan : .zero)
+        .onChange(of: box.size) { _ in options.pan = .zero }
+        .onChange(of: fit) { _ in options.pan = .zero }
         .position(x: frame.midX, y: frame.midY)
     }.allowsHitTesting(false)
   }
 
+  private var pictureAspect: CGFloat {
+    if fit == 3 { return 16 / 9 }
+    if fit == 4 { return 4 / 3 }
+    guard fit == 0, let size = player.currentItem?.presentationSize, size.height > 0 else { return 0 }
+    return size.width / size.height
+  }
+
   private var gestures: some View {
     PlayerGestures(time: time, duration: length, swipe: swipe, voiceOver: voiceOver,
-                   preview: $preview, held: $held) {
+                   fullscreen: fullscreen, aspect: pictureAspect, pinching: pinching, zoom: options.zoom,
+                   offset: $options.pan, preview: $preview, held: $held) {
       controls.toggle()
     } doubleTap: { fraction in
       if fraction < 0.35 { jump(-10000) }
@@ -331,8 +354,37 @@ struct PlayerSurface: View {
         overlay
       }
     }
+    .background {
+      if fullscreen && !options.drawer && !options.adjustingBox && !voiceOver {
+        PicturePinch { delta in
+          pinching = delta != nil
+          guard let delta else { return }
+          held = false
+          preview = nil
+          let old = options.zoom
+          if options.zoomBeforePinch == nil { options.zoomBeforePinch = old }
+          let value = min(2.5, max(min(1, old), old * delta.scale))
+          options.zoom = value
+          options.pan = PictureTransform.offset(options.pan, focus: delta.focus, motion: delta.motion,
+            factor: value / old, zoom: value, viewport: delta.size, aspect: pictureAspect)
+        }
+      }
+    }
+    .overlay(alignment: .top) {
+      if fullscreen && !options.drawer {
+        ZoomFeedback(percent: Int((options.zoom * 100).rounded()), pinching: pinching)
+      }
+    }
     .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: visible)
     .clipped().foregroundStyle(.white).buttonStyle(.plain)
+    .background {
+      if store.openingCover != nil {
+        GeometryReader { geometry in
+          Color.clear.preference(key: PictureDestination.self, value: PictureDestination(
+            frame: geometry.frame(in: .global), ready: firstFrame, fullscreen: fullscreen))
+        }
+      }
+    }
     .onReceive(player.publisher(for: \.timeControlStatus)) { status in
       playing = status != .paused || fast.queue != nil
       if !playing { controls = true }
@@ -384,5 +436,29 @@ struct QuickPlaybackSpeed: View {
       Text(rate.formatted() + "×").font(.caption.monospacedDigit().weight(.semibold))
         .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }.accessibilityLabel("Playback speed").accessibilityValue(rate.formatted() + "×")
+  }
+}
+
+struct ZoomFeedback: View {
+  let percent: Int
+  let pinching: Bool
+  @State private var showing = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Text(verbatim: String(percent) + "%").font(.subheadline.monospacedDigit().weight(.semibold))
+      .foregroundStyle(.white).padding(.horizontal, 15).padding(.vertical, 7)
+      .background(.black.opacity(0.72), in: Capsule())
+      .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.75) }
+      .padding(.top, 60)
+      .opacity(showing ? 1 : 0).allowsHitTesting(false).accessibilityHidden(!showing)
+      .accessibilityIdentifier("player.zoomFeedback")
+      .task(id: pinching) {
+        if pinching { showing = true }
+        else if showing {
+          try? await Task.sleep(for: .milliseconds(580))
+          if !Task.isCancelled { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { showing = false } }
+        }
+      }
   }
 }

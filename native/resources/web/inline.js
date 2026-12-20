@@ -51,11 +51,10 @@
   const listen = (el,name,fn) => el.addEventListener(name,fn,{signal:controller.signal});
   const controlKey=ui.controlKey;
   const layerID=1+Math.floor(Math.random()*2147483646);
-  let timeout, pending, holding, holdTimer, held = false, nativeTimeout, needsTap=false;
+  let timeout, pending, holding, holdTimer, held = false, changed=false;
   function remove() {
     collapse();
     controller.abort();
-    clearTimeout(nativeTimeout);
     release();
     if (ui.apple) document[Symbol.for("kotolia.hls")]?.stop(video);
     clearTimeout(tapTimer);
@@ -74,19 +73,16 @@
     *{box-sizing:border-box;color:white;font:600 13px system-ui,sans-serif;user-select:none;
       -webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
     section{position:absolute;inset:0;transition:opacity .18s;background:linear-gradient(#0005,transparent 35%,transparent 50%,#000c)}
-    :host([data-native]) :is(header,footer,.center,.jump,.side){display:none!important}
     section.off{opacity:0} section.off button,section.off input{pointer-events:none}
     button{padding:0 6px;min-width:40px;height:40px;border:0;border-radius:22px;background:transparent;
       display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;text-shadow:0 1px 3px #000}
     button:active,button:focus-visible{background:#ffffff38}
     svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-    header,footer{position:absolute;display:flex;align-items:center;left:6px;right:6px;gap:2px}
-    header{top:3px;justify-content:flex-end}footer{bottom:1px}
-    .center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#0009;width:58px;height:58px;border-radius:50%}
-    .center svg{width:30px;height:30px}
-    .jump{position:absolute;top:50%;transform:translate(-50%,-50%);background:#0009;width:42px;height:42px}
-    .jump svg{position:absolute;width:30px;height:30px}
-    .jump span{font-size:11px;margin-top:3px}
+    header,footer{position:absolute;display:flex;align-items:center;gap:2px}
+    .center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%}
+    .jump{position:absolute;top:50%;transform:translate(-50%,-50%);width:42px;height:42px}
+    .jump svg{position:absolute}
+    .jump span{margin-top:3px}
     input{flex:1;min-width:20px;width:20px;height:32px;accent-color:#fff;margin:0 3px}
     .timeline{position:relative;flex:1;min-width:20px;margin:0 3px}
     .timeline input{display:block;width:100%;margin:0;position:relative;z-index:1;appearance:none;
@@ -97,12 +93,11 @@
     .timeline canvas{position:absolute;left:7px;top:50%;transform:translateY(-50%);width:calc(100% - 14px);
       height:6px;border-radius:3px;background:#444;pointer-events:none}
     time{font:500 11px system-ui;font-variant-numeric:tabular-nums}
-    header button:first-child{margin-right:auto}
-    .side{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:#0006}
+    .side{position:absolute;top:50%;transform:translateY(-50%)}
     /* A landscape measurement must not widen the page during the return to portrait. */
     :host(:not([data-expanded])){max-width:100vw!important}
     :host([data-expanded]){position:fixed!important;inset:0!important;width:100%!important;height:100%!important}
-    :host([data-expanded]) section{touch-action:pinch-zoom}
+    :host([data-expanded]) section{touch-action:none!important}
     :host([data-expanded]) header{top:max(4px,env(safe-area-inset-top))}
     :host([data-expanded]) footer{bottom:max(4px,env(safe-area-inset-bottom))}
     .scrub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;
@@ -115,38 +110,57 @@
     @media(prefers-reduced-motion:reduce){.scrub .target{transition:none}}
     .scrub span{font-size:14px;letter-spacing:.2px}
     :host([data-apple]) .scrub{border:1px solid #ffffff30;backdrop-filter:blur(16px)}
-    :host([data-apple]) .sound{order:-2}
-    :host([data-apple]) .cc{order:-1;margin-right:auto}
-    :host([data-apple]) header button:first-child{margin-right:0}
+    /* The player and the picture share one document coordinate system. */
+    section{--unit:var(--scale,1);--icon:calc(22px * var(--unit));--disc:calc(44px * var(--unit));
+      --gap:calc(64px * var(--unit));--edge:max(5px,calc(10px * var(--unit)))}
+    header,footer{left:var(--edge);right:var(--edge)}
+    header{top:var(--edge);justify-content:space-between}
+    header div{display:flex;align-items:center;border-radius:24px}
+    header button,.side{min-width:40px;height:40px}
+    header svg,.side svg,.cc svg{width:var(--icon);height:var(--icon)}
+    .center,.jump,.side{background:transparent;isolation:isolate}
+    .center{width:max(44px,calc(54px * var(--unit)));height:max(44px,calc(54px * var(--unit)))}
+    .center svg{width:calc(28px * var(--unit));height:calc(28px * var(--unit))}
+    .center svg path{fill:currentColor;stroke-width:2.4}
+    .center[data-icon=pause] svg path{stroke-width:5}
+    .jump.back{left:calc(50% - var(--gap))}
+    .jump.forward{left:calc(50% + var(--gap))}
+    .jump svg{width:calc(26px * var(--unit));height:calc(26px * var(--unit))}
+    .jump span{font-size:max(9px,calc(10px * var(--unit)))}
+    .side{right:var(--edge)}
+    .center::before,.jump::before,.side::before{content:"";position:absolute;z-index:-1;
+      width:var(--disc);height:var(--disc);border-radius:50%;background:#0007;pointer-events:none}
+    .center::before{width:calc(54px * var(--unit));height:calc(54px * var(--unit));background:#0009}
+    .center:active::before,.jump:active::before,.side:active::before{background:#ffffff45}
+    :host([data-apple]) header div,:host([data-apple]) :is(.center,.jump,.side)::before{
+      background:#16181e57;box-shadow:inset 0 0 0 1px #ffffff38,0 2px 8px #0002;
+      -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
+    :host([data-apple]) header div{height:var(--disc)}
+    :host([data-apple]) header button{min-width:max(38px,var(--disc));padding:0}
     :host([data-apple]) .full{order:2}
     :host([data-apple]) .more{order:3}
-    :host([data-apple]) .center,:host([data-apple]) .jump{background:#15151878;backdrop-filter:blur(14px)}
-    :host([data-compact]) .center,:host([data-compact]) .jump{top:25px;width:42px;height:42px}
-    :host([data-compact]) .center svg{width:22px;height:22px}
-    :host([data-compact]) .jump.back{left:calc(50% - 44px)!important}
-    :host([data-compact]) .jump.forward{left:calc(50% + 44px)!important}
-    :host([data-compact]) .jump svg{width:25px;height:25px}
-    :host([data-apple]) .timeline input::-webkit-slider-thumb{width:30px;height:20px;margin-top:-7px;border-radius:11px}
-    :host([data-apple]) .timeline canvas{left:15px;width:calc(100% - 30px)}
+    :host([data-apple]) .timeline input::-webkit-slider-thumb{width:26px;height:18px;margin-top:-6px;border-radius:12px}
+    :host([data-apple]) .timeline canvas{left:13px;width:calc(100% - 26px)}
+    .timeline canvas{height:calc(5px * var(--unit));background:#ffffff50}
+    footer{gap:5px;bottom:2px}
+    footer button{padding:0 3px}
+    header,footer,time,.timeline{pointer-events:none}
+    section:not(.off) :is(button,input){pointer-events:auto}
+    .timeline input{touch-action:none}
     :host(:not([data-expanded])) .rotation{display:none}
     .rotation:disabled{opacity:.45}
-    @container(max-width:300px){.rotation{min-width:32px;padding:0}}
+    @container(max-width:300px){.rotation{min-width:32px;padding:0}time:last-of-type{display:none}}
+    @container(max-width:245px){time{display:none}footer{gap:0}}
     .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);
       background:#0009;border-radius:12px;padding:3px 8px;font:600 12px system-ui;pointer-events:none}
     :host([data-expanded]) .boost{top:calc(12px + env(safe-area-inset-top))}
     :host([data-expanded]) :is(header,footer){left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
-    .cc svg{width:24px;height:24px;transition:transform .16s,opacity .16s}
+    .cc svg{transition:transform .16s,opacity .16s}
     .cc[aria-pressed=true] svg{fill:currentColor;stroke-width:1.5;fill-rule:evenodd}
     .cc:active svg{transform:scale(.88)}
     .cc:disabled{opacity:.45}
-    :host([data-apple]) header button{width:40px;height:40px;border:1px solid #ffffff24;
-      background:#12131866;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-    :host([data-apple]) header button:active{background:#ffffff45}
-    :host(:not([data-apple])) header button{min-width:44px;height:46px}
-    :host(:not([data-apple])) .cc svg{stroke-width:1.8}
     @media(prefers-reduced-motion:reduce){.cc svg{transition:none}}
     [hidden]{display:none!important}
-    @container(max-width:260px){time:last-of-type{display:none}button{min-width:36px;padding:0 4px}}
   `;
   root.appendChild(style);
   function element(parent,tag,cls="") {
@@ -159,6 +173,7 @@
   const boost=element(root,"span","boost");
   boost.hidden=true;
   const top = element(surface,"header"), bar = element(surface,"footer");
+  const leading=element(top,"div"), trailing=element(top,"div");
   let settingsID=0, opening=false;
   const icons = {
     play:"M6 4L20 12L6 20Z", pause:"M8 5V19M16 5V19", download:"M12 3V15M6 10L12 16L18 10M4 16V21H20V16",
@@ -175,10 +190,8 @@
     svg.appendChild(path);
     b.replaceChildren(svg);
   }
-  const actions=new WeakMap();
   function button(parent,label,action) {
     const b = element(parent,"button");
-    actions.set(b,action);
     b.type = "button";
     b.setAttribute("aria-label",label);
     listen(b,"click",e => {
@@ -186,6 +199,7 @@
       if (!e.isTrusted || held || surface.classList.contains("off")) return;
       reveal();
       action();
+      changed=true;
     });
     return b;
   }
@@ -227,14 +241,7 @@
       assigned = result.source;
       video.src = assigned;
     }
-    video.play().catch(error=>{
-      // A site may require a trusted DOM click to start playback.
-      if (error?.name==="NotAllowedError" && node.hasAttribute("data-native")) {
-        needsTap=true;
-        node.removeAttribute("data-native");
-        reveal();
-      } else fallback();
-    });
+    video.play().catch(fallback);
   }
   // Keep the site's media element in place. Moving it to another document
   // or requesting native video fullscreen would discard custom controls.
@@ -247,7 +254,9 @@
   }
   function collapse() {
     if (!expanded) return;
+    resetTouches();
     expanded=false;
+    panX=panY=0;
     direction=null;
     locked=false;
     updateRotation();
@@ -258,6 +267,8 @@
     zoom=previousZoom;
     resize(false);
     window.scrollTo(...previousScroll);
+    position();
+    sync();
     icon(full,"expand");
     full.setAttribute("aria-label",ui.full);
     requestAnimationFrame(()=>{ if (node.isConnected) { resize(); reveal(); } });
@@ -281,9 +292,11 @@
       temporary(el,"overflow-x","hidden");
       temporary(el,"overflow-y","hidden");
     }
+    temporary(document.documentElement,"background-color","black");
     backdrop=document.createElement("div");
     backdrop.style.cssText="position:fixed!important;inset:0!important;background:black!important;z-index:2147483644!important";
     video.before(backdrop);
+    temporary(video,"translate","0px 0px");
     for (const [prop,value] of Object.entries({position:"fixed",width:"100%",height:"100%",
       "max-width":"none","max-height":"none",transform:"none"}))
       temporary(video,prop,value);
@@ -301,11 +314,11 @@
     resize();
     sync();
   }
-  const full=button(top,ui.full,expand);
+  const full=button(ui.apple?trailing:leading,ui.full,expand);
   full.className="full";
   icon(full,"expand");
   listen(document,"keydown",e=>{if (expanded && e.key==="Escape") collapse();});
-  const sound=button(top,ui.sound,()=>{video.muted=!video.muted;});
+  const sound=button(ui.apple?leading:trailing,ui.sound,()=>{video.muted=!video.muted;});
   sound.className="sound";
   const download=button(surface,ui.download,()=>request("download"));
   download.className="side";
@@ -321,7 +334,6 @@
         video.seekable.end(video.seekable.length-1),video.currentTime+seconds));
     });
     b.className=seconds<0?"jump back":"jump forward";
-    b.style.left=seconds<0?"calc(50% - 62px)":"calc(50% + 62px)";
     icons.jump="M5 6A9 9 0 1 1 3 14M5 2V6H10";
     icon(b,"jump");
     if (seconds>0) b.firstChild.style.transform="scaleX(-1)";
@@ -380,7 +392,7 @@
   const tracks = () => Array.from(video.textTracks || []).filter(t=>["subtitles","captions"].includes(t.kind));
   let active=!!ui.active, savedVideo=!!ui.saved;
   const onDemand=()=>!!result.source && Number.isFinite(video.duration) && video.duration>0 && !/\.flv(?:[?#]|$)/i.test(result.source);
-  const cc = button(top,ui.cc,()=>{
+  const cc = button(ui.apple?leading:trailing,ui.cc,()=>{
     const list=tracks();
     if (active || !list.length) return request(active?"stop":"generate");
     const next=list.some(t=>t.mode==="showing")?-1:0;
@@ -409,9 +421,21 @@
     }
   }
   let holdRate=ui.hold, zoom=1, sx=1, sy=1, ratio=0;
+  let panX=0, panY=0;
+  function placePicture(w,h) {
+    const fit=getComputedStyle(video).objectFit;
+    const aspect=ratio || (fit==="contain" && video.videoHeight?video.videoWidth/video.videoHeight:0);
+    const rw=aspect?Math.min(w,h*aspect):w;
+    const rh=aspect?Math.min(h,w/aspect):h;
+    const x=Math.max(0,(rw*zoom-w)/2), y=Math.max(0,(rh*zoom-h)/2);
+    panX=Math.min(x,Math.max(-x,panX));
+    panY=Math.min(y,Math.max(-y,panY));
+    video.style.setProperty("translate",panX+"px "+panY+"px","important");
+  }
   function resize(updatePosition=true) {
     const w=video.offsetWidth, h=video.offsetHeight;
     if (!w || !h) return;
+    if (expanded) placePicture(w,h);
     if (zoom===1 && !ratio && sx===1 && sy===1) {
       if (updatePosition) position();
       return;
@@ -421,7 +445,7 @@
     override("transform-origin","center");
     override("scale",sx+" "+sy);
     const inset=n=>Math.max(0,50-50/n)+"%";
-    override("clip-path","inset("+inset(sy)+" "+inset(sx)+")");
+    override("clip-path",expanded?"inset(0)":"inset("+inset(sy)+" "+inset(sx)+")");
     if (updatePosition) position();
   }
   // Only the native sheet owns the presentation. Keep playback state on the original element.
@@ -446,6 +470,7 @@
     if (!id || id!==settingsID || document[key]?.node!==node || !video.isConnected ||
         video.mediaKeys || video.error) return false;
     if (action==="close") {closeSettings();return true;}
+    pinchUntil=0;
     if (action==="fit" && Number.isInteger(value) && fits[value]) {
       const [mode,aspect]=fits[value];
       ratio=aspect;
@@ -471,11 +496,11 @@
   icons.rotate="M3 9a9 9 0 1 1 1 8M3 3v6h6";
   icons.locked="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3";
   icons.unlocked="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0";
-  const rotate=button(top,ui.orientation,()=>{
+  const rotate=button(trailing,ui.orientation,()=>{
     if (!expanded || locked || ui.rotationAvailable===false) return;
     direction=innerWidth>innerHeight?"portrait":"landscape";
   });
-  const lock=button(top,ui.lock,()=>{locked=!locked;updateRotation();});
+  const lock=button(trailing,ui.lock,()=>{locked=!locked;updateRotation();});
   rotate.className=lock.className="rotation";
   icon(rotate,"rotate");
   function updateRotation() {
@@ -485,7 +510,7 @@
     icon(lock,locked?"locked":"unlocked");
   }
   updateRotation();
-  const more=button(top,ui.more,()=>{
+  const more=button(trailing,ui.more,()=>{
     settingsID=1+Math.floor(Math.random()*2147483646);
     opening=true;
     reveal();
@@ -501,19 +526,19 @@
     icon(play,video.paused?"play":"pause");
     icon(sound,video.muted?"muted":"sound");
     sound.setAttribute("aria-label",video.muted?ui.unmute:ui.sound);
-    download.style.top="50%";
-    const compact=ui.apple && node.clientHeight<280 && node.clientWidth>=268 && !expanded;
-    node.toggleAttribute("data-compact",!!compact);
-    const transport=ui.apple && (compact || node.clientHeight>=280);
-    center.hidden=!transport && (!video.paused || node.clientHeight<142);
-    play.hidden=!!transport;
-    back.hidden=forward.hidden=center.hidden || node.clientWidth<(compact?366:264) ||
+    const width=node.clientWidth, height=node.clientHeight;
+    const scale=expanded?1:Math.min(1,Math.max(.72,Math.min(width/500,height/280)));
+    surface.style.setProperty("--scale",String(scale));
+    center.hidden=height<148;
+    play.hidden=!center.hidden;
+    icon(center,video.paused?"play":"pause");
+    back.hidden=forward.hidden=center.hidden || width<300 ||
       !Number.isFinite(video.duration) || !video.seekable.length;
     const display=readClock(video);
     elapsed.textContent=clock(display.currentTime);
     duration.textContent=clock(display.duration);
     seek.disabled=!Number.isFinite(video.duration);
-    download.hidden=!result.source || video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
+    download.hidden=height<134 || !result.source || video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
     seek.max=Number.isFinite(display.duration)?String(display.duration):"1";
     seek.value=String(display.currentTime);
     drawRanges();
@@ -615,10 +640,96 @@
       else reveal();
     }
   }
+  // Keep the browser viewport fixed. Only the picture follows the pinch centroid.
+  const touches=new Map();
+  let moving=false, nativePinching=false, pinchUntil=0;
+  function resetTouches() {
+    touches.clear();
+    nativePinching=false;
+    pinchUntil=0;
+    moving=false;
+    release();
+  }
+  function transformStart() {
+    release();
+    held=moving=true;
+    clearTimeout(tapTimer);
+    clearTimeout(timeout);
+    lastTap=null;
+    surface.classList.add("off");
+  }
+  function touchCenter() {
+    const [a,b]=touches.values();
+    if (!b) return {...a,distance:0};
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(b.x-a.x,b.y-a.y)};
+  }
+  function magnify(scale,x,y,dx,dy) {
+    const old=zoom;
+    zoom=Math.min(2.5,Math.max(Math.min(1,old),old*scale));
+    const factor=zoom/old;
+    panX=panX*factor+dx+x*(1-factor);
+    panY=panY*factor+dy+y*(1-factor);
+    resize(false);
+  }
+  function pinch(id,token,scale,x,y,dx,dy) {
+    if (!ui.nativePinch || id!==layerID || !controlKey || token!==controlKey || !expanded || settingsID) return;
+    if (scale===undefined) {
+      nativePinching=moving=false;
+      pinchUntil=performance.now()+150;
+      reveal();
+      return;
+    }
+    if (![scale,x,y,dx,dy].every(Number.isFinite) || scale<=0) return;
+    if (!nativePinching) {
+      touches.clear();
+      transformStart();
+      nativePinching=true;
+    }
+    const box=surface.getBoundingClientRect();
+    magnify(scale,x*box.width,y*box.height,dx*box.width,dy*box.height);
+  }
+  function transform(e) {
+    if (!expanded || !touches.has(e.pointerId)) return false;
+    const before=touchCenter();
+    touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (!moving) return false;
+    const after=touchCenter(), box=surface.getBoundingClientRect();
+    magnify(before.distance>1 && after.distance>1?after.distance/before.distance:1,
+      before.x-box.left-box.width/2,before.y-box.top-box.height/2,after.x-before.x,after.y-before.y);
+    return true;
+  }
+  function finishTouch(e) {
+    if (!touches.has(e.pointerId)) return false;
+    if (touches.size>=2 && moving) pinchUntil=performance.now()+150;
+    touches.delete(e.pointerId);
+    if (!moving) return false;
+    if (!touches.size) {
+      moving=false;
+      reveal();
+    }
+    return true;
+  }
   listen(surface,"contextmenu",e=>e.preventDefault());
   listen(surface,"pointerdown",e=>{
-    if (!e.isTrusted || !e.isPrimary || e.button!==0) return release();
+    if (!e.isTrusted || e.button!==0 || nativePinching) return;
+    if (expanded && ui.nativePinch && !e.isPrimary) {
+      release();
+      held=true;
+      return;
+    }
+    if (expanded && !settingsID && (e.target===surface || center.contains(e.target) ||
+        back.contains(e.target) || forward.contains(e.target))) {
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (touches.size>1) {
+        transformStart();
+        surface.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    if (!e.isPrimary) return release();
     held=false;
+    // When the page itself is magnified, a horizontal drag pans the page.
+    if (!expanded && window.visualViewport?.scale > 1.01) return;
     if (settingsID || (e.target!==surface && !center.contains(e.target) &&
         !back.contains(e.target) && !forward.contains(e.target))) return;
     const box=surface.getBoundingClientRect();
@@ -639,12 +750,21 @@
     },420);
   });
   listen(surface,"pointermove",e=>{
+    if (transform(e)) return;
     if (!drag || e.pointerId!==drag.id || holding!=null) return;
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
     if (drag.target==null) {
       if (Math.hypot(dx,dy)<9) return;
       clearTimeout(holdTimer);
       held=true;
+      if (expanded && zoom>1) {
+        transformStart();
+        surface.setPointerCapture(e.pointerId);
+        panX+=dx;
+        panY+=dy;
+        resize(false);
+        return;
+      }
       if (!drag.canSeek || Math.abs(dx)<=Math.abs(dy)*1.3) return release();
       surface.setPointerCapture(e.pointerId);
       clearTimeout(tapTimer);
@@ -665,17 +785,20 @@
     if (!frameTimer) frameTimer=setTimeout(()=>{frameTimer=null;previewFrame();},75);
   });
   listen(surface,"pointerup",e=>{
+    if (finishTouch(e)) return;
     const end=drag;
     release();
     if (end?.target!=null && e.pointerId===end.id && video.currentSrc===end.source &&
         video.seekable.length && Number.isFinite(video.duration)) video.currentTime=end.target;
   });
-  for (const name of ["pointercancel","pointerleave","lostpointercapture"]) listen(surface,name,release);
-  listen(window,"blur",release);
+  for (const name of ["pointercancel","pointerleave","lostpointercapture"]) listen(surface,name,e=>{
+    if (!finishTouch(e) && drag?.id===e.pointerId) release();
+  });
+  listen(window,"blur",resetTouches);
   listen(video,"pause",()=>{
     if (!ui.apple || !document[Symbol.for("kotolia.hls")]?.current(video)?.loading) release();
   });
-  listen(document,"visibilitychange",release);
+  listen(document,"visibilitychange",resetTouches);
   listen(surface,"click",e=>{
     e.stopPropagation();
     if (!e.isTrusted || held || e.target!==surface) return;
@@ -698,56 +821,14 @@
       else surface.classList.add("off");
     },260);
   });
-  // A live native overlay hides only the web buttons. Gesture handling and cross-origin
-  // preview frames stay on the original video. Restore web controls if polling stops.
-  const nativeButtons={play,sound,full,back,forward,cc,download,more,rate,rotate,lock};
-  function nativeFrame(id) {
+  // The app handles sheets, orientation and zoom feedback. The page owns every control.
+  function nativeStatus(id) {
     if (id!==layerID || !node.isConnected || !video.isConnected || video.mediaKeys || video.error) return null;
-    if (!video.paused) needsTap=false;
-    if (needsTap) return null;
-    const frame=document[key].frame();
-    const box=node.getBoundingClientRect();
-    const left=Math.max(0,box.left),right=Math.min(innerWidth,box.right);
-    const top=Math.max(0,box.top),bottom=Math.min(innerHeight,box.bottom);
-    if (right<=left || bottom<=top || document.elementFromPoint((left+right)/2,(top+bottom)/2)!==node) {
-      node.removeAttribute("data-native");
-      return null;
-    }
-    if (!node.hasAttribute("data-native")) node.setAttribute("data-native","");
-    clearTimeout(nativeTimeout);
-    nativeTimeout=setTimeout(()=>node.removeAttribute("data-native"),1500);
-    const visible=document[key].visible;
-    if (!visible) return {visible:false};
-    const buffered=[];
-    for (let i=0;i<Math.min(64,video.buffered.length);i++)
-      buffered.push([Math.round(video.buffered.start(i)*1000),Math.round(video.buffered.end(i)*1000)]);
-    const ranges=items=>items.slice(0,128).map(r=>[r.start,r.end]);
-    const list=tracks();
-    return {visible,expanded,playing:!video.paused,muted:video.muted,locked,rotate:!rotate.hidden,
-      captions:active || list.some(t=>t.mode==="showing"),active,tracks:list.length,canCC:!cc.disabled,
-      download:!download.hidden,seekable:!!video.seekable.length,rate:speed(video),
-      x:frame.x,y:frame.y,width:frame.width,height:frame.height,viewportAspect:frame.viewportAspect,time:frame.time,duration:frame.duration,
-      buffered:buffered.concat(ranges(downloaded)),generated:ranges(generated)};
-  }
-  function press(id,action,value,keyFromApp) {
-    if (!controlKey || keyFromApp!==controlKey) return false;
-    if (id!==layerID || !node.isConnected || !video.isConnected || video.mediaKeys || video.error ||
-        settingsID || holding!=null || drag?.target!=null) return false;
-    if (action==="seek") {
-      if (!Number.isFinite(value) || !Number.isFinite(video.duration) || !video.seekable.length) return false;
-      video.currentTime=Math.max(0,Math.min(video.duration,value/1000));
-    } else if (action==="speed") {
-      if (!Number.isFinite(value) || value<.1 || value>30 || !setSpeed(video,value)) return false;
-    } else {
-      const control=nativeButtons[action];
-      if (!actions.has(control) || control.disabled) return false;
-      if ((control===back || control===forward) && (!video.seekable.length || !Number.isFinite(video.duration))) return false;
-      if ((control===rotate || control===lock) && (!expanded || rotate.hidden)) return false;
-      if (control===download && download.hidden) return false;
-      actions.get(control)();
-    }
-    reveal();
-    return true;
+    const zoomHint=expanded && !settingsID && (nativePinching || touches.size>=2 || performance.now()<pinchUntil)
+      ? Math.round(zoom*100) : 0;
+    const scan=changed || opening || !!pending;
+    changed=false;
+    return {scan,zoomHint};
   }
   function position() {
     if (!video.isConnected || !node.isConnected || video.parentElement!==node.parentElement || video.mediaKeys) return remove();
@@ -764,9 +845,11 @@
     const base=node.offsetParent;
     const b=base?.getBoundingClientRect();
     const rootBase=!base || base===document.body && getComputedStyle(base).position==="static";
-    const x=rootBase?r.left+scrollX:r.left-b.left+base.scrollLeft-base.clientLeft;
-    const y=rootBase?r.top+scrollY:r.top-b.top+base.scrollTop-base.clientTop;
-    for (const [prop,value] of Object.entries({left:x,top:y,width:r.width,height:r.height}))
+    // Siblings share layout coordinates, independent of the visual viewport during a pinch.
+    const local=base && video.offsetParent===base && getComputedStyle(video).transform==="none";
+    const x=local?video.offsetLeft:rootBase?r.left+scrollX:r.left-b.left+base.scrollLeft-base.clientLeft;
+    const y=local?video.offsetTop:rootBase?r.top+scrollY:r.top-b.top+base.scrollTop-base.clientTop;
+    for (const [prop,value] of Object.entries({left:x,top:y,width:local?video.offsetWidth:r.width,height:local?video.offsetHeight:r.height}))
       node.style.setProperty(prop,value+"px","important");
   }
   try {
@@ -775,21 +858,26 @@
     video.controls=false;
     video.playsInline=true;
     video.after(node);
-    const observer=new ResizeObserver(()=>ratio?resize():position());
+    const observer=new ResizeObserver(()=>{
+      if (expanded || ratio) resize();
+      else position();
+      sync();
+    });
     const sizes=new ResizeObserver(drawRanges);
     sizes.observe(coverage);
     controller.signal.addEventListener("abort",()=>sizes.disconnect());
     observer.observe(video);
     observer.observe(video.parentElement);
+    observer.observe(node);
     controller.signal.addEventListener("abort",()=>observer.disconnect());
-    listen(window,"resize",position);
+    listen(window,"resize",()=>expanded?resize():position());
     listen(document,"fullscreenchange",position);
     listen(video,"webkitendfullscreen",position);
     listen(window,"pagehide",remove);
     listen(video,"error",fallback);
     for (const event of ["play","pause","ended","volumechange","timeupdate","ratechange","loadedmetadata"])
       listen(video,event,()=>{sync();if (event==="pause" || event==="play") reveal();});
-    document[key]={node, video, identity, layerID, nativeFrame, press, get source(){return result.source;},
+    document[key]={node, video, identity, layerID, nativeStatus, pinch, get source(){return result.source;},
       get settingsID(){return settingsID;},get opening(){return opening;},takeSettings,configure,
       get rotation(){return {direction:direction??ui.defaultDirection??"video",locked:locked?1:0,ticket:ui.ticket};}, remove, expand, collapse,
       get expanded(){return expanded;},
@@ -800,6 +888,7 @@
         const viewport=window.visualViewport;
         const w=viewport?.width || innerWidth, h=viewport?.height || innerHeight;
         return {needsBuffer:needsBuffer(video),source:result.source,time:Math.round(readClock(video).currentTime*1000),duration:Number.isFinite(readClock(video).duration)?Math.round(readClock(video).duration*1000):0,
+          documentRect:[r.left+scrollX,r.top+scrollY,r.width,r.height,w],
           playing:video.paused?0:1,x:(r.left-(viewport?.offsetLeft||0))/w,y:(r.top-(viewport?.offsetTop||0))/h,
           width:r.width/w,height:r.height/h,viewportAspect:h/w,expanded,hide:!settingsID && scrub.hidden?0:1,bar:surface.classList.contains("off")?0:44/h};
       },

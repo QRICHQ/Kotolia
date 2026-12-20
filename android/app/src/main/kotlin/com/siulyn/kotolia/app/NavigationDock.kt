@@ -56,7 +56,7 @@ internal fun NavigationDock(tab: Int, select: (Int) -> Unit, onHeight: (Dp) -> U
             Box(Modifier.matchParentSize()) {
                 Box(Modifier.width(cell).fillMaxHeight()
                     .offset { IntOffset((cell.toPx() * position.coerceIn(0f, destinations.lastIndex.toFloat())).roundToInt(), 0) }
-                    .background(colors.surfaceContainerHigh, CircleShape))
+                    .background(colors.secondaryContainer, CircleShape))
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {
                 destinations.forEachIndexed { index, (label, icon) ->

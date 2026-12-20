@@ -46,6 +46,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   private var ticket = UUID().uuidString
   private var controlKey = UUID().uuidString
   private weak var store: LibraryStore?
+  let videoViewport = WebVideoViewport()
   private var scroll = BrowserScroll()
   private var generation = 0
   private var awaitingCommit = false
@@ -254,7 +255,12 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     updateScroll(scrollView)
   }
 
+  func scrollViewDidZoom(_ scrollView: UIScrollView) {
+    videoViewport.update(scrollView)
+  }
+
   func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    videoViewport.update(scrollView)
     guard scrollView.isDragging || scrollView.isDecelerating else { return }
     updateScroll(scrollView)
   }
@@ -289,7 +295,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.studio.list("captionRanges") : nil } ?? []
       let cached = store?.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
       args["ui"] = ["captionRanges": ranges, "downloaded": cached, "ticket": ticket, "controlKey": controlKey, "hold": args["holdSpeed"] ?? 3,
-        "apple": true, "rotationAvailable": rotationAvailable,
+        "apple": true, "nativePinch": true, "rotationAvailable": rotationAvailable,
         "orientation": AppLanguage.text("Rotate screen"),
         "defaultDirection": ScreenDirection.saved().rawValue,
         "lock": AppLanguage.text("Lock rotation"), "unlock": AppLanguage.text("Unlock rotation"),
@@ -382,26 +388,33 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
   }
 
-  func inlineCommand(_ method: String, id: Int, action: String, value: Double = 0) {
+  func pinch(layer: Int, delta: PicturePinch.Delta?) {
+    guard !protected, !suspended, store?.browser === self, layer == info.n("layerID") else { return }
+    var args = [layer, controlKey] as [Any]
+    if let delta {
+      let w = max(1, delta.size.width), h = max(1, delta.size.height)
+      args += [delta.scale, delta.focus.x / w, delta.focus.y / h, delta.motion.width / w, delta.motion.height / h]
+    }
+    guard let input = try? JSONSerialization.data(withJSONObject: args) else { return }
+    web.evaluateJavaScript("document[Symbol.for('kotolia.inline')]?.pinch(...\(String(decoding: input, as: UTF8.self)))")
+  }
+
+  func configure(id: Int, action: String, value: Double = 0) {
     guard !protected, !suspended, store?.browser === self, id > 0, value.isFinite,
-          info.n(method == "configure" ? "settingsID" : "layerID") == id,
+          info.n("settingsID") == id,
           let input = try? JSONSerialization.data(withJSONObject: [id, action, value, controlKey]) else { return }
     let epoch = generation
-    if method == "configure", ["close", "save", "generate", "stop"].contains(action) { playbackMenu = nil }
+    if ["close", "save", "generate", "stop"].contains(action) { playbackMenu = nil }
     let args = String(decoding: input, as: UTF8.self)
-    web.evaluateJavaScript("document[Symbol.for('kotolia.inline')]?.\(method)(...\(args))") { [weak self] result, _ in
+    web.evaluateJavaScript("document[Symbol.for('kotolia.inline')]?.configure(...\(args))") { [weak self] result, _ in
       guard let self, self.generation == epoch else { return }
       if action == "speed" && result as? Bool != true {
-        if method == "configure" { self.inlineCommand("configure", id: id, action: "close") }
+        self.configure(id: id, action: "close")
         self.store?.note = AppLanguage.text("This player doesn’t support that speed.")
       }
-      if ["more", "full", "rotate", "lock", "cc", "download", "save", "generate", "stop"].contains(action) {
+      if ["save", "generate", "stop"].contains(action) {
         Task { await self.scan() }
       }
     }
-  }
-
-  func control(_ action: String, rate: Double? = nil) {
-    Task { await scan(action, rate: rate); await scan() }
   }
 }

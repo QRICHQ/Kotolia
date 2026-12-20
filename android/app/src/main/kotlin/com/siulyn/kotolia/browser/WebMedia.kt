@@ -23,7 +23,6 @@ internal class WebMedia(private val store: LibraryStore) {
             !blocked && info.optInt("expanded") == 1 && info.optBoolean("inlineControls") && it.s("ticket") == ticket
         }
     var capture by mutableStateOf<WebCapture?>(null)
-    var recording by mutableStateOf(false)
     var transfer: kotlinx.coroutines.Job? = null
     var prompt by mutableStateOf("")
     private var addedSource = ""
@@ -54,15 +53,10 @@ internal class WebMedia(private val store: LibraryStore) {
         blocked = false
     }
 
-    fun press(web: WebView, id: Int, action: String, value: Number) {
-        if (blocked || id != info.optInt("layerID") || !value.toDouble().isFinite()) return
-        val epoch = generation
-        val script = "document[Symbol.for('kotolia.inline')]?.press($id,${JSONObject.quote(action)},$value,'$controlKey')"
-        web.evaluateJavascript(script) { result ->
-            if (epoch != generation) return@evaluateJavascript
-            if (action in listOf("more", "full", "rotate", "lock", "cc", "download")) scan(web)
-            if (action == "speed" && result != "true") store.note = store.message(R.string.unsupported_web_speed)
-        }
+    fun pinch(web: WebView, id: Int, vararg delta: Float) {
+        if (blocked || info.optInt("layerID") != id || delta.any { !it.isFinite() }) return
+        val args = if (delta.isEmpty()) "" else delta.joinToString(",", prefix = ",")
+        web.evaluateJavascript("document[Symbol.for('kotolia.inline')]?.pinch($id,'$controlKey'$args)", null)
     }
 
     fun configure(web: WebView, menu: JSONObject, action: String, value: Number) {
@@ -98,7 +92,7 @@ internal class WebMedia(private val store: LibraryStore) {
             val cached = store.saving?.takeIf { it.source == source }?.downloaded.orEmpty()
             input.put("ui", obj("captionRanges" to (captions ?: org.json.JSONArray()),
                 "downloaded" to org.json.JSONArray(cached), "ticket" to ticket, "controlKey" to controlKey, "hold" to store.holdSpeed,
-                "android" to true, "rotationAvailable" to rotationAvailable,
+                "android" to true, "nativePinch" to true, "rotationAvailable" to rotationAvailable,
                 "defaultDirection" to ScreenDirection.saved(store.prefs).id,
                 "orientation" to store.message(R.string.rotate_screen),
                 "lock" to store.message(R.string.lock_rotation), "unlock" to store.message(R.string.unlock_rotation),

@@ -39,6 +39,7 @@ import com.siulyn.kotolia.subtitles.rememberStudioFiles
 @Composable
 internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: PlayerOptions) {
     if (media.s("waitingForCache").isNotEmpty()) {
+        LaunchedEffect(Unit) { store.openingCover = null }
         BackHandler { store.close() }
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             IconButton({ store.close() }) {
@@ -107,45 +108,50 @@ internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: Player
             importFile = files.load, onStart = { if (options.mode == "hidden") options.toggleCaptions() })
     }
     if (store.autoOffer.isNotEmpty()) SubtitleOffer(store)
-    val background = if (fullscreen) Modifier.background(Color.Black) else Modifier
-    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.then(background).safeDrawingPadding()
-        .padding(horizontal = if (fullscreen) 0.dp else 12.dp)) {
-        if (!fullscreen) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ store.close() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
-            Text(media.s("title"), Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            PlayerFavorite(store, media)
-            PlayerDownload(store, media, session)
-        }
-        if (session.failed) Text(stringResource(R.string.playback_failed), color = MaterialTheme.colorScheme.error)
-        var origin by remember { mutableStateOf(Offset.Zero) }
-        BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
-            val pane = PlayerPane.calculate(maxWidth, maxHeight, fullscreen, fold, origin, LocalDensity.current)
-            val viewport = Modifier.size(pane.width, pane.height)
-            PlayerSurface(
-                session, options, captions, store.pictureCues, hasSubtitles, if (fullscreen) captionStatus(store, compact = true) else "",
-                if (fullscreen) viewport else viewport.clip(RoundedCornerShape(18.dp)),
-                back, ::captionsAction,
-            )
-            if (!fullscreen) panel.SaveableStateProvider("subtitles") {
-                Column(Modifier.fillMaxSize().padding(start = pane.panelLeft, top = pane.panelTop)) {
-                    PlayerEpisodes(store, media, options)
-                    SubtitlePanel(store, media, timeline, cursor, options.mode, options::display, session.seekable, session.live,
-                        player::pause, { player.seekTo(it); player.play() }, Modifier.weight(1f))
-                }
-            }
-            PlayerDrawer(options, if (fold != null) viewport else Modifier.fillMaxSize(), hasSubtitles = hasSubtitles, actions = {
+    val opening = store.openingCover
+    CoverTransition(opening, player, fullscreen, finish = {
+        if (store.openingCover === opening) store.openingCover = null
+    }) { destination ->
+        val background = if (fullscreen) Modifier.background(Color.Black) else Modifier
+        Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.then(background).safeDrawingPadding()
+            .padding(horizontal = if (fullscreen) 0.dp else 12.dp)) {
+            if (!fullscreen) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ store.close() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                Text(media.s("title"), Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 PlayerFavorite(store, media)
                 PlayerDownload(store, media, session)
-            }, cover = if (session.live || store.media.none { it.s("id") == media.s("id") }) null else ({
-                val view = options.texture.get()
-                val image = if (view != null && view.isAvailable && view.width > 0 && view.height > 0 && player.videoSize.width > 0) {
-                    val scale = 720f / maxOf(view.width, view.height)
-                    runCatching { view.getBitmap((view.width * scale).toInt(), (view.height * scale).toInt()) }.getOrNull()
-                } else null
-                store.updateCover(media.s("id")) { image }
-            })) { PlayerEpisodes(store, media, options) }
+            }
+            if (session.failed) Text(stringResource(R.string.playback_failed), color = MaterialTheme.colorScheme.error)
+            var origin by remember { mutableStateOf(Offset.Zero) }
+            BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+                val pane = PlayerPane.calculate(maxWidth, maxHeight, fullscreen, fold, origin, LocalDensity.current)
+                val viewport = Modifier.size(pane.width, pane.height)
+                PlayerSurface(
+                    session, options, captions, store.pictureCues, hasSubtitles, if (fullscreen) captionStatus(store, compact = true) else "",
+                    (if (fullscreen) viewport else viewport.clip(RoundedCornerShape(18.dp))).then(destination),
+                    back, ::captionsAction,
+                )
+                if (!fullscreen) panel.SaveableStateProvider("subtitles") {
+                    Column(Modifier.fillMaxSize().padding(start = pane.panelLeft, top = pane.panelTop)) {
+                        PlayerEpisodes(store, media, options)
+                        SubtitlePanel(store, media, timeline, cursor, options.mode, options::display, session.seekable, session.live,
+                            player::pause, { player.seekTo(it); player.play() }, Modifier.weight(1f))
+                    }
+                }
+                PlayerDrawer(options, if (fold != null) viewport else Modifier.fillMaxSize(), hasSubtitles = hasSubtitles, actions = {
+                    PlayerFavorite(store, media)
+                    PlayerDownload(store, media, session)
+                }, cover = if (session.live || store.media.none { it.s("id") == media.s("id") }) null else ({
+                    val view = options.texture.get()
+                    val image = if (view != null && view.isAvailable && view.width > 0 && view.height > 0 && player.videoSize.width > 0) {
+                        val scale = 720f / maxOf(view.width, view.height)
+                        runCatching { view.getBitmap((view.width * scale).toInt(), (view.height * scale).toInt()) }.getOrNull()
+                    } else null
+                    store.updateCover(media.s("id")) { image }
+                })) { PlayerEpisodes(store, media, options) }
+            }
         }
     }
 }

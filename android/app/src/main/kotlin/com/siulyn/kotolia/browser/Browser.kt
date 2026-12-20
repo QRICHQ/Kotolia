@@ -14,6 +14,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cancel
 import com.siulyn.kotolia.downloads.Downloads
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.playback.fullscreenPinch
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.diagnostics.Diagnostics
@@ -248,18 +251,24 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         val expanded = media.info.optInt("expanded") == 1
         if (expanded || fullscreen != null) com.siulyn.kotolia.playback.ImmersiveSystemBars()
-        Box(Modifier.fillMaxSize().then(if (expanded) Modifier else Modifier.statusBarsPadding())) {
+        val layer = media.info.optInt("layerID")
+        val pinch = if (expanded && layer > 0 && media.settings == null && fullscreen == null) {
+            Modifier.fullscreenPinch(layer, { active -> if (!active) media.pinch(web, layer) }) { size, focus, delta, scale ->
+                media.pinch(web, layer, scale, focus.x / size.width, focus.y / size.height, delta.x / size.width, delta.y / size.height)
+            }
+        } else Modifier
+        Box(Modifier.fillMaxSize().then(if (expanded) pinch else Modifier.statusBarsPadding())) {
             AndroidView({ web }, Modifier.fillMaxSize())
-            val layer = media.info.optInt("layerID")
             if (layer > 0 && media.info.optBoolean("inlineControls") && !media.blocked) {
                 key(layer) { WebPlayerControls(media, web, layer) }
             }
             WebCaptions(store, media, web)
             if (media.capture != null) {
                 TextButton({
-                    if (media.recording) media.capture?.end(true) else showVideo = true
+                    media.transfer?.cancel()
                 }, Modifier.align(Alignment.TopEnd).statusBarsPadding(), colors = ButtonDefaults.filledTonalButtonColors()) {
-                    Text(stringResource(if (media.recording) R.string.web_record_stop else R.string.web_save_busy))
+                    Icon(Icons.Rounded.Cancel, stringResource(R.string.cancel))
+                    Text(stringResource(R.string.web_save_busy))
                 }
             }
             if (expanded) WebOrientation(media)
@@ -348,12 +357,12 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         }
     }
     if (showVideo) WebVideoDialog(
-        media, store.saving?.source, control = { action, rate -> media.scan(web, action, rate) },
+        media, web, title, store.saving?.source,
         open = { link, play ->
             showVideo = false
             media.open(web, link, title, play)
         },
-        actions = { WebCaptureActions(store, media, web) { showVideo = false } },
+        capture = { media.savePlayback(store, web); showVideo = false },
         close = { showVideo = false },
     )
     saving?.let { entry ->

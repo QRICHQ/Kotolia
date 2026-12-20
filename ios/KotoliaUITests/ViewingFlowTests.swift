@@ -81,6 +81,14 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
   }
 
+  func testShelfCoverOpensCaptionedPlayer() async throws {
+    start(language: "en", movie: try await TestMovie.make())
+    tap(item("library.shelfCover"))
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+    XCTAssertTrue(item("player.playPause").isHittable)
+    XCTAssertFalse(item("library.featuredCover").exists)
+  }
+
   func testTopLevelModels() {
     start()
     XCTAssertTrue(item("library.openVideo").waitForExistence(timeout: 8))
@@ -233,23 +241,24 @@ final class ViewingFlowTests: XCTestCase {
     field.typeText(address + "\n")
     let web = app.webViews.firstMatch
     XCTAssertTrue(web.buttons["Download"].firstMatch.waitForExistence(timeout: 25))
-    let action = web.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Subtitles", "CC"])).firstMatch
-    XCTAssertTrue(action.exists)
+    let action = web.switches["Show subtitles"].firstMatch
+    XCTAssertTrue(action.waitForExistence(timeout: 4))
     let play = web.buttons["Play or pause"].firstMatch
     XCTAssertTrue(play.exists)
     tap(item("browser.tabs"))
     XCTAssertTrue(app.buttons["Close tab"].firstMatch.waitForExistence(timeout: 5))
     tap(app.buttons["Done"].firstMatch)
     tap(item("browser.more"))
-    tap(item("browser.downloads"))
+    tap(app.buttons["Downloads"].firstMatch)
     tap(app.buttons["Done"].firstMatch)
     XCTAssertTrue(action.waitForExistence(timeout: 6))
     tap(action)
+    XCTAssertTrue(web.switches["Hide subtitles"].firstMatch.waitForExistence(timeout: 4))
     XCTAssertTrue(web.exists)
     XCTAssertFalse(item("subtitles.more").exists)
     tap(web.buttons["More"].firstMatch)
-    XCTAssertTrue(web.buttons["Fit"].firstMatch.waitForExistence(timeout: 4))
-    tap(web.buttons["Fit"].firstMatch)
+    XCTAssertTrue(item("player.ratio").waitForExistence(timeout: 4))
+    tap(item("player.closeDrawer"))
     XCTAssertTrue(web.exists)
     tap(web.buttons["Full screen"].firstMatch)
     XCTAssertTrue(web.buttons["Exit full screen"].firstMatch.waitForExistence(timeout: 6))
@@ -258,8 +267,8 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("browser.tabs").waitForExistence(timeout: 6))
     XCTAssertFalse(app.alerts.firstMatch.exists)
     tap(web.buttons["More"].firstMatch)
-    tap(web.buttons["Generate while watching"].firstMatch)
-    tap(app.alerts.buttons["Cancel"].firstMatch)
+    XCTAssertTrue(app.buttons["Generate while watching"].firstMatch.waitForExistence(timeout: 5))
+    tap(item("player.closeDrawer"))
     XCTAssertTrue(web.exists)
     XCTAssertFalse(item("subtitles.more").exists)
   }
@@ -298,6 +307,12 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(app.buttons["Download"].firstMatch.waitForExistence(timeout: 10))
     tap(item("browser.videos"))
     let track = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "fixture.vtt")).firstMatch
+    XCTAssertTrue(app.staticTexts["Current video"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertFalse(track.exists)
+    XCTAssertFalse(app.buttons["Playback tools"].firstMatch.exists)
+    XCTAssertTrue(app.buttons["Download video"].firstMatch.exists)
+    XCTAssertTrue(app.buttons["Open player"].firstMatch.exists)
+    tap(item("browser.allResources"))
     XCTAssertTrue(track.waitForExistence(timeout: 8))
     XCTAssertTrue(track.label.contains("Fixture captions"))
     XCTAssertTrue(app.buttons["Copy link"].firstMatch.exists)
@@ -359,6 +374,71 @@ final class ViewingFlowTests: XCTestCase {
     ads.tap()
   }
 
+  private func checkPinch(_ surface: XCUIElement, menu: XCUIElement) {
+    surface.pinch(withScale: 2, velocity: 1.5)
+    save("pinch-feedback")
+    tap(menu)
+    let reset = item("player.resetZoom")
+    XCTAssertTrue(reset.waitForExistence(timeout: 5))
+    XCTAssertTrue(reset.isEnabled)
+    save("pinch-settings")
+    tap(reset)
+    XCTAssertFalse(reset.isEnabled)
+  }
+
+  func testLibraryPinchAndReset() async throws {
+    start(language: "en", movie: try await TestMovie.make(),
+          arguments: ["-movieWithoutSubtitles", "-fullscreenDirection", "system"])
+    tap(item("library.featuredCover"))
+    tap(item("player.playPause"))
+    checkPinch(item("player.surface"), menu: item("player.more"))
+  }
+
+  func testInlineButtonsMoveWithZoomedPage() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    // Keep the reference element fully visible after the horizontal pan.
+    let address = try await page.start(centerMarker: true)
+    start(language: "en", arguments: ["-inlinePlayer", "YES"])
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    let web = app.webViews.firstMatch
+    let marker = web.buttons["Skip ad"].firstMatch
+    let play = web.buttons["Play or pause"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 15))
+    let original = play.frame
+    let anchor = marker.frame
+    web.pinch(withScale: 1.45, velocity: 1)
+    let from = web.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.64))
+    from.press(forDuration: 0.12, thenDragTo: from.withOffset(CGVector(dx: -44, dy: -24)),
+               withVelocity: .slow, thenHoldForDuration: 0.3)
+    let zoomed = play.frame
+    let moved = marker.frame
+    let scale = moved.width / anchor.width
+    save("inline-zoom-pan")
+    XCTAssertGreaterThan(scale, 1.1)
+    XCTAssertEqual(zoomed.width, original.width * scale, accuracy: 4)
+    XCTAssertEqual(zoomed.midX - moved.midX, (original.midX - anchor.midX) * scale, accuracy: 5)
+    XCTAssertEqual(zoomed.midY - moved.midY, (original.midY - anchor.midY) * scale, accuracy: 5)
+  }
+
+  func testWebPinchAndReset() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en", arguments: ["-fullscreenDirection", "system", "-inlinePlayer", "YES"])
+    tap(app.buttons["Explore"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    let web = app.webViews.firstMatch
+    tap(web.buttons["Full screen"].firstMatch)
+    XCTAssertTrue(web.buttons["Rotate screen"].firstMatch.waitForExistence(timeout: 5))
+    checkPinch(web, menu: web.buttons["More"].firstMatch)
+  }
+
   func testBrowserBarFollowsScroll() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }
@@ -374,7 +454,7 @@ final class ViewingFlowTests: XCTestCase {
     let download = app.buttons["Download"].firstMatch
     XCTAssertTrue(download.waitForExistence(timeout: 6))
     XCTAssertGreaterThan(download.frame.midX, app.frame.midX)
-    XCTAssertTrue(web.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Subtitles", "CC"])).firstMatch.exists)
+    XCTAssertTrue(web.switches["Show subtitles"].firstMatch.waitForExistence(timeout: 5))
     save("browser")
     XCTAssertTrue(web.buttons["Skip ad"].firstMatch.exists)
     toggleAdBlocking(capture: true)

@@ -13,6 +13,7 @@ import com.siulyn.kotolia.playback.PlaybackPanel
 import com.siulyn.kotolia.playback.PlaybackPreferences
 import com.siulyn.kotolia.playback.SettingLine
 import com.siulyn.kotolia.playback.SettingMenu
+import com.siulyn.kotolia.shared.Group
 import org.json.JSONObject
 
 @Composable
@@ -38,24 +39,26 @@ internal fun WebPlaybackSettings(settings: JSONObject, change: (String, Number) 
             }
             change(key, value)
         }
-        if (tracks.isNotEmpty() && !active) {
-            SettingMenu(Icons.Rounded.ClosedCaption, stringResource(R.string.web_subtitles),
-                listOf(stringResource(R.string.off)) + tracks, track + 1) {
-                track = it - 1
-                change("track", track)
+        if (tracks.isNotEmpty() || settings.optBoolean("generate")) Group {
+            if (tracks.isNotEmpty() && !active) {
+                SettingMenu(Icons.Rounded.ClosedCaption, stringResource(R.string.web_subtitles),
+                    listOf(stringResource(R.string.off)) + tracks, track + 1) {
+                    track = it - 1
+                    change("track", track)
+                }
             }
-        }
-        if (settings.optBoolean("generate")) {
-            SettingLine(if (active) Icons.Rounded.StopCircle else Icons.Rounded.Subtitles,
-                stringResource(if (active) R.string.stop else R.string.web_generate),
-                hint = if (tracks.isEmpty() && !active) stringResource(R.string.no_web_tracks) else null) {
-                change(if (active) "stop" else "generate", 0)
+            if (settings.optBoolean("generate")) {
+                SettingLine(if (active) Icons.Rounded.StopCircle else Icons.Rounded.Subtitles,
+                    stringResource(if (active) R.string.stop else R.string.web_generate),
+                    hint = if (tracks.isEmpty() && !active) stringResource(R.string.no_web_tracks) else null) {
+                    change(if (active) "stop" else "generate", 0)
+                }
             }
         }
         if (settings.optBoolean("save")) {
             val saved = settings.optBoolean("saved")
             FilledTonalButton({ change("save", 0) }, enabled = !saved,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).heightIn(min = 48.dp)) {
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 48.dp)) {
                 Icon(if (saved) Icons.Rounded.Check else Icons.Rounded.LibraryAdd, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(if (saved) R.string.saved_to_library else R.string.save_media))

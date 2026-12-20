@@ -11,6 +11,7 @@ final class LibraryStore: ObservableObject {
   var webLive: Bool { selected?.n("webLive") == 1 }
   var previousWebRun: String?
   var webCaptionSource: String { selected?.s("webCaptionSource") ?? "" }
+  @Published var openingCover: CoverOpening?
   @Published var selected: Record?
   @Published var sourceTracks = [Record]()
   @Published var pictureCues = [Record]()
@@ -235,6 +236,7 @@ final class LibraryStore: ObservableObject {
     sourceTracks = []
     pictureCues = []
     choosingTrack = false
+    openingCover = nil
     selected = nil
     subtitleRevision += 1
     subtitleView = SubtitleSnapshot()

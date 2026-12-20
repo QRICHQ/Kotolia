@@ -32,6 +32,34 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal(await video.evaluate(e=>e.controls),false);
     await page.evaluate(()=>window.scrollBy(0,120));
     assert.equal((await box()).y,110);
+    const scrolled = await page.evaluate(()=>document[Symbol.for("kotolia.inline")].frame());
+    assert.deepEqual(scrolled.documentRect,[0,230,390,220,390]);
+    // Exercise both platform styles while the web page, rather than the video, is magnified.
+    const viewport=await page.context().newCDPSession(page);
+    for (const apple of [true,false]) {
+      await scan(false);
+      ui.apple=apple;
+      await scan();
+      await viewport.send("Emulation.setPageScaleFactor",{pageScaleFactor:1.5});
+      for (const [width,height,y] of [[240,135,100],[296,166,170],[390,220,120]]) {
+        await video.evaluate((el,[w,h,offset])=>{
+          el.style.width=w+"px"; el.style.height=h+"px"; el.style.margin="auto";
+          window.scrollTo(0,offset);
+        },[width,height,y]);
+        await scan();
+        const bounds=await video.boundingBox();
+        assert.deepEqual(await box(),bounds);
+        const playBox=await button("Play").boundingBox();
+        assert.ok(playBox.x>=bounds.x && playBox.y>=bounds.y && playBox.y+playBox.height<=bounds.y+height);
+        if (height>=148) assert.equal(playBox.x+playBox.width/2,bounds.x+width/2);
+        const moreBox=await button("More").boundingBox();
+        assert.ok(moreBox.x+moreBox.width<=bounds.x+width && moreBox.y>=bounds.y);
+        assert.ok(await button("More").isVisible());
+      }
+      await viewport.send("Emulation.setPageScaleFactor",{pageScaleFactor:1});
+      await video.evaluate(el=>{for (const key of ["width","height","margin"]) el.style.removeProperty(key);});
+    }
+    await viewport.detach();
     await button("Speed").click();
     assert.equal((await scan()).rate,1.25);
     await video.evaluate(e=>{
@@ -157,6 +185,58 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     await button("Back").click();
     assert.equal((await scan()).time,0);
     assert.equal((await scan()).playing,false);
+    // Real multi-touch input must move only the picture, never the webpage or playhead.
+    const cdp=await page.context().newCDPSession(page);
+    const touch=(type,...points)=>cdp.send("Input.dispatchTouchEvent",{
+      type,touchPoints:points.map(([x,y],id)=>({x,y,id:id+1}))
+    });
+    const transform=()=>video.evaluate(e=>({
+      scale:parseFloat(getComputedStyle(e).scale),translate:e.style.translate,
+      x:e.getBoundingClientRect().left,viewport:visualViewport.scale
+    }));
+    await button("Full").click();
+    await touch("touchStart",[145,390],[245,390]);
+    await touch("touchMove",[95,390],[295,390]);
+    await page.waitForFunction(()=>parseFloat(document.querySelector("video").style.scale)>1.95);
+    const hint=await page.evaluate(()=>{
+      const layer=document[Symbol.for("kotolia.inline")];
+      const frame=layer.nativeStatus(layer.layerID);
+      return frame.zoomHint;
+    });
+    assert.equal(hint,200);
+    await touch("touchEnd");
+    const enlarged=await transform();
+    assert.ok(Math.abs(enlarged.scale-2)<.02);
+    assert.equal(enlarged.viewport,1);
+    await touch("touchStart",[165,410]);
+    await touch("touchMove",[245,410]);
+    await touch("touchEnd");
+    assert.ok((await transform()).x>enlarged.x+60);
+    assert.equal((await scan()).time,0);
+    const pinchSettings=await openSettings();
+    assert.equal(pinchSettings.zoom,200);
+    await configure(pinchSettings,"zoom",100);
+    await configure(pinchSettings,"close");
+    assert.equal((await transform()).x,0);
+    await button("Exit").click();
+    assert.equal((await transform()).translate,"");
+    assert.deepEqual(await video.boundingBox(),before);
+    await cdp.detach();
+    ui.nativePinch=true;
+    await scan();
+    await button("Full").click();
+    await page.evaluate(()=>{
+      const layer=document[Symbol.for("kotolia.inline")];
+      layer.pinch(layer.layerID,"app",1.72,0,0,0,0);
+      layer.pinch(layer.layerID,"app");
+    });
+    const nativePinchMenu=await openSettings();
+    assert.equal(nativePinchMenu.zoom,172);
+    await configure(nativePinchMenu,"close");
+    await button("Exit").click();
+    assert.equal((await transform()).translate,"");
+    ui.nativePinch=false;
+    await scan();
     const saveMenu=await openSettings();
     assert.equal(saveMenu.save,true);
     await configure(saveMenu,"save");
@@ -233,7 +313,7 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal((await scan()).rate,1.75);
     await video.evaluate(e=>Object.defineProperty(e,"paused",{value:false,configurable:true}));
     await scan();
-    assert.equal(await button("Forward").count(),0);
+    assert.equal(await button("Forward").count(),1);
     const frame=await box();
     await page.mouse.move(frame.x+frame.width/2,frame.y+frame.height/2);
     await page.mouse.down();
@@ -276,28 +356,23 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal(liveMenu.generate,true);
     await configure(liveMenu,"generate");
     assert.equal((await scan()).inlineIntent.name,"generate");
-    // Native buttons must follow the current element and relinquish the page on teardown.
+    // Polling the sheet bridge must never replace or relocate the DOM controls.
     const id=(await scan()).layerID;
-    const frameFor=key=>page.evaluate(key=>document[Symbol.for("kotolia.inline")].nativeFrame(key),key);
-    const press=(key,action,value=0)=>page.evaluate(([key,action,value])=>
-      document[Symbol.for("kotolia.inline")].press(key,action,value,"app"),[key,action,value]);
-    assert.equal(await frameFor(-1),null);
-    assert.equal(await page.evaluate(key=>document[Symbol.for("kotolia.inline")].press(key,"download",0),id),false);
-    assert.equal((await frameFor(id)).visible,true);
-    assert.equal(await button("More").count(),0);
-    assert.equal(await press(-1,"full"),false);
-    assert.equal(await press(id,"full"),true);
-    assert.equal((await frameFor(id)).expanded,true);
-    assert.equal(await press(id,"sound"),true);
-    assert.equal((await frameFor(id)).muted,true);
-    assert.equal(await press(id,"more"),true);
+    const status=key=>page.evaluate(key=>document[Symbol.for("kotolia.inline")].nativeStatus(key),key);
+    assert.equal(await status(-1),null);
+    await status(id);
+    assert.equal((await status(id)).scan,false);
+    await button("Full").click();
+    assert.equal((await status(id)).scan,true);
+    assert.equal((await scan()).expanded,1);
+    await button("More").click();
+    assert.equal((await status(id)).scan,true);
     const nativeSettings=(await scan()).inlineSettings;
-    assert.equal((await frameFor(id)).visible,false);
     assert.equal(await configure(nativeSettings,"close"),true);
-    assert.equal(await press(id,"full"),true);
+    await button("Exit").click();
+    await scan();
     await video.evaluate(e=>Object.defineProperty(e,"mediaKeys",{value:{}}));
-    assert.equal(await press(id,"more"),false);
-    assert.equal(await frameFor(id),null);
+    assert.equal(await status(id),null);
     await scan();
     assert.equal(await page.locator("main > div").count(),0);
     // An MSE video may load a master, a rendition and an unrelated preview.

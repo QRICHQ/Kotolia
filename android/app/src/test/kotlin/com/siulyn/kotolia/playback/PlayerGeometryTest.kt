@@ -1,6 +1,8 @@
 package com.siulyn.kotolia.playback
 
 import android.content.SharedPreferences
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
 import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.downloads.downloadableExtension
 import java.lang.reflect.Proxy
@@ -72,6 +74,18 @@ class PlayerGeometryTest {
         assertNull(SeekPreview.from(0, -1L, 1f))
         assertNull(SeekPreview.from(0, 0, 1f))
         assertNull(SeekPreview.from(0, 10_000, Float.NaN))
+    }
+
+    @Test fun pinchPreservesFocusAndPanStopsAtVisibleEdges() {
+        val screen = IntSize(400, 800)
+        val start = pictureOffset(Offset.Zero, Offset(70f, 80f), Offset(10f, 12f), 2f, 2f, screen, 16f / 9)
+        assertEquals(Offset(-60f, 0f), start)
+        val edge = pictureOffset(start, Offset.Zero, Offset(800f, 800f), 1f, 2f, screen, 16f / 9)
+        assertEquals(Offset(200f, 0f), edge)
+        val reset = pictureOffset(edge, Offset.Zero, Offset.Zero, .5f, 1f, screen, 16f / 9)
+        assertEquals(Offset.Zero, reset)
+        val portrait = pictureOffset(Offset.Zero, Offset.Zero, Offset(-900f, -900f), 2f, 2f, IntSize(800, 400), .5f)
+        assertEquals(Offset(0f, -200f), portrait)
     }
 
     @Test fun orientationUsesDisplayRatioAndRetainsUnknownOrSquareOrientation() {

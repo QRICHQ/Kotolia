@@ -2,6 +2,8 @@ package com.siulyn.kotolia.playback
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.edit
@@ -37,6 +39,23 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float, 
     var adjusting by mutableStateOf(false)
     var fit by mutableStateOf(VideoFit.Fit)
     var zoom by mutableFloatStateOf(1f)
+    var pan by mutableStateOf(Offset.Zero)
+    private var zoomBeforePinch: Float? = null
+
+    fun transform(viewport: IntSize, aspect: Float, focus: Offset, movement: Offset, scale: Float) {
+        if (!fullscreen || !scale.isFinite() || scale <= 0f) return
+        val old = zoom
+        if (scale != 1f && zoomBeforePinch == null) zoomBeforePinch = old
+        zoom = (old * scale).coerceIn(minOf(old, 1f), 3f)
+        pan = pictureOffset(pan, focus, movement, zoom / old, zoom, viewport, aspect)
+    }
+
+    fun adjustZoom(value: Float) {
+        zoomBeforePinch = null
+        zoom = value
+        pan = Offset.Zero
+    }
+
     var speed by mutableFloatStateOf(1f)
     var muted by mutableStateOf(false)
     var direction by mutableStateOf(ScreenDirection.saved(prefs))
@@ -97,6 +116,7 @@ internal class PlayerOptions(private val prefs: SharedPreferences, hold: Float, 
     }
 
     fun exitFullscreen() {
+        adjustZoom(zoomBeforePinch ?: zoom)
         priorOrientation = null
         direction = ScreenDirection.saved(prefs)
         rotationLocked = false

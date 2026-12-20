@@ -214,6 +214,19 @@
         return document[webKey] === this && player.isConnected && !player.mediaKeys && !player.error &&
           original(player) === src && location.origin + location.pathname + location.search === pageID;
       },
+      // Only the resource sheet requests a frame. Never fetch a poster or bypass canvas restrictions.
+      thumbnail() {
+        if (!this.valid() || player.readyState < 2 || !player.videoWidth || !player.videoHeight) return "";
+        try {
+          const canvas = document.createElement("canvas");
+          const scale = Math.min(1, 320 / Math.max(player.videoWidth, player.videoHeight));
+          canvas.width = Math.round(player.videoWidth * scale);
+          canvas.height = Math.round(player.videoHeight * scale);
+          canvas.getContext("2d").drawImage(player, 0, 0, canvas.width, canvas.height);
+          const jpeg = canvas.toDataURL("image/jpeg", 0.76);
+          return jpeg.length < 128000 ? jpeg.split(",")[1] || "" : "";
+        } catch { return ""; }
+      },
       frame() {
         if (!this.valid()) return null;
         const r=player.getBoundingClientRect(), v=window.visualViewport;
@@ -221,11 +234,13 @@
         return {source:this.key, time:Math.round(clock(player).currentTime*1000),
           duration:Number.isFinite(clock(player).duration)?Math.round(clock(player).duration*1000):0,
           playing:player.paused?0:1,needsBuffer:needsBuffer(player),
+          documentRect:[r.left+window.scrollX,r.top+window.scrollY,r.width,r.height,w],
           x:(r.left-(v?.offsetLeft||0))/w,y:(r.top-(v?.offsetTop||0))/h,width:r.width/w,height:r.height/h,viewportAspect:h/w,
           hide:r.width<1 || r.height<1?1:0,bar:42/h};
       }
     };
     result.webSource=state.key;
+    result.previewReady = player.readyState >= 2 && player.videoWidth > 0;
   }
   if (blocked) {
     try { inline?.(player, result, null); } catch (_) {}
@@ -249,9 +264,16 @@
     if (!config || config.length > 65536) return "";
     try { return url(JSON.parse(config)?.video?.url); } catch (_) { return ""; }
   }
+  const qualities = new Map();
   const sources = el => [original(el), el.src, configuredSource(el), el.getAttribute("data-source"), el.getAttribute("data-src"),
-    ...Array.from(el.querySelectorAll("source"), s => s.src || s.getAttribute("data-src"))];
-  const direct = media.flatMap(sources);
+    ...Array.from(el.querySelectorAll("source"), s => {
+      const link = s.src || s.getAttribute("data-src");
+      const label = s.getAttribute?.("data-quality") || s.getAttribute?.("label") || s.getAttribute?.("size") || s.getAttribute?.("res");
+      if (label) qualities.set(url(link), /^\d{2,4}$/.test(label) ? label + "p" : label.slice(0, 32));
+      return link;
+    })].map(url).filter(Boolean);
+  const declared = media.map(sources);
+  const direct = declared.flat();
   const defaults = [...direct, ...resources.filter(x => /\.m3u8([?#]|$)/i.test(x)), ...resources];
   const builtin = defaults.map(url).filter(Boolean);
   function subtitleURL(raw) {
@@ -335,7 +357,7 @@
   result.links = result.videos.map(v => v.url);
   result.subtitles = candidates(subtitles, subtitleURL, 32);
   const chosen = result.videos.filter(v => v.current);
-  const current = player ? sources(player).map(url).find(Boolean) : "";
+  const current = declared[0]?.[0] || "";
   if (result.links.includes(current)) {
     result.source = current;
     const container = player.closest?.("[data-video-id],[data-video_id]");
@@ -343,7 +365,40 @@
     if (typeof key === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(key)) result.videoKey = key;
   }
   else if (chosen.length === 1) result.source = chosen[0].url;
-  else if (player && result.links.length === 1) result.source = result.links[0];
+  else if (player && result.links.length === 1 && !declared.slice(1).some(group => group.includes(result.links[0])))
+    result.source = result.links[0];
+  // Keep the complete, signed links intact. Only group alternatives declared by the
+  // same player. A resource timing entry alone cannot identify a rendition or audio track.
+  const byLink = new Map(result.videos.map(v => [v.url, v]));
+  for (const [index, links] of declared.entries()) {
+    if (media[index].tagName === "AUDIO") continue;
+    for (const link of links) {
+      const item = byLink.get(link);
+      if (!item || item.group) continue;
+      item.group = index + 1;
+      const resolution = new URL(link).pathname.match(/(?:^|[._/-])(\d{3,4}p)(?=[._/-]|$)/i);
+      item.quality ||= qualities.get(link) || resolution?.[1] || "";
+      item.title ||= (media[index].getAttribute("title") || "").slice(0, 120);
+    }
+  }
+  if (result.source) byLink.get(result.source).group ||= declared.length + 1;
+  const groups = new Map();
+  for (const item of result.videos) {
+    if (!item.group) continue;
+    if (!groups.has(item.group)) groups.set(item.group, []);
+    const group = groups.get(item.group);
+    if (item.url === result.source) group.unshift(item);
+    else group.push(item);
+  }
+  for (const group of groups.values()) {
+    group[0].primary = true;
+    const seen = new Set([group[0].quality.toLowerCase()]);
+    for (const item of group.slice(1)) {
+      const label = item.quality.toLowerCase();
+      if (label && !seen.has(label)) item.alternative = true;
+      seen.add(label);
+    }
+  }
   try { inline?.(player, result, ui, currentRate, setRate, needsBuffer, clock); } catch (_) {}
   return result;
 })

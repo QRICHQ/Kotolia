@@ -4,6 +4,7 @@ import WebKit
 // The web page supplies timing and geometry only. Keep transcript text in SwiftUI.
 struct WebCaptions: View {
   @ObservedObject var page: BrowserPage
+  @ObservedObject var viewport: WebVideoViewport
   let insets: EdgeInsets
   @EnvironmentObject private var store: LibraryStore
   @State private var recent = ""
@@ -83,7 +84,7 @@ struct WebCaptions: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let layout = WebVideoLayout(frame, size: geometry.size, insets: insets)
+      let layout = WebVideoLayout(frame, size: geometry.size, insets: insets, position: viewport.position)
       let bottom = layout.rect.maxY - layout.bar
       if !store.webCaptionSource.isEmpty, frame.n("hide") == 0, (0...geometry.size.height).contains(bottom),
          layout.rect.width > 0, !caption.isEmpty {

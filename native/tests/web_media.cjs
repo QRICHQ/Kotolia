@@ -223,6 +223,34 @@ assert.equal(run("", extension).links.length, 0);
 assert.equal(document.unloaded, 2);
 console.log("Subtitle tracks, source changes and protected page cleanup passed");
 
+// A single card per video, even with signed alternatives, unrelated manifests and subtitles.
+{
+  const movie = {...element("/movie-720p.mp4?token=1"), tagName:"VIDEO", paused:false,
+    querySelectorAll: selector => selector === "source" ? [
+      {src:"/movie-720p.mp4?token=2"}, {src:"/full.mp4", getAttribute:key => key === "size" ? "1080" : null}
+    ] : []};
+  const trailer = element("/preview.mp4", 1500);
+  const entries = ["/master.m3u8", "/audio.m3u8", "/1080p.m3u8", "/sub.vtt", "/part.ts"];
+  const test = vm.runInNewContext(scanner, {...scope,
+    document:{baseURI:base, querySelectorAll:q => q === "video,audio" ? [trailer, movie] : []},
+    performance:{getEntriesByType:() => entries.map(name => ({name}))}});
+  const panel = test({});
+  assert.equal(panel.source, base + "/movie-720p.mp4?token=1");
+  assert.equal(panel.links.length, 7);
+  assert.equal(panel.subtitles.length, 1);
+  assert.deepEqual(Array.from(panel.videos.filter(v => v.primary), v => v.url), [panel.source, base + "/preview.mp4"]);
+  assert.deepEqual(Array.from(panel.videos.filter(v => v.alternative), v => v.quality), ["1080p"]);
+  assert.equal(panel.videos[0].quality, "720p");
+  assert.equal(panel.videos[0].group, panel.videos.find(v => v.alternative).group);
+  assert.ok(panel.videos.filter(v => v.format === "m3u8").every(v => !v.group));
+  movie.getAttribute = () => null;
+  movie.querySelectorAll = () => [];
+  entries.length = 0;
+  assert.equal(test({}).source, "");
+  movie.mediaKeys = {};
+  assert.equal(test({}).links.length, 0);
+}
+
 // WKWebView replaces native HLS with an MSE blob. Keep the original source
 // identity and progress, including release before the first frame is ready.
 {

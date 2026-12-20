@@ -65,6 +65,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val webLive get() = selected?.optBoolean("webLive") == true
     var previousWebRun by mutableStateOf<String?>(null)
     val webCaptionSource get() = selected?.s("webCaptionSource").orEmpty()
+    var openingCover by mutableStateOf<com.siulyn.kotolia.library.CoverOrigin?>(null)
     var selected by mutableStateOf<RowData?>(null)
     var copyOffer by mutableStateOf<Uri?>(null)
     private var subtitleView by mutableStateOf(SubtitleSnapshot())
@@ -275,6 +276,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         studioUpdating = false
         playbackCaptions.clearOffer()
         if (listening || following) cancel()
+        openingCover = null
         selected = null
         sourceTracks = emptyList()
         pictureCues = emptyList()

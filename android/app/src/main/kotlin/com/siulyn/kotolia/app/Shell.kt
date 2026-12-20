@@ -41,19 +41,15 @@ internal fun Shell(store: LibraryStore) {
         Box(Modifier.fillMaxSize()) {
             val media = store.selected
             val page = store.tabs.current
-            if (media != null && store.webCaptionSource.isEmpty()) {
-                val options = rememberPlayerOptions(store)
-                key(media.s("id")) {
-                    PlaybackScreen(store, media, options)
-                }
-            } else if (page != null) key(page) {
+            val playing = media != null && store.webCaptionSource.isEmpty()
+            if (!playing && page != null) key(page) {
                 Browser(store, page) { destination ->
                     // Explore opens at its root even when a bookmark or history list was saved.
                     if (destination == 0) tabs.removeState(0)
                     store.tab = destination
                     store.tabs.select(null)
                 }
-            } else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            } else if (!playing || store.openingCover != null) Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var inset by remember { mutableStateOf(84.dp) }
                 val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 CompositionLocalProvider(LocalDockInset provides if (keyboard) 0.dp else inset) {
@@ -69,6 +65,12 @@ internal fun Shell(store: LibraryStore) {
                 }
                 if (!keyboard) NavigationDock(store.tab, { store.tab = it }, { inset = it },
                     Modifier.align(Alignment.BottomCenter))
+            }
+            if (playing && media != null) {
+                val options = rememberPlayerOptions(store)
+                key(media.s("id")) {
+                    PlaybackScreen(store, media, options)
+                }
             }
             store.copyOffer?.takeIf { store.busy.isEmpty() }?.let { uri ->
                 Confirm(stringResource(R.string.confirm_copy_video), stringResource(R.string.copy_video_reason), stringResource(R.string.copy),

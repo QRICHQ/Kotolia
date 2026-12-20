@@ -11,6 +11,7 @@ struct LibrarySpotlight<Card: View>: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @AppStorage("librarySort") private var sort = LibrarySort.added
   @State private var selection: String?
+  @State private var coverPosition = CoverPosition()
   private let background = Color(uiColor: .systemGroupedBackground)
 
   var body: some View {
@@ -37,7 +38,9 @@ struct LibrarySpotlight<Card: View>: View {
                 .tag(video.collectionID)
               }
             }
+            .opacity(store.openingCover?.source === coverPosition ? 0 : 1)
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverPosition.frame = $0 }
             .frame(height: height)
             .overlay {
               LinearGradient(stops: [
@@ -80,7 +83,8 @@ struct LibrarySpotlight<Card: View>: View {
     if video.n("duration") > 0 && video.n("position") >= video.n("duration") {
       target["position"] = 0
     }
-    store.openMedia(target)
+    store.openMedia(target, opening: VideoCover.opening(contents.cover(for: video), revision: store.coverRevision,
+                                                       position: coverPosition, featured: true))
   }
 
   private var filterTitle: String {

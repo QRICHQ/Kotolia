@@ -664,4 +664,10 @@
     <string name="web_audio_note">请以正常速度播放视频，翻译将沿用字幕设置。</string>
     <string name="web_full_download">完整下载视频</string>
     <string name="web_save_busy">正在保存视频…</string>
+    <string name="current_video">当前视频</string>
+    <string name="video_quality">清晰度</string>
+    <string name="all_resources">全部资源</string>
+    <string name="video_original">原始来源</string>
+    <string name="download_video">下载视频</string>
+    <string name="open_player">打开播放器</string>
 </resources>

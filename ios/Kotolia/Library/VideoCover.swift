@@ -1,6 +1,18 @@
 import AVFoundation
 import SwiftUI
 
+struct CoverOpening {
+  let source: CoverPosition
+  let image: UIImage
+  let frame: CGRect
+  let featured: Bool
+}
+
+// Scrolling updates only the recorded coordinates, never the library's view state.
+final class CoverPosition {
+  var frame = CGRect.zero
+}
+
 struct VideoCover: View {
   let item: Record
   var expanded = false
@@ -13,9 +25,19 @@ struct VideoCover: View {
     cache.countLimit = 48
     return cache
   }()
+  private static func cacheKey(_ item: Record, revision: Int, featured: Bool) -> String {
+    item.identifier + item.s("path") + item.s("reference") + ":" + String(revision) + (featured ? ":featured" : "")
+  }
+
+  static func opening(_ item: Record, revision: Int, position: CoverPosition, featured: Bool = false) -> CoverOpening? {
+    guard !position.frame.isEmpty,
+          let image = cache.object(forKey: cacheKey(item, revision: revision, featured: featured) as NSString)
+    else { return nil }
+    return CoverOpening(source: position, image: image, frame: position.frame, featured: featured)
+  }
+
   var body: some View {
-    let key = item.identifier + item.s("path") + item.s("reference") + ":" + String(store.coverRevision)
-      + (featured ? ":featured" : "")
+    let key = Self.cacheKey(item, revision: store.coverRevision, featured: featured)
     let hue = Double(item.collectionID.utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }) / 360
     Group {
       if featured {

@@ -4,6 +4,7 @@ import SwiftUI
 
 // Keep the fullscreen session when changing episodes, while replacing the player and timeline.
 struct PlaybackHost: View {
+  @EnvironmentObject private var store: LibraryStore
   let media: Record
   @State private var fullscreenChoice: Bool?
   @StateObject private var orientation = PlaybackOrientation()
@@ -14,12 +15,14 @@ struct PlaybackHost: View {
   }
 
   var body: some View {
-    NavigationStack {
-      PlaybackView(media: media, fullscreenChoice: $fullscreenChoice, orientation: orientation)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+    CoverTransition(opening: store.openingCover, finish: { store.openingCover = nil }) {
+      NavigationStack {
+        PlaybackView(media: media, fullscreenChoice: $fullscreenChoice, orientation: orientation)
+          .navigationTitle(title)
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
+          .toolbarBackground(.visible, for: .navigationBar)
+      }
     }
     .id(media.identifier)
     .onDisappear { orientation.leave(restore: true) }
@@ -108,6 +111,7 @@ struct PlaybackView: View {
                          options: $options, fullscreen: Binding(get: { fullscreen }, set: { fullscreenChoice = $0 }),
                          orientation: orientation, seek: seek, hasSubtitles: hasSubtitles,
                          back: back, requestCaptions: requestCaptions)
+      .zIndex(1)
   }
 
   private func requestCaptions() {
@@ -208,6 +212,9 @@ struct PlaybackView: View {
           if fullscreen && !divided { enterFullscreen() }
         }
         .onChange(of: loaded) { _ in resolveOpeningLayout() }
+        .onChange(of: fullscreen) { active in
+          if !active { options.setZoom(options.zoomBeforePinch ?? options.zoom) }
+        }
         .onChange(of: fullscreen && !divided) { active in
           if active { enterFullscreen() }
           else { orientation.leave(restore: !divided) }

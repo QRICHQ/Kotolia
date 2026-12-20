@@ -78,8 +78,8 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     }
 
     var browsing by rememberSaveable { mutableStateOf(false) }
-    val home = !browsing && media.isNotEmpty()
-    val canGoHome = !home && media.isNotEmpty()
+    val showHome = !browsing && media.isNotEmpty()
+    val canGoHome = !showHome && media.isNotEmpty()
     fun goHome() {
         choose("all")
         browsing = false
@@ -97,90 +97,92 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(bottom = LocalDockInset.current)) {
             SeriesDetail(store, active, { selected = null }, { removeId = it })
         }
-    } else Column(Modifier.fillMaxSize().padding(bottom = if (home) 0.dp else LocalDockInset.current)) {
-        val actions: @Composable () -> Unit = {
-            if (media.isNotEmpty()) LibraryAction(Icons.Outlined.Search, R.string.search_videos) { searching = true }
-            if (home) LibraryAction(Icons.Outlined.Folder, R.string.manage_library) { browsing = true }
-            Box {
-                LibraryAction(Icons.Outlined.Add, R.string.series_add_menu) { adding = true }
-                DropdownMenu(adding, { adding = false }) {
-                    DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
-                        leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
-                    DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
-                        leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
-                    DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { adding = false; editId = "" },
-                        leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) })
+    } else PageSlide(showHome, forward = { _, home -> !home }) { home ->
+        Column(Modifier.fillMaxSize().padding(bottom = if (home) 0.dp else LocalDockInset.current)) {
+            val actions: @Composable () -> Unit = {
+                if (media.isNotEmpty()) LibraryAction(Icons.Outlined.Search, R.string.search_videos) { searching = true }
+                if (home) LibraryAction(Icons.Outlined.Folder, R.string.manage_library) { browsing = true }
+                Box {
+                    LibraryAction(Icons.Outlined.Add, R.string.series_add_menu) { adding = true }
+                    DropdownMenu(adding, { adding = false }) {
+                        DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
+                            leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
+                        DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
+                            leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
+                        DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { adding = false; editId = "" },
+                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) })
+                    }
                 }
             }
-        }
-        if (!home) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (canGoHome) LibraryAction(Icons.AutoMirrored.Rounded.ArrowBack, R.string.back, ::goHome)
-            PageHeader(stringResource(R.string.library), actions)
-        }
-        if (empty) {
-            Home(open) { store.tab = 0 }
-        } else BoxWithConstraints(Modifier.fillMaxSize()) {
-            val split = maxWidth >= 760.dp
-            val available = maxWidth - (if (split) 254.dp else 0.dp) - 32.dp
-            val shelfWidth = minOf(352.dp, if (contents.inProgress.size == 1) available else available * .80f)
-            val fullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-            val card: @Composable (RowData, Boolean) -> Unit = { item, resume ->
-                val group = contents.episodes[item.collectionId].orEmpty()
-                val cover = contents.coverFor(item)
-                LibraryCard(store, item, cover, resume, group.size, { selected = item.collectionId },
-                    { moveId = item.s("id") }, { removeId = item.s("id") })
+            if (!home) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (media.isNotEmpty()) LibraryAction(Icons.AutoMirrored.Rounded.ArrowBack, R.string.back, ::goHome)
+                PageHeader(stringResource(R.string.library), actions)
             }
-            val filterBar: @Composable () -> Unit = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LazyRow(Modifier.weight(1f), state = filters, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(choices, key = { it.id }) { choice ->
-                            FilterChip(folder == choice.id, { choose(choice.id) },
-                                label = { Text(choice.title, maxLines = 1) },
-                                leadingIcon = { Icon(choice.icon, null, Modifier.size(17.dp)) })
+            if (empty) {
+                Home(open) { store.tab = 0 }
+            } else BoxWithConstraints(Modifier.fillMaxSize()) {
+                val split = maxWidth >= 760.dp
+                val available = maxWidth - (if (split) 254.dp else 0.dp) - 32.dp
+                val shelfWidth = minOf(352.dp, if (contents.inProgress.size == 1) available else available * .80f)
+                val fullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+                val card: @Composable (RowData, Boolean) -> Unit = { item, resume ->
+                    val group = contents.episodes[item.collectionId].orEmpty()
+                    val cover = contents.coverFor(item)
+                    LibraryCard(store, item, cover, resume, group.size, { selected = item.collectionId },
+                        { moveId = item.s("id") }, { removeId = item.s("id") })
+                }
+                val filterBar: @Composable () -> Unit = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LazyRow(Modifier.weight(1f), state = filters, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(choices, key = { it.id }) { choice ->
+                                FilterChip(folder == choice.id, { choose(choice.id) },
+                                    label = { Text(choice.title, maxLines = 1) },
+                                    leadingIcon = { Icon(choice.icon, null, Modifier.size(17.dp)) })
+                            }
                         }
+                        options?.invoke()
                     }
-                    options?.invoke()
                 }
-            }
-            Row {
-                if (split) CollectionFilters(choices, folder, ::choose, contents.counts, side = true, folderActions = options)
-                if (home) {
-                    LibrarySpotlight(store, all, contents, shelf, pager, choices, ::choose, actions,
-                        episodes = { selected = it }, move = { moveId = it }, remove = { removeId = it })
-                    return@Row
-                }
-                if (contents.isEmpty) {
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        if (!split) Box(Modifier.padding(horizontal = 16.dp)) { filterBar() }
-                        if (folder == "all") Home(open) { store.tab = 0 }
-                        else EmptyLibraryFilter(folder) { choose("all") }
+                Row {
+                    if (split) CollectionFilters(choices, folder, ::choose, contents.counts, side = true, folderActions = options)
+                    if (home) {
+                        LibrarySpotlight(store, all, contents, shelf, pager, choices, ::choose, actions,
+                            episodes = { selected = it }, move = { moveId = it }, remove = { removeId = it })
+                        return@Row
                     }
-                    return@Row
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f).fillMaxHeight(), state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (!split) item("folders", span = fullRow) { filterBar() }
-                    val hasResume = contents.inProgress.isNotEmpty()
-                    if (hasResume) {
-                        item("continue", span = fullRow) { LibraryHeading(R.string.continue_watching) }
-                        item("shelf", span = fullRow) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(contents.inProgress, key = { it.collectionId }) { video ->
-                                    Box(Modifier.width(shelfWidth)) { card(video, true) }
+                    if (contents.isEmpty) {
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            if (!split) Box(Modifier.padding(horizontal = 16.dp)) { filterBar() }
+                            if (folder == "all") Home(open) { store.tab = 0 }
+                            else EmptyLibraryFilter(folder) { choose("all") }
+                        }
+                        return@Row
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(148.dp), modifier = Modifier.weight(1f).fillMaxHeight(), state = list,
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (!split) item("folders", span = fullRow) { filterBar() }
+                        val hasResume = contents.inProgress.isNotEmpty()
+                        if (hasResume) {
+                            item("continue", span = fullRow) { LibraryHeading(R.string.continue_watching) }
+                            item("shelf", span = fullRow) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(contents.inProgress, key = { it.collectionId }) { video ->
+                                        Box(Modifier.width(shelfWidth)) { card(video, true) }
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (contents.showGrid) {
-                        if (hasResume) item("allVideos", span = fullRow) { LibraryHeading(R.string.all_videos) }
-                        items(contents.emptySeries, key = { it.s("id") }) { item ->
-                            EmptySeriesCard(store, item) { selected = item.s("id") }
+                        if (contents.showGrid) {
+                            if (hasResume) item("allVideos", span = fullRow) { LibraryHeading(R.string.all_videos) }
+                            items(contents.emptySeries, key = { it.s("id") }) { item ->
+                                EmptySeriesCard(store, item) { selected = item.s("id") }
+                            }
+                            items(contents.videos, key = { it.collectionId }) { card(it, false) }
                         }
-                        items(contents.videos, key = { it.collectionId }) { card(it, false) }
                     }
                 }
             }

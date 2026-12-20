@@ -13,6 +13,13 @@ struct PlaybackOptions {
   var muted = false
   var fit = 0
   var zoom = 1.0
+  var zoomBeforePinch: Double?
+  var pan = CGSize.zero
+  mutating func setZoom(_ value: Double) {
+    zoomBeforePinch = nil
+    zoom = value
+    pan = .zero
+  }
   var drawer = false
   var adjustingBox = false
 }
@@ -31,7 +38,8 @@ struct PlaybackDrawer: View {
       if fullscreen { PlaybackActions(media: media, live: live) }
     } content: {
       if fullscreen && media.isEpisode { Section { PlaybackEpisodes(media: media) } }
-      PlaybackPreferences(speed: $options.speed, hold: $holdSpeed, fit: $options.fit, zoom: $options.zoom)
+      PlaybackPreferences(speed: $options.speed, hold: $holdSpeed, fit: $options.fit,
+                          zoom: Binding(get: { options.zoom }, set: { options.setZoom($0) }))
       Section {
         if fullscreen && store.timeline.rows.isEmpty && store.pictureCues.isEmpty {
           Button {

@@ -28,61 +28,22 @@ struct LibraryView: View {
 
   var body: some View {
     let contents = LibraryContents(store.media, folder: folder, search: "", series: series)
-    let home = !browsing && !store.media.isEmpty
+    let home = !store.media.isEmpty
     NavigationStack {
-      AdaptivePanes {
-        videoList(contents, filters: hasFilters, home: home)
-      } primary: {
-        folderList(contents.counts)
-      } secondary: {
-        videoList(contents, filters: false, home: home)
-      }
-      .navigationTitle(home ? "" : "Library")
-      .navigationBarTitleDisplayMode(home ? .inline : .automatic)
-      .toolbarBackground(home ? .hidden : .automatic, for: .navigationBar)
-      .toolbar {
-        if home {
-          if #available(iOS 26, *) {
-            ToolbarItem(placement: .navigationBarLeading) { brand }
-              .sharedBackgroundVisibility(.hidden)
-          } else {
-            ToolbarItem(placement: .navigationBarLeading) { brand }
-          }
-        } else if !store.media.isEmpty {
-          ToolbarItem(placement: .navigationBarLeading) {
-            Button { folder = "all"; browsing = false } label: {
-              Label("Back", systemImage: "chevron.backward")
-            }.accessibilityIdentifier("library.home")
-          }
+      libraryPage(contents, home: home)
+        .navigationDestination(isPresented: $browsing) {
+          libraryPage(contents, home: false)
+            .navigationBarBackButtonHidden()
         }
-        ToolbarItemGroup(placement: .navigationBarTrailing) {
-          if !store.media.isEmpty {
-            Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
-              .accessibilityIdentifier("library.search")
-          }
-          if home {
-            Button { browsing = true } label: { Label("Manage library", systemImage: "folder") }
-              .accessibilityIdentifier("library.catalog")
-          }
-          Menu {
-            Button { picking = true } label: { Label("Import video", systemImage: "film") }
-              .accessibilityIdentifier("library.import")
-            Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
-              .accessibilityIdentifier("library.newSeries")
-            Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
-          } label: {
-            Label("Add to library", systemImage: "plus")
-          }.accessibilityIdentifier("library.add")
+        .onChange(of: home) { if !$0 { browsing = false } }
+        .navigationDestination(isPresented: Binding(
+          get: { selected != nil }, set: { if !$0 { selected = nil } }
+        )) {
+          if let selected { SeriesDetail(seriesID: selected) }
         }
-      }
-      .navigationDestination(isPresented: Binding(
-        get: { selected != nil }, set: { if !$0 { selected = nil } }
-      )) {
-        if let selected { SeriesDetail(seriesID: selected) }
-      }
-      .onChange(of: series.map(\.identifier)) { available in
-        if let selected, !available.contains(selected) { self.selected = nil }
-      }
+        .onChange(of: series.map(\.identifier)) { available in
+          if let selected, !available.contains(selected) { self.selected = nil }
+        }
     }
     .newSeriesDialog(isPresented: $creatingSeries, folder: folder) { id in
       if folder == "favorites" { folder = "all" }
@@ -151,6 +112,54 @@ struct LibraryView: View {
       KotoliaLogo(height: 36)
       Text(verbatim: "Kotolia").font(.title3.bold()).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }.fixedSize().accessibilityLabel("Library")
+  }
+
+  private func libraryPage(_ contents: LibraryContents, home: Bool) -> some View {
+    AdaptivePanes {
+      videoList(contents, filters: hasFilters, home: home)
+    } primary: {
+      folderList(contents.counts)
+    } secondary: {
+      videoList(contents, filters: false, home: home)
+    }
+    .navigationTitle(home ? "" : "Library")
+    .navigationBarTitleDisplayMode(home ? .inline : .automatic)
+    .toolbarBackground(home ? .hidden : .automatic, for: .navigationBar)
+    .toolbar {
+      if home {
+        if #available(iOS 26, *) {
+          ToolbarItem(placement: .navigationBarLeading) { brand }
+            .sharedBackgroundVisibility(.hidden)
+        } else {
+          ToolbarItem(placement: .navigationBarLeading) { brand }
+        }
+      } else if !store.media.isEmpty {
+        ToolbarItem(placement: .navigationBarLeading) {
+          Button { folder = "all"; browsing = false } label: {
+            Label("Back", systemImage: "chevron.backward")
+          }.accessibilityIdentifier("library.home")
+        }
+      }
+      ToolbarItemGroup(placement: .navigationBarTrailing) {
+        if !store.media.isEmpty {
+          Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
+            .accessibilityIdentifier("library.search")
+        }
+        if home {
+          Button { browsing = true } label: { Label("Manage library", systemImage: "folder") }
+            .accessibilityIdentifier("library.catalog")
+        }
+        Menu {
+          Button { picking = true } label: { Label("Import video", systemImage: "film") }
+            .accessibilityIdentifier("library.import")
+          Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
+            .accessibilityIdentifier("library.newSeries")
+          Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
+        } label: {
+          Label("Add to library", systemImage: "plus")
+        }.accessibilityIdentifier("library.add")
+      }
+    }
   }
 
   private func editFolder(_ item: Record? = nil, filing: String? = nil) {

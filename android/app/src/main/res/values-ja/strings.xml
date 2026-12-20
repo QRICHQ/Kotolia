@@ -664,4 +664,10 @@
     <string name="web_audio_note">通常速度で再生してください。翻訳には字幕の設定を使用します。</string>
     <string name="web_full_download">動画全体をダウンロード</string>
     <string name="web_save_busy">動画を保存中…</string>
+    <string name="current_video">現在の動画</string>
+    <string name="video_quality">画質</string>
+    <string name="all_resources">すべてのリソース</string>
+    <string name="video_original">元のソース</string>
+    <string name="download_video">動画を保存</string>
+    <string name="open_player">プレーヤーを開く</string>
 </resources>

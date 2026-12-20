@@ -5,8 +5,27 @@ private struct WebSurface: UIViewRepresentable {
   let web: WKWebView
   let toolbarHeight: CGFloat
   let viewportInsets: UIEdgeInsets
+  let expanded: Bool
+  final class Coordinator {
+    var originalPinch: Bool?
+    func updatePinch(_ web: WKWebView, expanded: Bool) {
+      guard let pinch = web.scrollView.pinchGestureRecognizer else { return }
+      if expanded {
+        if originalPinch == nil { originalPinch = pinch.isEnabled }
+        if pinch.isEnabled { pinch.isEnabled = false }
+      } else if let originalPinch {
+        pinch.isEnabled = originalPinch
+        self.originalPinch = nil
+      }
+    }
+  }
+  func makeCoordinator() -> Coordinator { Coordinator() }
+  static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+    coordinator.updatePinch(uiView, expanded: false)
+  }
   func makeUIView(context: Context) -> WKWebView { web }
   func updateUIView(_ uiView: WKWebView, context: Context) {
+    context.coordinator.updatePinch(uiView, expanded: expanded)
     // Scroll insets expose the last row. WebKit's viewport insets separately
     // move fixed and sticky page controls out from behind the floating bar.
     if uiView.scrollView.contentInset.bottom != toolbarHeight {
@@ -41,22 +60,23 @@ struct BrowserView: View {
       // The web view can still report landscape insets during the first portrait layout.
       let insets = UIEdgeInsets(top: safeArea.top, left: safeArea.leading,
                                 bottom: safeArea.bottom, right: safeArea.trailing)
-      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, viewportInsets: expanded ? .zero : insets)
+      WebSurface(web: page.web, toolbarHeight: expanded ? 0 : toolbarHeight, viewportInsets: expanded ? .zero : insets, expanded: expanded)
         .overlay {
           if page.info.n("inlineControls") == 1 && page.info.n("layerID") > 0 {
             WebPlayerControls(page: page, id: page.info.n("layerID"), insets: safeArea).id(page.info.n("layerID"))
           }
         }
-        .overlay { WebCaptions(page: page, insets: safeArea) }
+        .overlay { WebCaptions(page: page, viewport: page.videoViewport, insets: safeArea) }
         .ignoresSafeArea(.container)
       if expanded { WebOrientation(page: page) }
       if let capture = page.capture {
         VStack {
           Button {
             if capture.recording { capture.end(save: true) }
-            else { sheet = .videos }
+            else { page.captureTask?.cancel() }
           } label: {
-            Text(capture.recording ? AppLanguage.text("Stop and save") : AppLanguage.text("Saving video…"))
+            if capture.recording { Text("Stop and save") }
+            else { Label("Saving video…", systemImage: "xmark.circle").accessibilityLabel(Text("Cancel")) }
           }.buttonStyle(.borderedProminent)
           Spacer()
         }
@@ -104,11 +124,11 @@ struct BrowserView: View {
     }
     .overlay {
       PlaybackSettingsPanel(presented: page.playbackMenu != nil, close: {
-        if let menu = page.playbackMenu { page.inlineCommand("configure", id: menu.id, action: "close") }
+        if let menu = page.playbackMenu { page.configure(id: menu.id, action: "close") }
       }) { EmptyView() } content: {
         if let menu = page.playbackMenu {
           WebPlaybackSettings(menu: menu) { action, value in
-            page.inlineCommand("configure", id: menu.id, action: action, value: value)
+            page.configure(id: menu.id, action: action, value: value)
           }.id(menu.id)
         }
       }
@@ -142,13 +162,27 @@ struct BrowserView: View {
   }
 }
 
-// WebKit measures vertical fractions against the unobscured visual viewport.
-// Resolve both axes at the same CSS scale, independent of the floating toolbar.
+// Only the two overlays observe scrolling. The web view and toolbar stay in place.
+@MainActor
+final class WebVideoViewport: ObservableObject {
+  @Published private(set) var position: Position?
+
+  struct Position: Equatable {
+    let offset: CGPoint
+    let scale: CGFloat
+  }
+
+  func update(_ scroll: UIScrollView) {
+    let next = Position(offset: scroll.contentOffset, scale: scroll.zoomScale)
+    if position != next { position = next }
+  }
+}
+
 struct WebVideoLayout {
   let rect: CGRect
   let bar: CGFloat
 
-  init(_ frame: Record, size: CGSize, insets: EdgeInsets) {
+  init(_ frame: Record, size: CGSize, insets: EdgeInsets, position: WebVideoViewport.Position?) {
     func value(_ key: String) -> CGFloat {
       let number = (frame[key] as? NSNumber)?.doubleValue ?? 0
       return number.isFinite ? CGFloat(min(10, max(-10, number))) : 0
@@ -160,9 +194,23 @@ struct WebVideoLayout {
     }
     let width = max(0, size.width - insets.leading - insets.trailing)
     let height = width * value("viewportAspect")
-    let w = width * value("width"), h = height * value("height")
+    bar = value("bar") > 0 ? 44 : 0
+    // The document origin is stable across scrolls. Apply UIKit's live zoom and
+    // offset once, including its adjusted content inset and rubber-band travel.
+    if let position, let box = frame["documentRect"] as? [Double], box.count == 5,
+       box.allSatisfy({ $0.isFinite && abs($0) < 100_000_000 }), box[2] > 0, box[3] > 0 {
+      let picture = CGRect(x: box[0] * position.scale - position.offset.x,
+                           y: box[1] * position.scale - position.offset.y,
+                           width: box[2] * position.scale, height: box[3] * position.scale)
+      let visible = CGRect(x: insets.leading, y: insets.top, width: width,
+                           height: max(0, size.height - insets.top - insets.bottom))
+      let clipped = picture.intersection(visible)
+      if clipped.isNull { rect = .zero }
+      else if position.scale > 1.001 || picture.width > width { rect = clipped }
+      else { rect = picture }
+      return
+    }
     rect = CGRect(x: insets.leading + width * value("x"), y: insets.top + height * value("y"),
-                  width: max(0, w), height: max(0, h))
-    bar = height * value("bar")
+                  width: max(0, width * value("width")), height: max(0, height * value("height")))
   }
 }

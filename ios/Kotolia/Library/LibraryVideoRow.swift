@@ -12,6 +12,7 @@ struct LibraryVideoRow: View {
   let move: () -> Void
   let remove: () -> Void
   @EnvironmentObject private var store: LibraryStore
+  @State private var coverPosition = CoverPosition()
   @State private var pickingCover: String?
   @State private var rename: DisplayNameEdit?
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -45,8 +46,12 @@ struct LibraryVideoRow: View {
     return duration > 0 ? timeLabel(duration) : origin
   }
 
+  private func play() {
+    store.openMedia(item, opening: VideoCover.opening(cover, revision: store.coverRevision, position: coverPosition))
+  }
+
   private func open() {
-    if item.isEpisode { episodes() } else { store.openMedia(item) }
+    if item.isEpisode { episodes() } else { play() }
   }
 
   var body: some View {
@@ -79,6 +84,7 @@ struct LibraryVideoRow: View {
       }
     }
     .coverPicker($pickingCover)
+    .opacity(store.openingCover?.source === coverPosition ? 0 : 1)
     .renameDisplay($rename, store: store)
     .contextMenu {
       if item.isEpisode {
@@ -92,6 +98,7 @@ struct LibraryVideoRow: View {
     VStack(spacing: 0) {
       Button(action: open) {
         VideoCover(item: cover, expanded: true, aspectRatio: 1.6)
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverPosition.frame = $0 }
           .overlay { if item.isEpisode { SeriesArtwork(id: item.collectionID) } }
           .overlay(alignment: .bottomTrailing) {
             if item.isEpisode {
@@ -120,9 +127,10 @@ struct LibraryVideoRow: View {
   private var card: some View {
     VStack(spacing: 0) {
       Button {
-        if resume { store.openMedia(item) } else { open() }
+        if resume { play() } else { open() }
       } label: {
         VideoCover(item: cover, expanded: true)
+          .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverPosition.frame = $0 }
           .overlay { if item.isEpisode { SeriesArtwork(id: item.collectionID) } }
           .overlay(alignment: .bottomLeading) {
             HStack(spacing: 4) {

@@ -1,53 +1,55 @@
 import SwiftUI
 import WebKit
-import UniformTypeIdentifiers
 
 struct BrowserVideos: View {
   @ObservedObject var page: BrowserPage
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.dismiss) private var dismiss
 
-  @State private var picking = false
-  @State private var pending = ""
-
+  @State private var artwork: UIImage?
+  @State private var selections = [URL: URL]()
   private var activeSource: URL? { page.activeVideo }
-  private var sources: [URL] {
-    guard let activeSource else { return page.videos }
-    return [activeSource] + page.videos.filter { $0 != activeSource }
+  private var canCapture: Bool { !page.info.s("webSource").isEmpty && page.info.n("blocked") == 0 }
+  private var subtitles: [Record] { page.info.n("blocked") == 0 ? page.info.list("subtitles") : [] }
+  private var previewID: String {
+    canCapture && page.info.n("previewReady") == 1 ? page.info.s("webSource") : ""
+  }
+
+  private func metadata(_ url: URL) -> Record {
+    page.info.list("videos").first { $0.urlKey == url.absoluteString } ?? [:]
+  }
+
+  private var others: [URL] {
+    page.videos.filter { $0 != activeSource && metadata($0).n("primary") == 1 }
   }
 
   var body: some View {
     NavigationStack {
       List {
-        if page.info.n("player") == 1 { controls }
-        if !page.info.s("webSource").isEmpty && page.info.n("blocked") == 0 { captureActions }
+        if page.info.n("blocked") == 1 {
+          Text("Protected video can only play on this page.").foregroundStyle(.secondary)
+        } else if activeSource != nil || canCapture {
+          Section {
+            videoCard(activeSource, current: true)
+          }
+        } else if page.videos.isEmpty {
+          Text("No video link found. Start playback and try again.").foregroundStyle(.secondary)
+        }
         if page.info.n("error") == 1 { Text("The script failed. Using built-in detection.") }
-        let subtitles = page.info.list("subtitles")
-        if !subtitles.isEmpty && page.info.n("blocked") == 0 {
-          Section("Web subtitles") {
-            ForEach(subtitles, id: \.urlKey) { track in
-              if let url = try? webURL(track.s("url")) {
-                HStack {
-                  Text([track.s("language"), track.s("format").uppercased(), track.s("title"),
-                        url.host ?? "", url.lastPathComponent].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .lineLimit(2).font(.subheadline)
-                  Spacer()
-                  Button("Copy link") { UIPasteboard.general.url = url }.buttonStyle(.borderless)
-                }
-              }
+        Section {
+          if !others.isEmpty {
+            DisclosureGroup {
+              ForEach(others, id: \.self) { url in videoCard(url, current: false) }
+            } label: {
+              resourceLabel("Other videos", icon: "rectangle.stack", count: others.count)
             }
           }
-        }
-        if sources.isEmpty {
-          Text(page.info.n("blocked") == 1
-            ? AppLanguage.text("Protected video can only play on this page.")
-            : AppLanguage.text("No video link found. Start playback and try again."))
-            .foregroundStyle(.secondary)
-        } else {
-          Section {
-            ForEach(sources, id: \.self) { video in sourceRow(video) }
-          } footer: {
-            Text("Web video")
+          if !page.videos.isEmpty || !subtitles.isEmpty {
+            NavigationLink {
+              resources
+            } label: {
+              resourceLabel("All resources", icon: "tray.full", count: page.videos.count + subtitles.count)
+            }.accessibilityIdentifier("browser.allResources")
           }
         }
       }
@@ -57,89 +59,103 @@ struct BrowserVideos: View {
         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
       }
       .task { await page.scan() }
-    }
-    .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
-      guard let file = try? result.get() else { return }
-      page.attach(store, source: pending) {
-        try await Task.detached {
-          let access = file.startAccessingSecurityScopedResource()
-          defer { if access { file.stopAccessingSecurityScopedResource() } }
-          let input = try FileHandle(forReadingFrom: file)
-          defer { try? input.close() }
-          let data = try input.read(upToCount: 8388609) ?? Data()
-          guard data.count <= 8388608 else { throw Problem(AppLanguage.text("Subtitle file is too large")) }
-          guard let text = String(data: data, encoding: .utf8) else {
-            throw Problem(AppLanguage.text("This subtitle track is unavailable."))
-          }
-          return text
-        }.value
+      .task(id: previewID) {
+        artwork = nil
+        guard !previewID.isEmpty,
+              let value = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.webPlayer')]?.thumbnail?.()") as? String,
+              !Task.isCancelled, value.count < 128000, let data = Data(base64Encoded: value) else { return }
+        artwork = CoverFiles.thumbnail(data)
       }
-      dismiss()
     }
     .presentationDetents([.medium, .large])
   }
 
-  @ViewBuilder private var captureActions: some View {
-    let source = page.info.s("webSource")
-    Section {
-      if !store.webCaptionSource.isEmpty {
-        Button("Stop") { store.close(); dismiss() }
-      } else {
-        Button("Import subtitle file") { pending = source; picking = true }
-        Button("Use website captions") {
-          page.attach(store, source: source) { try await WebCapture(page.web,source,"text").subtitles() }
-          dismiss()
-        }
-        Button("Generate from playing audio") { page.attach(store, source: source); dismiss() }
-      }
-    } footer: { Text("Play the video at normal speed. Translation follows your subtitle settings.") }
-    Section {
-      if let capture = page.capture {
-        if capture.recording { Button("Stop and save") { capture.end(save: true); dismiss() } }
-        else { Button("Cancel") { page.captureTask?.cancel(); dismiss() } }
-      } else {
-        if activeSource == nil {
-          Button("Download full video") { page.savePlayback(store, recording: false); dismiss() }
-        }
-        Button("Save while playing") { page.savePlayback(store, recording: true); dismiss() }
-      }
-    } footer: { Text("Only the part you play will be saved. Keep this page open and stop saving here.") }
-  }
-
-  private var controls: some View {
-    Section {
-      HStack(spacing: 0) {
-        icon(AppLanguage.text("Back 10 seconds"), "gobackward.10") { page.control("back") }
-        icon(AppLanguage.text("Play or pause"), page.info.n("playing") == 1 ? "pause.fill" : "play.fill") {
-          page.control("play")
-        }
-        icon(AppLanguage.text("Forward 10 seconds"), "goforward.10") { page.control("forward") }
-        icon(AppLanguage.text("Web subtitles"),
-             page.info.n("captions") == 1 ? "captions.bubble.fill" : "captions.bubble") {
-          page.control("cc")
-        }.disabled(page.info.n("tracks") == 0)
-        icon(AppLanguage.text("Full screen"), "arrow.up.left.and.arrow.down.right") {
-          page.control("fullscreen")
-          dismiss()
-        }
-      }.buttonStyle(.borderless)
-      ViewThatFits(in: .horizontal) {
-        HStack { playOptions }
-        VStack(alignment: .leading) { playOptions }
-      }.buttonStyle(.bordered)
+  private func resourceLabel(_ title: LocalizedStringKey, icon: String, count: Int) -> some View {
+    HStack {
+      Label(title, systemImage: icon)
+      Spacer()
+      Text(String(count)).foregroundStyle(.secondary).monospacedDigit()
     }
   }
 
-  @ViewBuilder private var playOptions: some View {
-    let rate = (page.info["rate"] as? NSNumber)?.doubleValue ?? 1
-    SpeedMenu(rate: rate, select: { page.control("speed", rate: $0) }) {
-      Text(String(format: AppLanguage.text("Speed %@×"), rate.formatted()))
+  private var resources: some View {
+    List {
+      if !subtitles.isEmpty {
+        Section("Web subtitles") {
+          ForEach(subtitles, id: \.urlKey) { track in
+            if let url = try? webURL(track.urlKey) {
+              HStack {
+                Text([track.s("language"), track.s("format").uppercased(), track.s("title"),
+                      url.host ?? "", url.lastPathComponent].filter { !$0.isEmpty }.joined(separator: " · "))
+                  .lineLimit(2).font(.subheadline)
+                Spacer()
+                Button("Copy link") { UIPasteboard.general.url = url }.buttonStyle(.borderless)
+              }
+            }
+          }
+        }
+      }
+      if !page.videos.isEmpty {
+        Section("Web video") {
+          ForEach(page.videos, id: \.self) { video in sourceRow(video) }
+        }
+      }
+    }.navigationTitle("All resources")
+  }
+
+  private func quality(_ url: URL) -> String {
+    let label = metadata(url).s("quality")
+    return label.isEmpty ? AppLanguage.text("Original source") : label
+  }
+
+  private func videoCard(_ source: URL?, current: Bool) -> some View {
+    let meta = source.map(metadata) ?? [:]
+    let choices = page.videos.filter {
+      let item = metadata($0)
+      return item.n("group") == meta.n("group") && item.n("alternative") == 1
     }
-    let fit = page.info.s("fit")
-    Button(fit == "cover" ? AppLanguage.text("Fill") : fit == "fill" ? AppLanguage.text("Stretch")
-           : AppLanguage.text("Fit to screen")) {
-      page.control("fit")
-    }
+    let selected = source.flatMap { selections[$0] }.flatMap { choices.contains($0) ? $0 : nil } ?? source
+    let duration = current ? page.info.n("duration") : 0
+    let fallback = current ? page.web.title : source?.lastPathComponent
+    let title = meta.s("title").isEmpty ? fallback ?? AppLanguage.text("Web video") : meta.s("title")
+    let details = [selected?.pathExtension.uppercased() ?? "", duration > 0 ? timeLabel(duration) : "",
+                   selected?.host ?? page.current.host ?? ""].filter { !$0.isEmpty }
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 12) {
+        if current {
+          ZStack {
+            Color.accentColor.opacity(0.1)
+            if let artwork {
+              Image(uiImage: artwork).resizable().scaledToFill()
+            } else {
+              Image(systemName: "film").foregroundStyle(.tint).font(.title2)
+            }
+          }
+          .frame(width: 104, height: 70).clipShape(RoundedRectangle(cornerRadius: 12))
+          .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 3) {
+          if current { Text("Current video").font(.caption.weight(.medium)).foregroundStyle(.tint) }
+          Text(title).font(.headline).lineLimit(2)
+          Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+      }
+      if let source, let selected {
+        if !choices.isEmpty {
+          Picker("Video quality", selection: Binding(get: { selected }, set: { selections[source] = $0 })) {
+            ForEach([source] + choices, id: \.self) { option in Text(quality(option)).tag(option) }
+          }.pickerStyle(.menu)
+        }
+        actions(selected)
+      } else if page.capture == nil {
+        Button {
+          page.savePlayback(store, recording: false)
+          dismiss()
+        } label: {
+          actionLabel("Download full video", icon: "arrow.down.to.line")
+        }.modifier(VideoActionStyle(primary: true))
+      }
+    }.padding(.vertical, 5)
   }
 
   private func sourceRow(_ video: URL) -> some View {
@@ -149,28 +165,62 @@ struct BrowserVideos: View {
       let parts = [meta?.s("quality") ?? "", meta?.s("title") ?? "", video.host ?? "", video.lastPathComponent]
       Text(prefix + parts.filter { !$0.isEmpty }.joined(separator: " · "))
         .lineLimit(2).font(.subheadline).truncationMode(.middle)
-      HStack(spacing: 12) {
-        Button { play(video) } label: { Label("Play", systemImage: "play.fill") }
-          .buttonStyle(.borderedProminent)
-        if video.pathExtension.lowercased() != "flv" {
-          Button {
-            dismiss()
-            page.openVideo(video, play: false)
-          } label: {
-            Label("Download", systemImage: "arrow.down")
-          }.buttonStyle(.bordered).disabled(store.saving?.source == video)
-        }
-      }
+      actions(video)
     }.padding(.vertical, 4)
+  }
+
+  @ViewBuilder private func videoActions(_ video: URL) -> some View {
+    let downloading = store.saving?.source == video
+    Group {
+      if video.pathExtension.lowercased() != "flv" {
+        Button {
+          dismiss()
+          page.openVideo(video, play: false)
+        } label: {
+          actionLabel(downloading ? "Downloading…" : "Download video",
+                      icon: downloading ? "arrow.down.circle" : "arrow.down.to.line")
+        }
+        .modifier(VideoActionStyle(primary: true))
+        .disabled(downloading)
+      }
+      Button { play(video) } label: {
+        actionLabel("Open player", icon: "play.fill")
+      }.modifier(VideoActionStyle(primary: false))
+    }
+  }
+
+  private func actionLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+    HStack(spacing: 6) {
+      Image(systemName: icon).imageScale(.small).accessibilityHidden(true)
+      Text(title)
+    }
+    .font(.subheadline.weight(.semibold))
+    .frame(maxWidth: .infinity, minHeight: 32)
+  }
+
+  private func actions(_ video: URL) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) { videoActions(video) }
+      VStack(spacing: 8) { videoActions(video) }
+    }
   }
 
   private func play(_ video: URL) {
     dismiss()
     page.openVideo(video, play: true)
   }
+}
 
-  private func icon(_ label: String, _ image: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) { Image(systemName: image).frame(minWidth: 44, maxWidth: .infinity, minHeight: 44) }
-      .accessibilityLabel(label)
+private struct VideoActionStyle: ViewModifier {
+  let primary: Bool
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(iOS 26, *) {
+      if primary { content.buttonStyle(.glassProminent) }
+      else { content.buttonStyle(.glass).foregroundStyle(.tint) }
+    } else {
+      if primary { content.buttonStyle(.borderedProminent) }
+      else { content.buttonStyle(.bordered) }
+    }
   }
 }

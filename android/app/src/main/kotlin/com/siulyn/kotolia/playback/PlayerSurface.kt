@@ -1,6 +1,11 @@
 package com.siulyn.kotolia.playback
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -8,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -23,6 +30,7 @@ import com.siulyn.kotolia.shared.clock
 import com.siulyn.kotolia.shared.speedLabel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PlayerSurface(
@@ -33,12 +41,13 @@ internal fun PlayerSurface(
     var controls by remember { mutableStateOf(true) }
     var playing by remember(player) { mutableStateOf(player.playWhenReady) }
     var interaction by remember { mutableIntStateOf(0) }
+    var pinching by remember { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<SeekPreview?>(null) }
     var sliding by remember { mutableStateOf(false) }
     val rate = if (holding && playing) options.holdSpeed else options.speed
     val available = !options.drawer && !options.adjusting
-    val visible = available && controls && !holding && preview == null
+    val visible = available && controls && !pinching && !holding && preview == null
 
     fun interact() { controls = true; interaction++ }
     fun seek(ms: Long) {
@@ -68,20 +77,27 @@ internal fun PlayerSurface(
             controls = false
         }
     }
+    LaunchedEffect(player, options.fit) { options.pan = Offset.Zero }
     val back = stringResource(R.string.back_10_seconds)
     val forward = stringResource(R.string.forward_10_seconds)
     Box(
-        modifier.background(Color.Black).clipToBounds().testTag("player.surface").semantics {
-            if (available && session.seekable) customActions = listOf(
-                CustomAccessibilityAction(back) { seek(player.currentPosition - 10000); true },
-                CustomAccessibilityAction(forward) { seek(player.currentPosition + 10000); true },
-            )
-        },
+        modifier.background(Color.Black).clipToBounds().testTag("player.surface")
+            .onSizeChanged { options.pan = Offset.Zero }
+            .picturePinch(player, options, available) {
+                pinching = it
+                if (it) { holding = false; preview = null }
+            }
+            .semantics {
+                if (available && session.seekable) customActions = listOf(
+                    CustomAccessibilityAction(back) { seek(player.currentPosition - 10000); true },
+                    CustomAccessibilityAction(forward) { seek(player.currentPosition + 10000); true },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
         PlayerVideo(player, options, playing, rate, hasSubtitles)
         PlayerGestures(
-            player, available, options.swipeToSeek, playing, holding,
+            player, options, available, options.swipeToSeek, playing, holding,
             { holding = it }, { preview = it }, { controls = !controls }, ::togglePlay, ::seek,
         )
         if (visible) Box(Modifier.matchParentSize().background(
@@ -93,6 +109,9 @@ internal fun PlayerSurface(
         }
         if (visible) PlayerControls(session, options, status, playing, hasSubtitles, onBack, onCaptions,
             ::togglePlay, ::seek, ::interact) { sliding = it }
+        if (available && options.fullscreen) {
+            ZoomFeedback((options.zoom * 100).roundToInt(), pinching, Modifier.align(Alignment.TopCenter))
+        }
         val target = preview
         if (available && (holding || target != null)) {
             val message = if (target == null) speedLabel(rate) + "  " +
@@ -108,5 +127,16 @@ internal fun PlayerSurface(
                 Text(message, color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+@Composable
+internal fun ZoomFeedback(percent: Int, pinching: Boolean, modifier: Modifier) {
+    AnimatedVisibility(visible = pinching, modifier = modifier.padding(top = 60.dp),
+        enter = fadeIn(tween(65)), exit = fadeOut(tween(150, delayMillis = 580))) {
+        Text("$percent%", color = Color.White, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.background(Color.Black.copy(.72f), RoundedCornerShape(20.dp))
+                .border(1.dp, Color.White.copy(.22f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 15.dp, vertical = 7.dp).testTag("player.zoomFeedback"))
     }
 }
