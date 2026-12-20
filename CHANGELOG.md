@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.1.3-beta.2] - 2026-12-21
+
+### 媒体库与播放器
+
+- 在媒体库顶部左右滑动切换视频封面。列表支持筛选，也可按最近添加、最近播放或标题排序。
+- 从封面进入播放时增加过渡动画。网页和媒体库播放器统一了字幕入口、进度拖动和全屏方向设置。
+- 没有字幕的视频可直接全屏播放，需要字幕时点 CC 生成或导入。
+
+### 网页视频
+
+- 在「网页视频」中查看当前视频、选择可用画质，或展开全部资源，选择播放或下载。
+- 改进 HLS 视频的起播和拖动定位。可选画质和下载方式取决于网站提供的资源。
+
+### 安装与升级
+
+- **Android 7.0+ · arm64-v8a** 下载签名版 `Kotolia-v0.1.3-beta.2-arm64-v8a.apk`，构建号为 7。
+- **iOS / iPadOS 16.4+** 本页提供的 `Kotolia-v0.1.3-beta.2-unsigned.ipa` 需自行签名。系统版本号为 0.1.3，构建号为 7。
+
+**English** — Swipe through video covers, filter and sort your library, and tap CC to create or import subtitles. Web and library players now share playback controls. Choose video quality where the site offers it. The Android APK is signed. Sign the iOS IPA before installing.
+
+**日本語** — 動画のカバーをスワイプして切り替え、ライブラリの絞り込みや並べ替えができます。字幕の生成と読み込みは CC から行えます。ウェブとライブラリの再生操作を統一し、対応サイトでは画質も選べるようになりました。Android 版 APK は署名済みです。iOS 版 IPA はインストール前に署名してください。
+
 ## [0.1.3-beta.1] - 2026-12-19
 
 ### 网页字幕与保存
