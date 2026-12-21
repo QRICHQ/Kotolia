@@ -45,6 +45,13 @@ private fun LibraryStore.writeCover(id: String, image: Bitmap) {
     }
 }
 
+internal suspend fun LibraryStore.rememberServerPoster(id: String, bitmap: Bitmap) {
+    withContext(Dispatchers.IO) {
+        if (!cover(id, "jpg").exists() && !cover(id, "time").exists()) writeCover(id, bitmap)
+    }
+    coverRevision++
+}
+
 internal suspend fun LibraryStore.webCover(id: String, encoded: String, time: Long) {
     withContext(Dispatchers.IO) {
         runCatching {

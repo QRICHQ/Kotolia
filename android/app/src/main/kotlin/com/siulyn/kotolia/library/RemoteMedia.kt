@@ -1,0 +1,135 @@
+package com.siulyn.kotolia.library
+
+import android.net.wifi.WifiManager
+import com.siulyn.kotolia.AudioCore
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.cloud.CredentialVault
+import com.siulyn.kotolia.core.*
+import com.siulyn.kotolia.downloads.PlaybackDownload
+import com.siulyn.kotolia.downloads.downloadVideo
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+internal class MediaServer(
+    val id: String = UUID.randomUUID().toString(),
+    val kind: String,
+    val name: String,
+    val address: String,
+    val user: String = "",
+    val secret: String = "",
+    val pin: String = "",
+) {
+    fun payload() = obj("ID" to id, "Kind" to kind, "Name" to name, "Address" to address,
+        "User" to user, "Secret" to secret, "Pin" to pin)
+}
+
+internal class MediaAccounts(store: LibraryStore) {
+    private val vault = CredentialVault("kotolia-media-servers-v1")
+    private val prefs = store.app.getSharedPreferences("media-servers", 0)
+    private fun decode(id: String): MediaServer {
+        val row = JSONObject(vault.decrypt(id, prefs.getString(id, null).orEmpty()))
+        return MediaServer(id, row.s("Kind"), row.s("Name"), row.s("Address"), row.s("User"), row.s("Secret"), row.s("Pin"))
+    }
+    suspend fun find(id: String) = withContext(Dispatchers.IO) { decode(id) }
+    suspend fun all() = withContext(Dispatchers.IO) { prefs.all.keys.map(::decode).sortedBy { it.name } }
+    suspend fun save(server: MediaServer) = withContext(Dispatchers.IO) {
+        val encoded = vault.encrypt(server.id, server.payload().toString())
+        check(prefs.edit().putString(server.id, encoded).commit())
+    }
+    suspend fun remove(id: String) = withContext(Dispatchers.IO) { check(prefs.edit().remove(id).commit()) }
+}
+
+internal class ServerFailure(val code: String, val pin: String = "") : Exception()
+internal fun serverError(e: Exception) = when ((e as? ServerFailure)?.code) {
+    "invalid" -> R.string.nas_invalid
+    "denied" -> R.string.nas_denied
+    "unsupported" -> R.string.nas_unsupported
+    "changed" -> R.string.nas_changed
+    else -> R.string.nas_connect_failed
+}
+
+internal object RemoteMedia {
+    private fun call(request: RowData, buffer: ByteArray? = null): RowData {
+        val res = AudioCore.remote(request.toString().toByteArray(), buffer) ?: throw ServerFailure("failed")
+        val row = JSONObject(res.decodeToString())
+        if (row.has("error")) throw ServerFailure(row.s("error"), row.s("pin"))
+        return row
+    }
+    suspend fun discover(store: LibraryStore) = withContext(Dispatchers.IO) {
+        val lock = store.app.getSystemService(WifiManager::class.java)?.createMulticastLock("Kotolia DLNA")
+        try { lock?.acquire(); call(obj("Op" to "discover")).list("items") }
+        finally { if (lock?.isHeld == true) lock.release() }
+    }
+    suspend fun list(server: MediaServer, id: String = "", start: Int = 0) = withContext(Dispatchers.IO) {
+        call(obj("Op" to "list", "Server" to server.payload(), "ID" to id, "Start" to start))
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val artworkIO = Dispatchers.IO.limitedParallelism(3)
+    suspend fun poster(server: MediaServer, id: String) = withContext(artworkIO) {
+        val bytes = ByteArray(1 shl 20)
+        val size = call(obj("Op" to "poster", "Server" to server.payload(), "ID" to id), bytes).getInt("count")
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, size, bounds)
+        if (bounds.outWidth !in 1..2048 || bounds.outHeight !in 1..2048) return@withContext null
+        bounds.inJustDecodeBounds = false
+        while (maxOf(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize.coerceAtLeast(1) > 640)
+            bounds.inSampleSize = bounds.inSampleSize.coerceAtLeast(1) * 2
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, size, bounds)
+    }
+
+    suspend fun transfer(store: LibraryStore, server: MediaServer, session: PlaybackDownload, file: File, ext: String) {
+        // Always pair a successful open with close, even when the user dismisses the player mid-dial.
+        val opened = withContext(Dispatchers.IO + NonCancellable) {
+            call(obj("Op" to "open", "Server" to server.payload(), "Source" to session.source))
+        }
+        val handle = opened.getString("handle")
+        val chunk = File(file.path + ".block")
+        try {
+            currentCoroutineContext().ensureActive()
+            val length = opened.getLong("length")
+            session.total = length
+            session.rangeValidator = opened.s("validator")
+            session.begin(store, "length" to length, "ext" to ext, "source" to session.source,
+                "validator" to session.rangeValidator)
+            var done = -1
+            while (true) {
+                val plan = session.next(store, done)
+                session.bytes = plan.optLong("cached")
+                done = plan.getInt("index")
+                if (done < 0) break
+                if (!session.onDemand || session.promoted) store.playbackTraffic.yieldToPlayer(download = true)
+                val offset = done * 1048576L
+                val count = minOf(1048576L, length - offset).toInt()
+                withContext(Dispatchers.IO) {
+                    val bytes = ByteArray(count)
+                    val read = call(obj("Op" to "read", "Handle" to handle, "Offset" to offset), bytes)
+                    check(read.getInt("count") == count)
+                    chunk.writeBytes(bytes)
+                }
+                session.received.addAndGet(count.toLong())
+            }
+            session.bytes = length
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                chunk.delete()
+                runCatching { call(obj("Op" to "close", "Handle" to handle)) }
+            }
+        }
+    }
+}
+
+internal suspend fun LibraryStore.remoteTransfer(session: PlaybackDownload, file: File, ext: String) {
+    val id = session.source.removePrefix("nas://").substringBefore('/')
+    RemoteMedia.transfer(this, MediaAccounts(this).find(id), session, file, ext)
+}
+
+internal fun LibraryStore.openRemote(row: RowData, poster: android.graphics.Bitmap? = null, download: Boolean = false) = launch {
+    val id = request("add", "url" to row.s("Source"), "title" to row.s("Title")).s("id")
+    reload()
+    if (download) downloadVideo(row.s("Source"), row.s("Title"), streamId = id)
+    else media.firstOrNull { it.s("id") == id }?.let { openMedia(it) }
+    if (poster != null) try { rememberServerPoster(id, poster) } catch (_: java.io.IOException) { /* Optional artwork. */ }
+}

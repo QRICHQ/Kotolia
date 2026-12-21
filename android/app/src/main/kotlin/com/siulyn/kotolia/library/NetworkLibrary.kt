@@ -43,7 +43,7 @@ private fun ContentResolver.children(tree: Uri, directory: Uri): List<NetworkEnt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NetworkLibrary(store: LibraryStore, close: () -> Unit) {
+internal fun ProviderFolder(store: LibraryStore, close: () -> Unit) {
     val resolver = store.app.contentResolver
     var tree by remember { mutableStateOf(store.prefs.getString("networkFolder", null)?.let(Uri::parse)) }
     var path by remember(tree) { mutableStateOf(emptyList<Uri>()) }

@@ -109,7 +109,7 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
                     DropdownMenu(adding, { adding = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
                             leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
-                        DropdownMenuItem({ Text(stringResource(R.string.network_storage)) }, { adding = false; network = true },
+                        DropdownMenuItem({ Text(stringResource(R.string.nas_servers)) }, { adding = false; network = true },
                             leadingIcon = { Icon(Icons.Rounded.Dns, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
                             leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })

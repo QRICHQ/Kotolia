@@ -3,6 +3,8 @@ package com.siulyn.kotolia.downloads
 import android.os.SystemClock
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.library.remoteTransfer
+import com.siulyn.kotolia.library.serverError
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
@@ -217,7 +219,7 @@ internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
         if (!shared.plainTransfer && !shared.finalizing) return JSONObject(item.toString()).put("waitingForCache", shared.token)
         return item
     }
-    if (state.list("tasks").any { it.s("url") == source }) return item
+    if (!source.startsWith("nas://") && state.list("tasks").any { it.s("url") == source }) return item
     val key = UUID.randomUUID().toString()
     val session = PlaybackDownload(source, item.s("title"), item.optLong("position"), key, false)
     session.onDemand = true
@@ -249,7 +251,9 @@ internal fun LibraryStore.releasePlaybackDownload(completed: PlaybackDownload? =
 }
 
 internal fun downloadableExtension(source: String): String? =
-    runCatching { URL(source) }.getOrNull()?.takeIf {
+    if (source.startsWith("nas://")) source.substringAfterLast('.').takeIf {
+        it in setOf("mp4", "m4v", "mov", "mkv", "webm")
+    } else runCatching { URL(source) }.getOrNull()?.takeIf {
         it.protocol in setOf("https", "http") && it.userInfo == null && it.host.isNotEmpty()
     }?.path?.substringAfterLast('.', "")?.lowercase()?.takeIf {
         it in setOf("m3u8", "mp4", "m4v", "mov", "mkv", "webm")
@@ -278,7 +282,10 @@ internal fun LibraryStore.downloadVideo(
         if (play) select(it) else note = message(R.string.video_already_downloaded)
         return
     }
-    streamCache?.takeIf { it.source == source }?.let { stream ->
+    // Resume a paused NAS task with its checkpoint instead of promoting
+    // an independent playback cache into a second download.
+    val existing = state.list("tasks").find { it.s("url") == source }
+    streamCache?.takeIf { it.source == source && (existing == null || it.key == existing.s("id")) }?.let { stream ->
         if (stream.live) {
             note = message(R.string.stream_only)
             return
@@ -290,7 +297,6 @@ internal fun LibraryStore.downloadVideo(
         else if (stream.endpoint.isNotEmpty()) launch { stream.show(this@downloadVideo, position) }
         return
     }
-    val existing = state.list("tasks").find { it.s("url") == source }
     val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key, play)
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
@@ -323,7 +329,11 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
         }
         try {
             if (session.onDemand) session.registerSave = { register() } else register()
-            if (hls) downloadHls(source, file, session) else session.direct(this, file, ext)
+            when {
+                source.startsWith("nas://") -> remoteTransfer(session, file, ext)
+                hls -> downloadHls(source, file, session)
+                else -> session.direct(this, file, ext)
+            }
             currentCoroutineContext().ensureActive()
             session.finalizing = true
             withContext(NonCancellable) {
@@ -347,6 +357,10 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 }
                 request("previewClose","token" to session.token)
                 if (session.onDemand && !session.promoted) {
+                    if (source.startsWith("nas://") && streamCache === session && e !is CancellationException) {
+                        if (selected?.s("url") == source) close()
+                        note = message(serverError(e))
+                    }
                     if (streamCache === session) streamCache = null
                     discardStreamFiles(key)
                     if (prefs.getString("transientPreview", null) == key)
