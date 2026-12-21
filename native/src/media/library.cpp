@@ -104,7 +104,7 @@ J Command::media_command() {
         return {{"id",id},{"previous",prior}};
     }
     if (op == "add") {
-        bool online = web(url) && path.empty();
+        bool online = media_source(url) && path.empty();
         require(online || valid_path(path), "Invalid media path");
         auto previous =
             online ? sql("SELECT id FROM media_assets WHERE source_type IN ('online_stream','downloaded') "
@@ -144,7 +144,7 @@ J Command::media_command() {
                 return {{"id", same[0]["id"]}};
             }
             // Keep the existing timeline, playback position and favorite on offline conversion.
-            if (web(url)) {
+            if (media_source(url)) {
                 // A browser refresh may already have rotated the source URL while
                 // this transfer is finishing. Prefer its original online row.
                 const auto owner = q.value("preview", false) ? str(q, "streamId") : string{};
@@ -171,7 +171,7 @@ J Command::media_command() {
                 "VALUES(?,?,?,?,?,?)",
                 {id, title, online ? "online/" + id : path,
                  online     ? "online_stream"
-                 : web(url) ? "downloaded"
+                 : media_source(url) ? "downloaded"
                             : "imported",
                  url, digest.empty() ? J(nullptr) : J(digest)});
             if (temporary)

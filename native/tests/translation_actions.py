@@ -22,6 +22,12 @@ def exercise(root, models=None):
             assert "error" not in result, (op, result)
         return result
 
+    # Only opaque NAS media references can be stored as remote playback sources.
+    source_id = "nas://8c62f941-683f-45f3-b6d3-e93974d35803/ZmlsbQ~.mp4"
+    nas = call("add", url=source_id, title="Remote")
+    assert call("add", url=source_id, title="Remote") == nas
+    for unsafe in ["nas://example.org/video.mp4", source_id + "?password=example", source_id + "/extra"]:
+        call("add", url=unsafe, title="Invalid", error="core_failure")
     media = call("add", url="https://example.invalid/action", title="Fixture")
     source = [
         dict(start=0, end=900, speaker="A", text="Wait.", translation="等一下。", overlap=1),

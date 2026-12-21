@@ -19,6 +19,7 @@ test-web:
 	npm test
 
 test-core:
+	cd native/remote && go test -mod=readonly ./...
 	native/scripts/fixtures.sh
 	native/scripts/build.sh host
 	ctest --test-dir native/build/host/core --output-on-failure

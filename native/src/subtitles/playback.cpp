@@ -78,7 +78,7 @@ J CaptionTask::playback() {
     } else {
         // A background download converts the same library row between caption windows.
         const auto type = str(media[0], "source_type");
-        require(type == "online_stream" || (type == "downloaded" && web(str(media[0], "source_url"))),
+        require(type == "online_stream" || (type == "downloaded" && media_source(str(media[0], "source_url"))),
                 "Select online media");
     }
     work.follow(q);
