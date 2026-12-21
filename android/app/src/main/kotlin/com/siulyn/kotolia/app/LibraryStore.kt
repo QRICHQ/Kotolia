@@ -42,6 +42,7 @@ import com.siulyn.kotolia.subtitles.useTrack
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
@@ -83,6 +84,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val captions = CaptionProgress()
     val captionActive get() = busy.isNotEmpty() && translationMedia == id && id.isNotEmpty()
     private var studioRevision = 0L
+    private val snapshotLock = kotlinx.coroutines.sync.Mutex()
     private var activeRead: Any? = null
     var sourceTracks by mutableStateOf(emptyList<RowData>())
     var pictureCues by mutableStateOf(emptyList<RowData>())
@@ -374,7 +376,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         val read = Any()
         activeRead = read
         try {
-            val updated = subtitleView.read(core, "studio", "id" to mediaId, "target" to target)
+            val updated = snapshotLock.withLock {
+                if (read !== activeRead || revision != studioRevision || id != mediaId) return null
+                subtitleView.read(core, "studio", "id" to mediaId, "target" to target)
+            }
             currentCoroutineContext().ensureActive()
             if (read !== activeRead || revision != studioRevision || id != mediaId) return null
             if (updated !== subtitleView) {

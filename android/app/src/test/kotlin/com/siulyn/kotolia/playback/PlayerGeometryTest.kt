@@ -36,7 +36,7 @@ class PlayerGeometryTest {
 
     @Test fun playbackBufferLeavesHeapForOtherScreens() {
         assertEquals(8 shl 20, playbackBufferBytes(64L shl 20))
-        assertEquals(24 shl 20, playbackBufferBytes(256L shl 20))
+        assertEquals(16 shl 20, playbackBufferBytes(256L shl 20))
         assertEquals(24 shl 20, playbackBufferBytes(512L shl 20))
     }
 

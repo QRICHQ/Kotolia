@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
@@ -113,17 +114,20 @@ internal fun PlayerSurface(
             ZoomFeedback((options.zoom * 100).roundToInt(), pinching, Modifier.align(Alignment.TopCenter))
         }
         val target = preview
+        Box(Modifier.align(Alignment.Center).offset(y = (-14).dp).graphicsLayer {
+            alpha = if (target != null && available) 1f else 0f
+        }) { SeekFrame(session, target?.target) }
         if (available && (holding || target != null)) {
             val message = if (target == null) speedLabel(rate) + "  " +
                 stringResource(if (rate > 1f) R.string.fast_forwarding else R.string.playing)
             else clock(target.target) + "   " + (if (target.delta < 0) "−" else "+") + clock(abs(target.delta))
             Column(
                 Modifier.align(if (holding) Alignment.TopCenter else Alignment.Center)
+                    .offset(y = if (target == null) 0.dp else 44.dp)
                     .padding(6.dp).background(Color.Black.copy(.82f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp).testTag("player.preview"),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (target != null) SeekFrame(session, options, target.target)
                 Text(message, color = Color.White, style = MaterialTheme.typography.labelLarge)
             }
         }
