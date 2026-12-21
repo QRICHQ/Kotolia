@@ -62,7 +62,7 @@ struct ModelsView: View {
               Text(installed.isEmpty ? AppLanguage.text("No models downloaded")
                    : sizeLabel(SubtitleResources(models: installed).totalBytes))
             } label: {
-              Label("Manage downloads", systemImage: "internaldrive")
+              Label("Downloaded models", systemImage: "internaldrive")
             }
           }.accessibilityIdentifier("resources.installed")
           NavigationLink { TranslationPerformance() } label: {

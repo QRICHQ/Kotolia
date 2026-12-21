@@ -67,7 +67,8 @@ internal fun ServerEditor(initial: MediaServer, existing: Boolean, accounts: Med
             label = { Text(stringResource(R.string.nas_name)) }, placeholder = { Text(kind.label) })
         if (failure != 0) Text(stringResource(failure), color = MaterialTheme.colorScheme.error)
         Button({ connect(initial.pin) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("server.connect"),
-            enabled = !busy && address.isNotBlank()) {
+            // Jellyfin and Emby have no guests, though an account may do without a password.
+            enabled = !busy && address.isNotBlank() && (kind !in setOf(ServerKind.JELLYFIN, ServerKind.EMBY) || user.isNotBlank())) {
             if (busy) CircularProgressIndicator(Modifier.size(22.dp))
             else Text(stringResource(R.string.nas_connect))
         }

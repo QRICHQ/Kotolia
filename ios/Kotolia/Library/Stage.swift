@@ -9,6 +9,10 @@ struct LibraryActions {
   var move: (Record) -> Void
   var remove: (Record) -> Void
   var inspect: (MediaServer, Record) -> Void
+  /// All libraries of one server.
+  var index: (String) -> Void
+  /// A title on the stage that lives on a server. Playing starts it, otherwise it is described first.
+  var remote: (String, Record, _ play: Bool) -> Void
 }
 
 /// One film fills the screen. Its colours, title and controls belong to the same picture.
@@ -25,6 +29,7 @@ struct Stage: View {
   private var short: Bool { size.height < 400 }
 
   private func play(_ video: Record) {
+    if let title = video.remoteTitle { return actions.remote(video.serverID ?? "", title, true) }
     var target = video
     if video.n("duration") > 0 && video.n("position") >= video.n("duration") { target["position"] = 0 }
     let opening = positions[video.collectionID].flatMap {
@@ -114,6 +119,7 @@ private struct StageTitle: View {
 
   var body: some View {
     let starred = video.n("favorite") == 1
+    let title = video.remoteTitle
     VStack(alignment: .leading, spacing: short ? 8 : 12) {
       Group {
         if let line, !short, !typeSize.isAccessibilitySize { lastLine(line.translation, line.text) }
@@ -124,15 +130,23 @@ private struct StageTitle: View {
           if resumes {
             Text(String(format: AppLanguage.text("%@ left"), timeLabel(video.n("duration") - video.n("position"))))
           } else if video.n("duration") > 0 { Text(timeLabel(video.n("duration"))) }
+          else if let title, !title.titleDetail.isEmpty { Text(title.titleDetail) }
           SourceLabel(video: video)
         }.font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.82)).lineLimit(1)
       }.allowsHitTesting(false)
       HStack(spacing: 10) {
+        let show = title?.isFolder == true
         Button(action: play) {
-          Label(resumes ? "stage_resume" : "Play", systemImage: "play.fill").font(.headline)
+          Label(show ? "Episodes" : resumes ? "stage_resume" : "Play", systemImage: show ? "list.bullet" : "play.fill").font(.headline)
             .foregroundStyle(Palette.night).padding(.horizontal, 24).frame(minHeight: 50)
             .background(.white, in: Capsule())
         }.accessibilityIdentifier("library.resume")
+        if let title {
+          // Plain files have nothing more to say about themselves.
+          if !show, RemoteShelves.server(of: video)?.isCatalog == true {
+            Button { actions.remote(video.serverID ?? "", title, false) } label: { circle("info") }.accessibilityLabel("About this film")
+          }
+        } else {
         Button { store.change("favorite", ["id": video.identifier]) } label: {
           circle(starred ? "star.fill" : "star")
         }.accessibilityLabel(starred ? "Remove from favorites" : "Add to favorites")
@@ -142,6 +156,7 @@ private struct StageTitle: View {
           Menu { VideoActions(item: video, actions: actions, picking: $pickingCover, rename: $rename) } label: {
             circle("ellipsis")
           }.accessibilityLabel("Video options").accessibilityIdentifier("library.videoOptions")
+        }
         }
       }.buttonStyle(PressStyle(scale: 0.94))
     }

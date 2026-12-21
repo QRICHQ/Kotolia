@@ -151,7 +151,7 @@ private fun StageDetail(store: LibraryStore, video: RowData) {
         val style = MaterialTheme.typography.bodyMedium
         val ink = Color.White.copy(.82f)
         if (video.isEpisode) Text(stringResource(R.string.library_episode, video.optInt("episode", 1)), color = ink, style = style)
-        val detail = time ?: video.remoteTitle?.s("Detail")
+        val detail = time ?: video.remoteTitle?.titleDetail
         if (!detail.isNullOrEmpty()) Text(detail, color = ink, style = style)
         SourceLabel(store, video, ink)
     }

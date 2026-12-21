@@ -3,13 +3,17 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
   @Binding var folder: String
-  @State private var selected: String?
+  @EnvironmentObject private var pages: LibraryPages
+  /// The chip answers at once. The page follows as soon as the source has something to show.
+  @State private var going: String?
+  @State private var turn: Task<Void, Never>?
   @State private var creatingSeries = false
   @State private var adding: Record?
   @State private var searching = false
   @State private var pinned = false
   @State private var inspecting: RemoteTitle?
   @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.colorScheme) private var scheme
   let openBrowser: () -> Void
   @EnvironmentObject private var store: LibraryStore
   @EnvironmentObject private var remote: RemoteShelves
@@ -28,28 +32,31 @@ struct LibraryView: View {
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $pages.stack) {
       libraryPage
-        .navigationDestination(isPresented: Binding(
-          get: { selected != nil }, set: { if !$0 { selected = nil } }
-        )) {
-          if let selected { SeriesDetail(seriesID: selected) }
+        .navigationDestination(for: LibraryPage.self) { page in
+          switch page {
+          case .series(let id): SeriesDetail(seriesID: id)
+          case .show(let show): ShowPage(show: show)
+          case .categories(let server): CategoryGallery(server: server) { visit($0, $1) }
+          case .folder(let level):
+            FolderPage(level: level, up: { pages.up(to: $0) }) { visit(level.server, $0, level.trail) }
+          }
         }
-        .onChange(of: series.map(\.identifier)) { available in
-          if let selected, !available.contains(selected) { self.selected = nil }
-        }
+        .onChange(of: series.map(\.identifier)) { pages.keepSeries(Set($0)) }
     }
     .onAppear { remote.refresh() }
     .onReceive(remote.$shelves) { shelves in
       // A removed server cannot stay selected. Wait for the first listing before deciding.
       if folder.hasPrefix(LibraryScope.server), remote.listed, !shelves.contains(where: { $0.server.scope == folder }) {
         folder = "all"
+        pages.stack = []
       }
     }
     .sheet(item: $inspecting) { MovieInformation(title: $0) }
     .newSeriesDialog(isPresented: $creatingSeries, folder: folder) { id in
       if !folders.contains(where: { $0.identifier == folder }) { folder = "all" }
-      selected = id
+      pages.open(.series(id))
     }
     .seriesPicker(video: $adding)
     .alert(folderID.isEmpty ? AppLanguage.text("New folder") : AppLanguage.text("Rename"), isPresented: $editingFolder) {
@@ -78,7 +85,7 @@ struct LibraryView: View {
           .disabled(item.s("folder") == target.identifier)
       }
     }
-    .modifier(LibrarySearchPresentation(isPresented: $searching, wide: widthClass == .regular))
+    .modifier(LibrarySearchPresentation(isPresented: $searching, wide: widthClass == .regular) { visit($0, $1) })
     .sheet(isPresented: $network) { AddServer { folder = $0 } }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.movie, .video]) { result in
       do { store.importVideo(try result.get()) } catch { store.note = AppLanguage.text("Unable to open the selected file") }
@@ -121,21 +128,52 @@ struct LibraryView: View {
   }
 
   private var actions: LibraryActions {
-    LibraryActions(choose: { folder = $0 }, connect: { network = true }, episodes: { selected = $0 },
-                   add: { adding = $0 }, move: { moving = $0 }, remove: { removing = $0 }) { server, item in
-      if server.isCatalog { inspecting = RemoteTitle(server: server, item: item) } else { store.openRemote(item) }
+    LibraryActions(choose: choose, connect: { network = true }, episodes: { pages.open(.series($0)) },
+                   add: { adding = $0 }, move: { moving = $0 }, remove: { removing = $0 }, inspect: { visit($0, $1) },
+                   index: { pages.open(.categories($0)) }) { id, item, play in
+      guard let server = remote.named(id) else { return }
+      if item.isFolder { visit(server, item) }
+      else if play { store.openRemote(item, poster: PosterCache.saved(server, item.s("Poster"))) }
+      else { inspecting = RemoteTitle(server: server, item: item) }
     }
+  }
+
+  private func choose(_ next: String) {
+    turn?.cancel()
+    guard next != folder else { going = nil; return }
+    going = next
+    turn = Task {
+      await remote.prepare(next, media: store.media, revision: store.coverRevision)
+      guard !Task.isCancelled else { return }
+      Dissolve.over {
+        folder = next
+        going = nil
+      }
+    }
+  }
+
+  private func visit(_ server: MediaServer, _ item: Record, _ trail: [Record] = []) {
+    if item.isShow { pages.open(.show(remote.show(server, item))) }
+    else if item.isFolder { pages.open(.folder(remote.folders(server).level(trail + [item]))) }
+    // Plain files have nothing more to say about themselves, so they start right away.
+    else if server.isCatalog { inspecting = RemoteTitle(server: server, item: item) }
+    else { store.openRemote(item) }
   }
 
   private var libraryPage: some View {
     let all = LibraryContents(store.media, folder: "all", search: "", series: series)
-    let onStage = !all.featured.isEmpty && !pinned
+    let grid = folder == "all" ? all : LibraryContents(store.media, folder: folder, search: "", series: series)
+    // Every source has its own film in front.
+    let staged = remote.shelf(scope: folder).map {
+      LibraryContents(RemoteTitle.stage($0, media: store.media), folder: "all", search: "")
+    } ?? grid
+    let onStage = !staged.featured.isEmpty && !pinned
     return AdaptivePanes(sidebar: false) {
-      home(all)
+      home(all, grid, staged)
     } primary: {
       folderList(all.counts).tint(Palette.accent)
     } secondary: {
-      home(all)
+      home(all, grid, staged)
     }
     .navigationTitle("").navigationBarTitleDisplayMode(.inline)
     .toolbarBackground(.hidden, for: .navigationBar)
@@ -146,9 +184,9 @@ struct LibraryView: View {
         ToolbarItem(placement: .navigationBarLeading) { title(onStage) }
       }
       ToolbarItemGroup(placement: .navigationBarTrailing) {
-        if !store.media.isEmpty {
+        if !store.media.isEmpty || !remote.shelves.isEmpty {
           Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
-            .accessibilityIdentifier("library.search")
+            .tint(ink(onStage)).id(onStage).accessibilityIdentifier("library.search")
         }
         Menu {
           Button { picking = true } label: { Label("Import video", systemImage: "film") }
@@ -160,12 +198,19 @@ struct LibraryView: View {
           Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
         } label: {
           Label("Add to library", systemImage: "plus")
-        }.accessibilityIdentifier("library.add")
+        }.tint(ink(onStage)).id(onStage).accessibilityIdentifier("library.add")
       }
     }
     // White status and bar icons sit on the picture until the shelf covers it.
     .tint(onStage ? .white : Palette.accent)
-    .toolbarColorScheme(onStage ? .dark : nil, for: .navigationBar)
+    // The bar keeps its last scheme when it is given none.
+    .toolbarColorScheme(onStage ? .dark : scheme, for: .navigationBar)
+  }
+
+  /// The bar does not always follow a change of scheme while it scrolls, so what lies behind it decides here:
+  /// a dark picture, or the page with its own light or dark ground.
+  private func ink(_ onStage: Bool) -> Color {
+    onStage || scheme == .dark ? .white : Palette.night
   }
 
   @ViewBuilder private func title(_ onStage: Bool) -> some View {
@@ -176,15 +221,13 @@ struct LibraryView: View {
       }.dynamicTypeSize(...DynamicTypeSize.xLarge).fixedSize().accessibilityElement(children: .ignore)
         .accessibilityLabel("Library").accessibilityIdentifier("library.heading")
     } else {
-      Text("Library").font(.title.bold()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+      Text("Library").font(.title.bold()).foregroundStyle(ink(false)).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader).accessibilityIdentifier("library.heading")
     }
   }
 
-  private func home(_ all: LibraryContents) -> some View {
-    LibraryHome(contents: all,
-                grid: folder == "all" ? all : LibraryContents(store.media, folder: folder, search: "", series: series),
-                folder: folder, choices: choices, actions: actions, pinned: $pinned) {
+  private func home(_ all: LibraryContents, _ grid: LibraryContents, _ staged: LibraryContents) -> some View {
+    LibraryHome(contents: all, grid: grid, staged: staged, folder: folder, chosen: going ?? folder, choices: choices, actions: actions, pinned: $pinned) {
       if let current = folders.first(where: { $0.identifier == folder }) {
         FolderOptions(rename: { editFolder(current) }, remove: { deletingFolder = true })
       }
@@ -223,7 +266,7 @@ struct LibraryView: View {
   private func folderRow(_ id: String, _ title: String, _ icon: String, _ counts: [String: Int],
                          _ item: Record? = nil) -> some View {
     HStack {
-      Button { folder = id } label: {
+      Button { choose(id) } label: {
         HStack {
           Label(title, systemImage: icon).foregroundStyle(.primary, Color.accentColor)
             .lineLimit(2)

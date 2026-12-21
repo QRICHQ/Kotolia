@@ -120,16 +120,20 @@ func TestMediaLibraries(t *testing.T) {
 				}
 				switch r.URL.Path {
 				case "/Users/me/Views":
-					io.WriteString(w, `{"Items":[{"Id":"films","Name":"Movies","IsFolder":true}]}`)
+					io.WriteString(w, `{"Items":[{"Id":"films","Name":"Movies","CollectionType":"movies","IsFolder":true}]}`)
 				case "/Users/me/Items":
-					io.WriteString(w, `{"Items":[{"Id":"item","Name":"Sample","Type":"Episode","MediaType":"Video","IndexNumber":3,"ParentIndexNumber":1,"SeriesName":"Series","Container":"mp4","ImageTags":{"Primary":"p"}}]}`)
+					if q := r.URL.Query(); q.Get("ParentId") != "films" || q.Get("IncludeItemTypes") != "Movie" || q.Get("Recursive") != "true" {
+						w.WriteHeader(400)
+						return
+					}
+					io.WriteString(w, `{"Items":[{"Id":"item","Name":"Sample","Type":"Episode","MediaType":"Video","IndexNumber":3,"ParentIndexNumber":1,"SeriesName":"Series","Container":"mp4","ImageTags":{"Primary":"p"},"BackdropImageTags":["b"]}]}`)
 				case "/library/sections":
 					io.WriteString(w, `<MediaContainer><Directory type="show" key="1" title="Shows"/></MediaContainer>`)
 				case "/library/sections/1/all":
-					io.WriteString(w, `<MediaContainer><Video title="Sample" thumb="/library/metadata/2/thumb/3"><Media container="mp4"><Part key="/library/parts/2/3/file.mp4"/></Media></Video></MediaContainer>`)
+					io.WriteString(w, `<MediaContainer><Directory title="All episodes" key="/library/metadata/2/allLeaves"/><Video title="Sample" art="/library/metadata/2/art/3" thumb="/library/metadata/2/thumb/3"><Media container="mp4"><Part key="/library/parts/2/3/file.mp4"/></Media></Video></MediaContainer>`)
 				case "/library/parts/2/3/file.mp4", "/Videos/item/stream":
 					serveVideo(w, r)
-				case "/Items/item/Images/Primary", "/photo/:/transcode":
+				case "/Items/item/Images/Primary", "/Items/item/Images/Backdrop/0", "/photo/:/transcode":
 					width.Store(r.URL.Query().Get("maxWidth") + r.URL.Query().Get("width"))
 					w.Header().Set("Content-Type", "image/jpeg")
 					io.WriteString(w, "fake")
@@ -151,6 +155,13 @@ func TestMediaLibraries(t *testing.T) {
 			result, e = run(request{Op: "list", Server: s, ID: folder}, nil)
 			if e != nil {
 				t.Fatal(e)
+			}
+			if count := len(result["items"].([]entry)); count != 1 {
+				t.Fatalf("%d titles, want 1", count)
+			}
+			wide := result["items"].([]entry)[0].Backdrop
+			if _, e = poster(context.Background(), s, wide, true, make([]byte, 32)); e != nil || width.Load() != "1600" {
+				t.Fatalf("backdrop %q: %v %v", wide, width.Load(), e)
 			}
 			id := result["items"].([]entry)[0].Poster
 			for want, large := range map[string]bool{"360": false, "1080": true} {

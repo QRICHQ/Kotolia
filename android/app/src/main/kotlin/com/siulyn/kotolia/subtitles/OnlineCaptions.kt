@@ -348,7 +348,11 @@ internal fun LibraryStore.listen(
                     }
                 }
             }
-            if (cue == null) followCloud(useCloud, mediaId, style, automatic, ::generate)
+            if (cue == null) {
+                followCloud(useCloud, mediaId, style, automatic, ::generate)
+                // Silence is an answer too. Without a word about it the page would look as if nothing had been done.
+                if (refreshSubtitles(mediaId, confirmed = true)?.heardNothing == true) note = message(R.string.core_no_speech_detected)
+            }
             else {
                 val window = cue.window(windows)
                 if (live || window == null) throw UserFailure(message(R.string.regenerate_unavailable))

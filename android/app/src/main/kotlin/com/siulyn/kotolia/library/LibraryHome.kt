@@ -1,11 +1,8 @@
 package com.siulyn.kotolia.library
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -49,10 +46,11 @@ internal class LibraryActions(
     val choose: (String) -> Unit, val connect: () -> Unit, val episodes: (String) -> Unit,
     val move: (String) -> Unit, val remove: (String) -> Unit, val inspect: (MediaServer, RowData) -> Unit,
     val remote: (server: String, title: RowData, play: Boolean) -> Unit,
+    val index: (RemoteShelf) -> Unit,
 )
 
 /** Two film columns and three posters share one grid. Six tracks divide evenly for both. */
-private class ShelfColumns(width: Dp, large: Boolean) {
+internal class ShelfColumns(width: Dp, large: Boolean) {
     val films = (width / (if (large) 272.dp else 170.dp)).toInt().coerceIn(1, 5)
     val posters = if (large) films + 1 else (films * 3 + 1) / 2
     val tracks = films * posters
@@ -60,8 +58,8 @@ private class ShelfColumns(width: Dp, large: Boolean) {
 
 @Composable
 internal fun LibraryHome(
-    store: LibraryStore, contents: LibraryContents, grid: LibraryContents, onStage: LibraryContents, folder: RemoteFolder?,
-    shelf: LazyGridState, pager: PagerState, choices: List<CollectionChoice>, actions: LibraryActions,
+    store: LibraryStore, contents: LibraryContents, grid: LibraryContents, onStage: LibraryContents, root: FolderLevel?,
+    shelf: LazyGridState, chips: LazyListState, chosen: String, dissolve: Dissolve, pager: PagerState, choices: List<CollectionChoice>, actions: LibraryActions,
     folderMenu: (@Composable () -> Unit)?, tools: @Composable () -> Unit, welcome: @Composable () -> Unit,
 ) {
     var sort by remember {
@@ -71,11 +69,7 @@ internal fun LibraryHome(
     val ordered = remember(grid, sort) { grid.orderedVideos(sort) }
     val colors = MaterialTheme.colorScheme
     val featured = onStage.featured
-    // Inside a folder there is no stage, and its first film colours the page instead.
-    val lead = folder?.takeIf { it.path.isNotEmpty() }?.run { rows.firstOrNull { it.s("Poster").isNotEmpty() || it.s("Source").isNotEmpty() } }
-    val ambients = if (featured.isEmpty() && folder != null && lead != null)
-        listOf(rememberAmbient(store, remember(lead) { standIn(folder.server, lead) }))
-    else featured.map { rememberAmbient(store, onStage.coverFor(it)) }
+    val ambients = featured.map { rememberAmbient(store, onStage.coverFor(it)) }
     // Read only while drawing, so dragging between films never recomposes the shelf.
     val tone = {
         if (ambients.isEmpty()) Ambient.Default else {
@@ -88,7 +82,7 @@ internal fun LibraryHome(
     val page = { lerp(colors.background, tone().glow, tint) }
     val density = LocalDensity.current
     val status = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(page()) }) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(dissolve.modifier()).drawBehind { drawRect(page()) }) {
         val stage = if (featured.isEmpty()) 0.dp else
             (maxHeight * .64f).coerceIn(300.dp, maxOf(300.dp, minOf(maxWidth * 1.36f, 720.dp)))
         val barHeight = status + 112.dp
@@ -100,47 +94,34 @@ internal fun LibraryHome(
                 if (row == null) shelf.firstVisibleItemIndex > 1 else row.offset.y < barTop
             }
         }
-        val chips = rememberLazyListState()
         val columns = remember(maxWidth, density.fontScale > 1.5f) { ShelfColumns(maxWidth, density.fontScale > 1.5f) }
         // A shelf chosen while the chips are pinned starts from its first row.
         var shown by rememberSaveable { mutableStateOf(store.libraryFolder) }
         LaunchedEffect(store.libraryFolder) {
             if (shown == store.libraryFolder) return@LaunchedEffect
             shown = store.libraryFolder
-            if (stage > 0.dp && pinned) shelf.animateScrollToItem(0, pinAt + 2) else if (stage == 0.dp) shelf.scrollToItem(0)
-        }
-        // A folder opens at its title. Leaving it returns to the place it was opened from.
-        val depth = folder?.path?.size ?: 0
-        var deep by remember(folder) { mutableIntStateOf(depth) }
-        LaunchedEffect(folder, depth) {
-            if (folder == null || depth == deep) return@LaunchedEffect
-            deep = depth
-            val place = if (folder.direction < 0) folder.places.getOrNull(depth) else null
-            while (folder.places.size > depth) folder.places.removeLast()
-            shelf.scrollToItem(place?.first ?: 0, place?.second ?: 0)
+            if (stage > 0.dp && pinned) shelf.scrollToItem(0, pinAt + 2) else if (stage == 0.dp) shelf.scrollToItem(0)
         }
         // A chosen source may sit past the edge, or have only just been connected.
         val before = with(density) { 72.dp.roundToPx() }
-        LaunchedEffect(store.libraryFolder, choices.size) {
-            val at = choices.indexOfFirst { it.id == store.libraryFolder }
-            val item = chips.layoutInfo.visibleItemsInfo.find { it.key == store.libraryFolder }
+        LaunchedEffect(chosen, choices.size) {
+            val at = choices.indexOfFirst { it.id == chosen }
+            val item = chips.layoutInfo.visibleItemsInfo.find { it.key == chosen }
             val end = chips.layoutInfo.viewportEndOffset
             if (at >= 0 && (item == null || item.offset < 0 || item.offset + item.size > end)) chips.animateScrollToItem(at, if (at == 0) 0 else -before)
         }
-        val scopes: @Composable () -> Unit = { ScopeChips(choices, store.libraryFolder, chips, actions.choose, actions.connect) }
+        val scopes: @Composable () -> Unit = { ScopeChips(choices, chosen, chips, actions.choose, actions.connect) }
         // Short shelves, and folders still loading, leave enough room to keep the chips at the top.
         val open = maxHeight - barHeight - LocalDockInset.current
         fun room(rows: Int) = (open - 170.dp * rows).coerceAtLeast(0.dp)
-        val place = { shelf.firstVisibleItemIndex to shelf.firstVisibleItemScrollOffset }
         val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
         LazyVerticalGrid(GridCells.Fixed(columns.tracks), Modifier.fillMaxSize(), state = shelf,
             contentPadding = PaddingValues(bottom = LocalDockInset.current + 16.dp)) {
-            if (featured.isNotEmpty()) item("stage", span = whole) {
-                Stage(store, onStage, pager, stage, tone, page,
+            item("stage", span = whole) {
+                if (featured.isNotEmpty()) Stage(store, onStage, pager, stage, tone, page,
                     { if (shelf.firstVisibleItemIndex == 0) shelf.firstVisibleItemScrollOffset else 0 },
                     bar = { StageBar(status, tools) }, actions.episodes, actions.move, actions.remove, actions.remote)
-            } else item("welcome", span = whole) {
-                Column(Modifier.padding(top = status)) {
+                else Column(Modifier.padding(top = status)) {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.library), Modifier.weight(1f).semantics { heading() },
@@ -155,31 +136,23 @@ internal fun LibraryHome(
                 choices.any { it.id !in setOf("all", deviceScope, "favorites", "") }
             if (choosable) item("scopes", span = whole) { Box(Modifier.height(58.dp)) { if (!pinned) scopes() } }
             val remote = store.remote.shelves.find { it.server.scope == store.libraryFolder }
-            if (folder != null && folder.path.isEmpty() && remote != null && remote.libraries.isNotEmpty()) {
-                remoteLibraries(store, remote, folder, place, { store.remote.refresh(remote.server.id); folder.reload() }) { item ->
-                    if (item.optBoolean("Folder")) folder.open(item, place()) else actions.inspect(remote.server, item)
-                }
+            if (root != null && remote != null && remote.libraries.isNotEmpty()) {
+                remoteLibraries(store, remote, { store.remote.refresh(remote.server.id) }, { actions.index(remote) }) { actions.inspect(remote.server, it) }
                 val fits = ((maxWidth - 30.dp) / 126.dp).toInt()
                 remote.wall?.takeIf { it.worthwhile(fits) }?.let { wall ->
-                    remoteWall(store, remote.server, wall, columns.posters, columns.films) { item ->
-                        if (item.optBoolean("Folder")) folder.open(item, place()) else actions.inspect(remote.server, item)
-                    }
+                    remoteWall(store, remote.server, wall, columns.posters, columns.films) { actions.inspect(remote.server, it) }
                 }
                 return@LazyVerticalGrid
             }
-            if (folder != null) {
-                remoteFolder(store, folder, columns.posters, columns.films, place, actions.inspect)
-                item("room", span = whole) { Spacer(Modifier.height(room((folder.visible.size + columns.posters - 1) / columns.posters))) }
+            if (root != null) {
+                shareHeading(root)
+                folderTitles(store, root, columns.posters, columns.films) { actions.inspect(root.server, it) }
+                item("room", span = whole) { Spacer(Modifier.height(room((root.visible.size + columns.posters - 1) / columns.posters))) }
                 return@LazyVerticalGrid
             }
             if (store.libraryFolder == "all") store.remote.shelves.forEach { remote ->
                 item("server-" + remote.server.id, span = whole) {
-                    RemoteRail(store, remote, { actions.choose(remote.server.scope) }) { item ->
-                        if (item.optBoolean("Folder")) {
-                            store.remote.folder(remote.server).open(item)
-                            actions.choose(remote.server.scope)
-                        } else actions.inspect(remote.server, item)
-                    }
+                    RemoteRail(store, remote, { actions.choose(remote.server.scope) }) { actions.inspect(remote.server, it) }
                 }
             }
             if (!contents.isEmpty) item("controls", span = whole) {
@@ -190,14 +163,14 @@ internal fun LibraryHome(
             }
             if (grid.isEmpty && !contents.isEmpty) item("empty", span = whole) { EmptyScope(store.libraryFolder) { actions.choose("all") } }
             val span: LazyGridItemSpanScope.(Int) -> GridItemSpan = { GridItemSpan(columns.posters) }
-            items(ordered.size, key = { ordered[it].collectionId }, span = span) { index ->
-                Box(Modifier.animateItem().shelfInsets(index, columns.films)) {
+            items(ordered.size, key = { store.libraryFolder + ordered[it].collectionId }, span = span) { index ->
+                Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).shelfInsets(index, columns.films)) {
                     ShelfCard(store, grid, ordered[index], actions)
                 }
             }
-            items(grid.emptySeries.size, key = { grid.emptySeries[it].s("id") }, span = span) { index ->
+            items(grid.emptySeries.size, key = { store.libraryFolder + grid.emptySeries[it].s("id") }, span = span) { index ->
                 val item = grid.emptySeries[index]
-                Box(Modifier.animateItem().shelfInsets(index + ordered.size, columns.films)) {
+                Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null).shelfInsets(index + ordered.size, columns.films)) {
                     EmptySeriesCard(store, item) { actions.episodes(item.s("id")) }
                 }
             }

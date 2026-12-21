@@ -15,6 +15,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,15 +26,33 @@ type server struct {
 }
 type request struct {
 	Op, ID, Source, Handle string
+	Query                  string
 	Offset                 int64
 	Start                  int
 	Large                  bool
+	Limit                  int
 	Server                 server
 }
 type entry struct {
 	ID, Title, Detail, Poster, Source, Overview string
 	Folder                                      bool
+	// Media servers also describe their titles. File shares leave these out.
+	Type, Backdrop  string  `json:",omitempty"`
+	Year            int     `json:",omitempty"`
+	Season, Episode int     `json:",omitempty"`
+	Seasons, Items  int     `json:",omitempty"`
+	Duration        int64   `json:",omitempty"`
+	Watched         float64 `json:",omitempty"`
 }
+
+// pageSize keeps one listing small. A caller that only needs a preview can ask for less.
+func (q request) pageSize() string {
+	if q.Limit > 0 && q.Limit < 80 {
+		return strconv.Itoa(q.Limit)
+	}
+	return "80"
+}
+
 type reply map[string]any
 
 var invalid = errors.New("invalid")
@@ -146,6 +165,11 @@ func run(q request, buf []byte) (reply, error) {
 		if err != nil {
 			return nil, err
 		}
+	} else if q.Op == "search" {
+		q.ID, q.Start, q.Query = "", 0, strings.TrimSpace(q.Query)
+		if q.Query == "" || len(q.Query) > 512 {
+			return nil, invalid
+		}
 	} else if q.Op != "list" {
 		return nil, invalid
 	}
@@ -163,7 +187,7 @@ func run(q request, buf []byte) (reply, error) {
 	if err != nil {
 		return nil, err
 	}
-	if q.Op == "list" {
+	if q.Op != "open" {
 		return result, nil
 	}
 	if r == nil {

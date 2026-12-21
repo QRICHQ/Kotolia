@@ -3,6 +3,7 @@ package com.siulyn.kotolia.library
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -19,6 +20,8 @@ import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 private fun LibraryAction(icon: ImageVector, label: Int, onClick: () -> Unit) {
@@ -30,7 +33,6 @@ private fun LibraryAction(icon: ImageVector, label: Int, onClick: () -> Unit) {
 @Composable
 internal fun Library(store: LibraryStore, open: () -> Unit) {
     var searching by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var network by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -45,18 +47,19 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     val scope = store.libraryFolder
     val current = folders.find { it.s("id") == scope }
     val server = shelves.firstOrNull { it.server.scope == scope }?.server
-    val folder = server?.let(store.remote::folder)
+    val root = server?.let { store.remote.folders(it).root }
+    val pages = store.pages
     val all = remember(media, series) { LibraryContents(media, "all", "", series) }
     val grid = if (scope == "all") all else remember(media, scope, series) { LibraryContents(media, scope, "", series) }
     // Keep the scroll position while a series replaces the shelf.
     val shelf = rememberLazyGridState()
+    val chips = rememberLazyListState()
     val chosen = shelves.find { it.server.scope == scope }
     val remoteItems = chosen?.items.orEmpty()
     val framed = chosen?.framed.orEmpty()
-    // Every scope has its own film in front. Inside a server's folder the titles themselves come first.
+    // Every scope has its own film in front.
     val onStage = when {
         server == null -> grid
-        folder?.path?.isNotEmpty() == true -> remember { LibraryContents(emptyList(), "all", "") }
         else -> remember(server, remoteItems, framed, media) { LibraryContents(stageTitles(server, remoteItems, framed, media), "all", "") }
     }
     val pager = key(scope) { rememberPagerState { onStage.featured.size } }
@@ -69,48 +72,81 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
         if (folders.isNotEmpty()) add(CollectionChoice("", stringResource(R.string.unfiled), Icons.Rounded.Inbox))
     }
     LaunchedEffect(Unit) { store.remote.refresh() }
-    LaunchedEffect(folder, folder?.attempt) { folder?.load() }
+    LaunchedEffect(root) { root?.open() }
     LaunchedEffect(scope, choices.size) { if (choices.none { it.id == scope } && !scope.isServerScope()) store.libraryFolder = "all" }
-    BackHandler(scope != "all") {
-        if (folder != null && folder.path.isNotEmpty()) folder.up() else store.libraryFolder = "all"
+    // The chip answers at once. The page follows as soon as the source has something to show.
+    var going by remember { mutableStateOf<String?>(null) }
+    val dissolve = rememberDissolve()
+    val turns = rememberCoroutineScope()
+    var turn by remember { mutableStateOf<Job?>(null) }
+    fun choose(next: String) {
+        turn?.cancel()
+        if (next == store.libraryFolder) { going = null; return }
+        going = next
+        turn = turns.launch {
+            prepareScope(store, next)
+            dissolve.over {
+                store.libraryFolder = next
+                going = null
+            }
+        }
     }
-    val active = series.find { it.s("id") == selected }
-    BackHandler(selected != null) { selected = null }
+    BackHandler(scope != "all" && pages.stack.isEmpty()) { choose("all") }
+    BackHandler(pages.stack.isNotEmpty()) { pages.back() }
+    // Something removed meanwhile takes its page with it.
+    LaunchedEffect(series, pages.stack) { pages.remove { page -> page is LibraryPage.Series && series.none { it.s("id") == page.id } } }
     if (network) AddServer(store, { network = false }) {
         network = false
         store.libraryFolder = it.scope
     }
     inspecting?.let { (from, item) -> MovieInformation(store, from, item) { inspecting = null } }
-    if (searching) LibrarySearch(store, media) { searching = false }
     if (creating) SeriesNameDialog(store, { creating = false }, folder = current?.s("id").orEmpty()) { id ->
         if (scope == "favorites") store.libraryFolder = "all"
-        selected = id
+        pages.open(LibraryPage.Series(id))
     }
-    LaunchedEffect(selected, active == null) { if (active == null) selected = null }
+    fun visit(from: MediaServer, item: RowData, trail: List<RowData> = emptyList()) {
+        when {
+            item.isShow -> pages.open(LibraryPage.Show(store.remote.show(from, item)))
+            item.optBoolean("Folder") -> pages.open(LibraryPage.Folder(store.remote.folders(from).level(trail + item)))
+            // Plain files have nothing more to say about themselves, so they start right away.
+            from.isCatalog -> inspecting = from to item
+            else -> store.openRemote(item)
+        }
+    }
+    if (searching) LibrarySearch(store, media, shelves.map { it.server }, { searching = false }) { from, item -> visit(from, item) }
     val actions = LibraryActions(
-        choose = { store.libraryFolder = it }, connect = { network = true }, episodes = { selected = it },
+        choose = ::choose, connect = { network = true }, episodes = { pages.open(LibraryPage.Series(it)) },
         move = { moveId = it }, remove = { removeId = it },
-        // Plain files have nothing more to say about themselves, so they start right away.
-        inspect = { from, item -> if (from.isCatalog) inspecting = from to item else store.openRemote(item) },
+        inspect = { from, item -> visit(from, item) },
+        index = { pages.open(LibraryPage.Categories(it)) },
         remote = { id, item, play ->
             store.remote.named(id)?.let { from ->
-                when {
-                    item.optBoolean("Folder") -> store.remote.folder(from).open(item)
-                    play -> store.openRemote(item, RemoteMedia.cachedPoster(from, item.s("Poster")))
-                    else -> inspecting = from to item
-                }
+                if (play && !item.optBoolean("Folder")) store.openRemote(item, RemoteMedia.cachedPoster(from, item.s("Poster")))
+                else if (item.optBoolean("Folder")) visit(from, item)
+                else inspecting = from to item
             }
         },
     )
-    PageSlide(active, forward = { _, target -> target != null }, key = { it?.s("id") }) { shown ->
-        if (shown != null) SeriesDetail(store, shown, { selected = null }, { removeId = it })
-        else LibraryHome(store, all, grid, onStage, folder, shelf, pager, choices, actions,
+    PageSlide(pages.stack, forward = { from, to -> to.size > from.size }, key = { it.lastOrNull() }) { way ->
+        when (val page = way.lastOrNull()) {
+            is LibraryPage.Series -> series.find { it.s("id") == page.id }?.let { SeriesDetail(store, it, pages::back) { id -> removeId = id } }
+            is LibraryPage.Show -> ShowPage(store, page.show, pages::back)
+            is LibraryPage.Categories -> CategoryGallery(store, page.shelf, pages::back) { visit(page.shelf.server, it.folder) }
+            is LibraryPage.Folder -> FolderPage(store, page.level, pages::back, up = { depth ->
+                val target = way.filterIsInstance<LibraryPage.Folder>().find { it.level.trail.size == depth }
+                if (target != null) pages.backTo(target) else {
+                    store.libraryFolder = page.level.server.scope
+                    pages.home()
+                }
+            }) { visit(page.level.server, it, page.level.trail) }
+            null -> LibraryHome(store, all, grid, onStage, root, shelf, chips, going ?: scope, dissolve, pager, choices, actions,
             folderMenu = if (current == null) null else ({ FolderActions({ editId = scope }, { deleteFolder = true }) }),
             tools = {
-                if (media.isNotEmpty()) LibraryAction(Icons.Rounded.Search, R.string.search_videos) { searching = true }
+                if (media.isNotEmpty() || shelves.isNotEmpty()) LibraryAction(Icons.Rounded.Search, R.string.search_videos) { searching = true }
                 AddMenu(open, { network = true }, { creating = true }, { editId = "" })
             },
             welcome = { if (shelves.isEmpty() && all.isEmpty) Welcome(open, { network = true }) { store.tab = 0 } })
+        }
     }
     editId?.let { key ->
         val folderItem = if (key.isEmpty()) RowData() else folders.find { it.s("id") == key }

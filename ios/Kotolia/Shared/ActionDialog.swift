@@ -24,7 +24,7 @@ extension View {
             .padding(20)
             .accessibilityAction(.escape) { isPresented.wrappedValue = false }
           }
-          .presentationBackground(.clear)
+          .modifier(OutsideScheme()).presentationBackground(.clear)
         }
         .transaction { $0.disablesAnimations = true }
     }

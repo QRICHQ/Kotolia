@@ -343,6 +343,9 @@ extension LibraryStore {
           }
         }
       }
+      // Silence is an answer too. Without a word about it the page would look as if nothing had been done.
+      try await refreshSubtitles(key, confirmed: true)
+      if key == id, studio.heardNothing { note = CoreFailure.label("No speech detected") }
     }
   }
 }

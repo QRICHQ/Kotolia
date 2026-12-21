@@ -59,15 +59,6 @@ internal fun StudioMenu(
                     enabled = session?.finalizing != true && session?.completed != true,
                 )
             }
-            if (store.pictureCues.isNotEmpty()) PopMenuItem(
-                { Text(stringResource(R.string.show_text_tracks)) }, { open = false; store.pictureCues = emptyList() })
-            store.sourceTracks.forEachIndexed { index, track ->
-                val label = if (track.optInt("picture") == 1) R.string.bitmap_track else R.string.video_track
-                PopMenuItem({
-                    Text(listOf(stringResource(label), track.s("language"), (index + 1).toString())
-                        .filter { it.isNotEmpty() }.joinToString(" · "))
-                }, { open = false; store.chooseTrack(track) }, enabled = store.canEditStudio)
-            }
             val actions = buildList {
                 if (rows.isNotEmpty()) {
                     add(R.string.subtitle_display)
@@ -75,6 +66,7 @@ internal fun StudioMenu(
                     add(R.string.switch_version)
                     add(R.string.export_subtitles)
                 }
+                else if (store.sourceTracks.isNotEmpty() || view.list("runs").isNotEmpty()) add(R.string.switch_version)
                 add(R.string.import_srt)
                 add(R.string.add_a_line)
                 if (rows.isNotEmpty()) {

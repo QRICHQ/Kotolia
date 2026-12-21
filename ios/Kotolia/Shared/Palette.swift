@@ -28,6 +28,9 @@ enum Palette {
   /// The Android client picks colours with the same hash, so a name looks the same on both.
   private static func hash(_ name: String) -> Int { Int(name.utf16.reduce(Int32(0)) { $0 &* 31 &+ Int32($1) }) }
 
+  /// A stable place in a short list of colours.
+  static func index(_ name: String, of count: Int) -> Int { (hash(name) & 0xffff) % count }
+
   /// The same title always gets the same printed cover.
   static func inks(for title: String) -> [Color] {
     let pair = inks[(hash(title) & 0xffff) % inks.count]
@@ -99,12 +102,22 @@ struct AmbientPage: View {
   }
 }
 
+private struct PressedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+  /// Whether the button around a view is being touched.
+  var pressed: Bool {
+    get { self[PressedKey.self] }
+    set { self[PressedKey.self] = newValue }
+  }
+}
+
 /// Covers and tiles give slightly under the finger.
 struct PressStyle: ButtonStyle {
   var scale: CGFloat = 0.96
   @Environment(\.accessibilityReduceMotion) private var still
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.scaleEffect(configuration.isPressed && !still ? scale : 1)
+    configuration.label.environment(\.pressed, configuration.isPressed).scaleEffect(configuration.isPressed && !still ? scale : 1)
       .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
   }
 }

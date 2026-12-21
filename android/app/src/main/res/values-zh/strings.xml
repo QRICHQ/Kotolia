@@ -195,7 +195,7 @@
     <string name="add_a_line">添加一句</string>
     <string name="subtitle_display">字幕显示</string>
     <string name="adjust_timing">调整时间</string>
-    <string name="switch_version">切换版本</string>
+    <string name="switch_version">字幕版本</string>
     <string name="export_subtitles">导出字幕</string>
     <string name="other_versions_will_be_kept">其他版本会保留。</string>
     <string name="time_offset">整体偏移 %1$d 毫秒</string>
@@ -220,7 +220,7 @@
     <string name="prompt_byte_count">%1$d / 1024 字节</string>
     <string name="restore_faithful_translation">恢复「忠实翻译」</string>
     <string name="translation_prompt_hint">自动保存在本机，适用于字幕翻译和在线双语字幕。关闭或留空使用默认提示词。修改后重新翻译会保留旧版。</string>
-    <string name="playback">播放与下载</string>
+    <string name="playback">播放</string>
     <string name="subtitles_and_translation">字幕与翻译</string>
     <string name="web_video_scripts">网页视频脚本</string>
     <string name="browser">浏览器</string>
@@ -327,7 +327,7 @@
     <string name="diagnostics_failed">无法导出诊断日志</string>
     <string name="appearance_language">外观与语言</string>
     <string name="appearance_summary">主题、界面语言</string>
-    <string name="playback_summary">手势、倍速、旋转与下载数量</string>
+    <string name="playback_summary">手势、倍速与旋转</string>
     <string name="browser_summary">网页视频脚本与浏览记录</string>
     <string name="translation_options">翻译设置</string>
     <string name="translation_style">翻译风格</string>
@@ -356,7 +356,7 @@
     <string name="model_presets">模型组合</string>
     <string name="pack_preserve_preferences">仅切换所选模型，字幕与说话人偏好保持不变。</string>
     <string name="restore_recommended">恢复推荐配置</string>
-    <string name="manage_downloaded">管理已下载内容</string>
+    <string name="manage_downloaded">已下载的模型</string>
     <string name="no_downloaded_models">尚未下载离线资源</string>
     <string name="remove_model_title">移除 %1$s？</string>
     <string name="remove_active_model_hint">这是当前默认模型，下次使用时可能需要重新下载。已有字幕将保留。</string>
@@ -416,7 +416,6 @@
     <string name="generated_until">当前片段已生成到 %1$s</string>
     <string name="seek_to_line">从这一句播放</string>
     <string name="line_by_line">逐句</string>
-    <string name="cue_position">%1$d / %2$d</string>
     <string name="cue_actions">%1$s 字幕操作</string>
     <string name="copy_source">复制原文</string>
     <string name="copy_translation">复制译文</string>
@@ -590,7 +589,6 @@
     <string name="track_unavailable">无法使用这条字幕轨道。</string>
     <string name="video_track">视频自带字幕</string>
     <string name="bitmap_track">图片字幕</string>
-    <string name="show_text_tracks">切换回文本字幕</string>
     <string name="local_asr">本机生成</string>
     <string name="fresh_audio">从音频重新生成</string>
     <string name="user_scripts">用户脚本（油猴）</string>
@@ -722,4 +720,20 @@
     <string name="film_details">影片介绍</string>
     <string name="nas_reload">重新载入</string>
     <string name="server_all_titles">全部作品</string>
+    <string name="server_categories">分类</string>
+    <string name="show_season">第 %d 季</string>
+    <string name="show_watched">已看完</string>
+    <plurals name="show_seasons">
+        <item quantity="other">共 %d 季</item>
+    </plurals>
+    <string name="picture_subtitle_hint">这是图片字幕，会直接显示在画面上。生成字幕后，就能逐句阅读和翻译。</string>
+    <string name="download_settings">下载设置</string>
+    <string name="space_free">可用 %1$s</string>
+    <string name="subtitle_source">字幕来源</string>
+    <string name="silent_video_hint">没有在这个视频里听到有人说话。如果确实有对白，可以在设置里指定视频语言，再试一次。</string>
+    <string name="subtitles_paused">字幕生成已暂停</string>
+    <string name="search_everywhere_hint">同时搜索本机和已连接的服务器</string>
+    <string name="search_server_empty">这里没有匹配的内容</string>
+    <string name="search_server_partial">这台服务器内容较多，只搜了一部分。多输入几个字会更准确。</string>
+    <string name="search_show_all">显示全部 %1$d 项</string>
 </resources>

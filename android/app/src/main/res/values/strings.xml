@@ -196,7 +196,7 @@
     <string name="add_a_line">Add a line</string>
     <string name="subtitle_display">Subtitle display</string>
     <string name="adjust_timing">Adjust timing</string>
-    <string name="switch_version">Switch version</string>
+    <string name="switch_version">Subtitle versions</string>
     <string name="export_subtitles">Export subtitles</string>
     <string name="other_versions_will_be_kept">Other versions will be kept.</string>
     <string name="time_offset">Offset %1$d ms</string>
@@ -221,7 +221,7 @@
     <string name="prompt_byte_count">%1$d / 1024 bytes</string>
     <string name="restore_faithful_translation">Restore faithful translation</string>
     <string name="translation_prompt_hint">Saved automatically for offline and online subtitles. Turn off or leave blank to use the default prompt. Retranslating keeps earlier versions.</string>
-    <string name="playback">Playback and downloads</string>
+    <string name="playback">Playback</string>
     <string name="subtitles_and_translation">Subtitles and translation</string>
     <string name="web_video_scripts">Web video scripts</string>
     <string name="browser">Browser</string>
@@ -328,7 +328,7 @@
     <string name="diagnostics_failed">Could not export diagnostic log</string>
     <string name="appearance_language">Appearance and language</string>
     <string name="appearance_summary">Theme and app language</string>
-    <string name="playback_summary">Gestures, speed, rotation and download limits</string>
+    <string name="playback_summary">Gestures, speed and rotation</string>
     <string name="browser_summary">Video scripts and browsing history</string>
     <string name="translation_options">Translation options</string>
     <string name="translation_style">Translation style</string>
@@ -357,7 +357,7 @@
     <string name="model_presets">Model presets</string>
     <string name="pack_preserve_preferences">Only the selected models will change. Your subtitle and speaker preferences stay the same.</string>
     <string name="restore_recommended">Restore recommended setup</string>
-    <string name="manage_downloaded">Manage downloads</string>
+    <string name="manage_downloaded">Downloaded models</string>
     <string name="no_downloaded_models">No offline resources downloaded</string>
     <string name="remove_model_title">Remove %1$s?</string>
     <string name="remove_active_model_hint">This is your default model. You may need to download it again next time. Existing subtitles will be kept.</string>
@@ -417,7 +417,6 @@
     <string name="generated_until">Current segment ends at %1$s</string>
     <string name="seek_to_line">Play from this line</string>
     <string name="line_by_line">Lines</string>
-    <string name="cue_position">%1$d / %2$d</string>
     <string name="cue_actions">Actions for subtitle at %1$s</string>
     <string name="copy_source">Copy original</string>
     <string name="copy_translation">Copy translation</string>
@@ -591,7 +590,6 @@
     <string name="track_unavailable">This subtitle track is unavailable.</string>
     <string name="video_track">Video subtitles</string>
     <string name="bitmap_track">Picture subtitles</string>
-    <string name="show_text_tracks">Return to text subtitles</string>
     <string name="local_asr">Generated on device</string>
     <string name="fresh_audio">Generate a new version from audio</string>
     <string name="user_scripts">Userscripts</string>
@@ -724,4 +722,21 @@
     <string name="film_details">About this film</string>
     <string name="nas_reload">Reload</string>
     <string name="server_all_titles">All titles</string>
+    <string name="server_categories">Categories</string>
+    <string name="show_season">Season %d</string>
+    <string name="show_watched">Watched</string>
+    <plurals name="show_seasons">
+        <item quantity="one">%d season</item>
+        <item quantity="other">%d seasons</item>
+    </plurals>
+    <string name="picture_subtitle_hint">These subtitles are pictures and appear on the film itself. Create subtitles to read and translate them line by line.</string>
+    <string name="download_settings">Download settings</string>
+    <string name="space_free">%1$s free</string>
+    <string name="subtitle_source">Subtitle source</string>
+    <string name="silent_video_hint">No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.</string>
+    <string name="subtitles_paused">Subtitles paused</string>
+    <string name="search_everywhere_hint">Search this device and every connected server</string>
+    <string name="search_server_empty">Nothing by that name here</string>
+    <string name="search_server_partial">This server holds more than could be searched. Add another word to narrow it down.</string>
+    <string name="search_show_all">Show all %1$d</string>
 </resources>

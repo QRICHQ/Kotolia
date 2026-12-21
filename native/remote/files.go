@@ -30,14 +30,14 @@ func safePath(p string) bool {
 	return true
 }
 func fileVersion(f os.FileInfo) string { return fmt.Sprintf("%d:%d", f.Size(), f.ModTime().Unix()) }
-func fileList(q request, list []os.FileInfo) reply {
+func fileList(q request, folder string, list []os.FileInfo) []entry {
 	items := []entry{}
 	for _, f := range list {
 		name := f.Name()
 		if strings.HasPrefix(name, ".") || !safePath(name) || strings.Contains(name, "/") || f.Mode()&os.ModeSymlink != 0 {
 			continue
 		}
-		id := path.Join(q.ID, name)
+		id := path.Join(folder, name)
 		item := entry{Title: name, ID: id, Folder: f.IsDir()}
 		if !item.Folder {
 			ext := extension(name)
@@ -48,7 +48,20 @@ func fileList(q request, list []os.FileInfo) reply {
 		}
 		items = append(items, item)
 	}
-	return page(items, q.Start)
+	return items
+}
+
+// browse answers with one folder, or with whatever a search finds below the root.
+func browse(ctx context.Context, q request, read func(id string) ([]entry, error)) (reply, *reader, error) {
+	if q.Op == "search" {
+		result, err := walk(ctx, q, read)
+		return result, nil, err
+	}
+	items, err := read(q.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return page(items, q.Start), nil, nil
 }
 func files(ctx context.Context, q request) (reply, *reader, error) {
 	s := q.Server
@@ -65,7 +78,8 @@ func files(ctx context.Context, q request) (reply, *reader, error) {
 		return nil, nil, invalid
 	}
 	if s.Kind == "nfs" {
-		if root == "" {
+		// Forgetting the export is a common mistake, so the root itself needs an explicit slash.
+		if root == "" && u.Path != "/" {
 			return nil, nil, invalid
 		}
 		return nfsFiles(ctx, q, u, "/"+root)
@@ -129,12 +143,11 @@ func files(ctx context.Context, q request) (reply, *reader, error) {
 		}
 		cleanup = append(cleanup, func() { fs.Close() })
 		name := path.Join("/", root, q.ID)
-		if q.Op == "list" {
-			entries, e := fs.ReadDir(name)
-			if e != nil {
-				return nil, nil, e
-			}
-			return fileList(q, entries), nil, nil
+		if q.Op != "open" {
+			return browse(ctx, q, func(id string) ([]entry, error) {
+				entries, e := fs.ReadDir(path.Join("/", root, id))
+				return fileList(q, id, entries), e
+			})
 		}
 		file, e := fs.Open(name)
 		if e != nil {
@@ -154,32 +167,46 @@ func files(ctx context.Context, q request) (reply, *reader, error) {
 			return nil, nil, denied
 		}
 		cleanup = append(cleanup, func() { session.Logoff() })
-		if root == "" && q.ID == "" {
-			shares, e := session.ListSharenames()
-			if e != nil {
-				return nil, nil, e
-			}
-			var items []entry
-			for _, share := range shares {
-				if safePath(share) && !strings.HasSuffix(share, "$") {
-					items = append(items, entry{ID: share, Title: share, Folder: true})
+		mounts := map[string]*smb.Share{}
+		locate := func(id string) (*smb.Share, string, error) {
+			share, name, _ := strings.Cut(path.Join(root, id), "/")
+			fs := mounts[share]
+			if fs == nil {
+				var e error
+				if fs, e = session.Mount(share); e != nil {
+					return nil, "", e
 				}
+				mounts[share] = fs
+				cleanup = append(cleanup, func() { fs.Umount() })
 			}
-			return page(items, q.Start), nil, nil
+			return fs, strings.ReplaceAll(name, "/", "\\"), nil
 		}
-		share, name, _ := strings.Cut(path.Join(root, q.ID), "/")
-		fs, e := session.Mount(share)
+		if q.Op != "open" {
+			return browse(ctx, q, func(id string) ([]entry, error) {
+				if root == "" && id == "" {
+					shares, e := session.ListSharenames()
+					var items []entry
+					for _, share := range shares {
+						if safePath(share) && !strings.HasSuffix(share, "$") {
+							items = append(items, entry{ID: share, Title: share, Folder: true})
+						}
+					}
+					return items, e
+				}
+				fs, name, e := locate(id)
+				if e != nil {
+					return nil, e
+				}
+				entries, e := fs.ReadDir(name)
+				return fileList(q, id, entries), e
+			})
+		}
+		if root == "" && q.ID == "" {
+			return nil, nil, invalid
+		}
+		fs, name, e := locate(q.ID)
 		if e != nil {
 			return nil, nil, e
-		}
-		cleanup = append(cleanup, func() { fs.Umount() })
-		name = strings.ReplaceAll(name, "/", "\\")
-		if q.Op == "list" {
-			entries, e := fs.ReadDir(name)
-			if e != nil {
-				return nil, nil, e
-			}
-			return fileList(q, entries), nil, nil
 		}
 		file, e := fs.Open(name)
 		if e != nil {
@@ -229,13 +256,12 @@ func nfsFiles(ctx context.Context, q request, u *url.URL, root string) (reply, *
 		m.Unmount()
 		m.Close()
 	}
-	if q.Op == "list" {
+	if q.Op != "open" {
 		defer closeAll()
-		entries, err := directory(ctx, v, auth, q.ID)
-		if err != nil {
-			return nil, nil, err
-		}
-		return fileList(q, entries), nil, nil
+		return browse(ctx, q, func(id string) ([]entry, error) {
+			entries, err := directory(ctx, v, auth, id)
+			return fileList(q, id, entries), err
+		})
 	}
 	info, _, err := v.Lookup(q.ID)
 	if err != nil {

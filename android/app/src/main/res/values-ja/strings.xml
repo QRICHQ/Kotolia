@@ -195,7 +195,7 @@
     <string name="add_a_line">1行追加</string>
     <string name="subtitle_display">字幕表示</string>
     <string name="adjust_timing">タイミングを調整</string>
-    <string name="switch_version">バージョンを切り替え</string>
+    <string name="switch_version">字幕バージョン</string>
     <string name="export_subtitles">字幕を書き出す</string>
     <string name="other_versions_will_be_kept">他のバージョンは残ります。</string>
     <string name="time_offset">全体のずれ %1$d ミリ秒</string>
@@ -220,7 +220,7 @@
     <string name="prompt_byte_count">%1$d / 1024 バイト</string>
     <string name="restore_faithful_translation">忠実な翻訳に戻す</string>
     <string name="translation_prompt_hint">オフラインとオンラインの字幕に適用し、自動保存します。オフまたは空欄で標準の指示を使用します。再翻訳後も以前の版は残ります。</string>
-    <string name="playback">再生とダウンロード</string>
+    <string name="playback">再生</string>
     <string name="subtitles_and_translation">字幕と翻訳</string>
     <string name="web_video_scripts">ウェブ動画スクリプト</string>
     <string name="browser">ブラウザ</string>
@@ -327,7 +327,7 @@
     <string name="diagnostics_failed">診断ログを書き出せませんでした</string>
     <string name="appearance_language">外観と言語</string>
     <string name="appearance_summary">テーマと表示言語</string>
-    <string name="playback_summary">ジェスチャ、速度、画面の向き、ダウンロード数</string>
+    <string name="playback_summary">ジェスチャ、速度、画面の向き</string>
     <string name="browser_summary">動画スクリプトと閲覧履歴</string>
     <string name="translation_options">翻訳設定</string>
     <string name="translation_style">翻訳スタイル</string>
@@ -356,7 +356,7 @@
     <string name="model_presets">モデルの組み合わせ</string>
     <string name="pack_preserve_preferences">選択したモデルのみを切り替えます。字幕や話者の設定は変更されません。</string>
     <string name="restore_recommended">推奨設定に戻す</string>
-    <string name="manage_downloaded">ダウンロード済みの管理</string>
+    <string name="manage_downloaded">ダウンロード済みモデル</string>
     <string name="no_downloaded_models">ダウンロード済みのデータはありません</string>
     <string name="remove_model_title">%1$s を削除しますか？</string>
     <string name="remove_active_model_hint">現在の既定のモデルです。次回の利用時に再ダウンロードが必要になる場合があります。作成済みの字幕は残ります。</string>
@@ -416,7 +416,6 @@
     <string name="generated_until">現在の区間は %1$s まで生成済み</string>
     <string name="seek_to_line">この行から再生</string>
     <string name="line_by_line">字幕</string>
-    <string name="cue_position">%1$d / %2$d</string>
     <string name="cue_actions">%1$s の字幕操作</string>
     <string name="copy_source">原文をコピー</string>
     <string name="copy_translation">訳文をコピー</string>
@@ -590,7 +589,6 @@
     <string name="track_unavailable">この字幕トラックは利用できません。</string>
     <string name="video_track">動画の字幕</string>
     <string name="bitmap_track">画像字幕</string>
-    <string name="show_text_tracks">テキスト字幕に戻す</string>
     <string name="local_asr">端末で生成</string>
     <string name="fresh_audio">音声から新しい字幕を生成</string>
     <string name="user_scripts">ユーザースクリプト</string>
@@ -722,4 +720,20 @@
     <string name="film_details">作品情報</string>
     <string name="nas_reload">再読み込み</string>
     <string name="server_all_titles">すべての作品</string>
+    <string name="server_categories">カテゴリー</string>
+    <string name="show_season">シーズン %d</string>
+    <string name="show_watched">視聴済み</string>
+    <plurals name="show_seasons">
+        <item quantity="other">全 %d シーズン</item>
+    </plurals>
+    <string name="picture_subtitle_hint">画像の字幕なので、映像の上に直接表示されます。字幕を作成すると、1行ずつ読んだり翻訳したりできます。</string>
+    <string name="download_settings">ダウンロード設定</string>
+    <string name="space_free">空き %1$s</string>
+    <string name="subtitle_source">字幕の種類</string>
+    <string name="silent_video_hint">この動画では話し声が聞き取れませんでした。会話がある場合は、設定で動画の言語を選んでもう一度お試しください。</string>
+    <string name="subtitles_paused">字幕の生成を一時停止中</string>
+    <string name="search_everywhere_hint">この端末と接続中のサーバーをまとめて検索します</string>
+    <string name="search_server_empty">一致する作品はありません</string>
+    <string name="search_server_partial">このサーバーは内容が多いため、一部だけを検索しました。語句を足すと絞り込めます。</string>
+    <string name="search_show_all">%1$d 件をすべて表示</string>
 </resources>

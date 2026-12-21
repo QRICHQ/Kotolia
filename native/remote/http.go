@@ -173,16 +173,20 @@ func (a api) webdav(ctx context.Context, q request) (reply, *reader, error) {
 	if !safePath(q.ID) {
 		return nil, nil, invalid
 	}
-	u := a.link(q.ID)
 	if q.Op == "open" {
-		return a.stream(ctx, u)
+		return a.stream(ctx, a.link(q.ID))
 	}
+	return browse(ctx, q, func(id string) ([]entry, error) { return a.collection(ctx, q, id) })
+}
+
+func (a api) collection(ctx context.Context, q request, folder string) ([]entry, error) {
+	u := a.link(folder)
 	u.Path = strings.TrimSuffix(u.Path, "/") + "/"
 	var result davResults
 	err := a.decode(ctx, "PROPFIND", u, "<d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>",
 		http.Header{"Depth": {"1"}, "Content-Type": {"application/xml"}}, &result)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var items []entry
 	for _, row := range result.Responses {
@@ -194,20 +198,20 @@ func (a api) webdav(ctx context.Context, q request) (reply, *reader, error) {
 		if name == "" || strings.HasPrefix(name, ".") || strings.Contains(name, "/") || !safePath(name) {
 			continue
 		}
-		folder := strings.HasSuffix(href.Path, "/")
+		inner := strings.HasSuffix(href.Path, "/")
 		var version string
 		for _, p := range row.Props {
 			if !strings.Contains(p.Status, " 200 ") {
 				continue
 			}
-			folder = folder || p.Collection != nil
+			inner = inner || p.Collection != nil
 			if tag := strings.TrimSpace(p.ETag); len(tag) > 2 && strings.HasPrefix(tag, "\"") && strings.HasSuffix(tag, "\"") {
 				version = tag
 			}
 		}
-		id := path.Join(q.ID, name)
-		item := entry{ID: id, Title: name, Folder: folder}
-		if !folder {
+		id := path.Join(folder, name)
+		item := entry{ID: id, Title: name, Folder: inner}
+		if !inner {
 			ext := extension(name)
 			if ext == "" {
 				continue
@@ -216,5 +220,5 @@ func (a api) webdav(ctx context.Context, q request) (reply, *reader, error) {
 		}
 		items = append(items, item)
 	}
-	return page(items, q.Start), nil, nil
+	return items, nil
 }

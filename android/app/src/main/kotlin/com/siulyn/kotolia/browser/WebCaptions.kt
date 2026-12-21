@@ -107,7 +107,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     }
     val active = if (!store.webLive) cursor.active.map { rows[it] }
         else if (recent && liveRow != null && frame.optInt("playing") == 1) listOf(liveRow) else emptyList()
-    val text = captionLines(active, mode, store::coreLabel).joinToString("\n")
+    val text = captionLines(active, mode, label = store::coreLabel).joinToString("\n")
     if (text.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         fun value(key: String) = frame.optDouble(key, 0.0).takeIf { it.isFinite() }?.coerceIn(-5.0,5.0)?.toFloat() ?: 0f

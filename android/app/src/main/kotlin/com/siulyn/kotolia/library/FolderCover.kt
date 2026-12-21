@@ -51,7 +51,7 @@ private val pocket = GenericShape { size, _ ->
  */
 @Composable
 internal fun FolderCover(store: LibraryStore, server: MediaServer, item: RowData, touch: InteractionSource, modifier: Modifier = Modifier) {
-    val folder = store.remote.folder(server)
+    val folder = store.remote.folders(server)
     val id = item.s("ID")
     LaunchedEffect(folder, id) { folder.peek(id) }
     val inside = folder.peeks[id]
@@ -102,7 +102,5 @@ internal fun MiniCover(store: LibraryStore, server: MediaServer, item: RowData) 
     // A film that was never opened is described just well enough to find its frame.
     val film = known ?: remember(source) { RowData().put("id", source).put("url", source).put("kind", "online_stream") }
     val image = poster ?: if (source.isEmpty()) null else rememberCover(store, film)
-    if (image != null) androidx.compose.foundation.Image(image.asImageBitmap(), null, Modifier.fillMaxSize(),
-        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-    else TitleCover(item.s("Title"), folder = item.optBoolean("Folder"))
+    Artwork(image) { TitleCover(item.s("Title"), folder = item.optBoolean("Folder")) }
 }

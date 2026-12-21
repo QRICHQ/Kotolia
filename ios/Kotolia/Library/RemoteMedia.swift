@@ -79,35 +79,43 @@ struct ServerFailure: Error {
 
 enum RemoteMedia {
   static func call(_ request: Record, capacity: Int = 0) async throws -> (Record, Data) {
-    try await Task.detached(priority: .userInitiated) {
-      let data = try JSONSerialization.data(withJSONObject: request)
-      var buffer = Data(count: capacity)
-      let result = String(decoding: data, as: UTF8.self).withCString { raw in
-        buffer.withUnsafeMutableBytes { bytes in
-          kt_remote_call(raw, bytes.baseAddress, Int32(capacity))
-        }
+    try await Task.detached(priority: .userInitiated) { try perform(request, capacity: capacity) }.value
+  }
+
+  /// Blocks until the server has answered, so keep it off the main thread.
+  static func perform(_ request: Record, capacity: Int = 0) throws -> (Record, Data) {
+    let data = try JSONSerialization.data(withJSONObject: request)
+    var buffer = Data(count: capacity)
+    let result = String(decoding: data, as: UTF8.self).withCString { raw in
+      buffer.withUnsafeMutableBytes { bytes in
+        kt_remote_call(raw, bytes.baseAddress, Int32(capacity))
       }
-      guard let result else { throw ServerFailure() }
-      defer { kt_free(result) }
-      let output = Data(bytes: result, count: strlen(result))
-      guard let row = try JSONSerialization.jsonObject(with: output) as? Record else { throw ServerFailure() }
-      if !row.s("error").isEmpty { throw ServerFailure(code: row.s("error"), pin: row.s("pin")) }
-      let count = row.n("count")
-      guard (0...capacity).contains(count) else { throw ServerFailure() }
-      return (row, buffer.prefix(count))
-    }.value
+    }
+    guard let result else { throw ServerFailure() }
+    defer { kt_free(result) }
+    let output = Data(bytes: result, count: strlen(result))
+    guard let row = try JSONSerialization.jsonObject(with: output) as? Record else { throw ServerFailure() }
+    if !row.s("error").isEmpty { throw ServerFailure(code: row.s("error"), pin: row.s("pin")) }
+    let count = row.n("count")
+    guard (0...capacity).contains(count) else { throw ServerFailure() }
+    return (row, buffer.prefix(count))
   }
 
-  static func list(_ server: MediaServer, _ id: String = "", start: Int = 0) async throws -> Record {
-    try await call(["Op": "list", "Server": server.payload, "ID": id, "Start": start]).0
+  static func list(_ server: MediaServer, _ id: String = "", start: Int = 0, limit: Int = 0) async throws -> Record {
+    try await call(["Op": "list", "Server": server.payload, "ID": id, "Start": start, "Limit": limit]).0
   }
 
-  static func poster(_ server: MediaServer, _ id: String) async throws -> UIImage? {
-    let bytes = try await call(["Op": "poster", "ID": id, "Server": server.payload], capacity: 1048576).1
+  static func search(_ server: MediaServer, _ query: String) async throws -> Record {
+    try await call(["Op": "search", "Server": server.payload, "Query": query]).0
+  }
+
+  /// Large pictures are sharp enough to fill the stage.
+  static func poster(_ server: MediaServer, _ id: String, large: Bool = false) async throws -> UIImage? {
+    let bytes = try await call(["Op": "poster", "ID": id, "Server": server.payload, "Large": large], capacity: 1048576).1
     try Task.checkCancellation()
     guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
           let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: large ? 1920 : 600,
           ] as CFDictionary) else { return nil }
     return UIImage(cgImage: image)
   }
@@ -117,7 +125,7 @@ extension LibraryStore {
   func openRemote(_ item: Record, poster: UIImage? = nil, download: Bool = false) {
     launch {
       let source = item.s("Source")
-      let id = try await Core.call("add", ["url": source, "title": item.s("Title")]).identifier
+      let id = try await Core.call("add", ["url": source, "title": item.fileTitle?.name ?? item.s("Title")]).identifier
       try await self.reload()
       if download, let url = try? PlaybackDownload.mediaURL(source) {
         self.downloadVideo(url, title: item.s("Title"), streamID: id)

@@ -1,11 +1,5 @@
 import SwiftUI
 
-struct RemoteTitle: Identifiable {
-  let server: MediaServer
-  let item: Record
-  var id: String { server.id + item.remoteID }
-}
-
 /// The poster lights the sheet. Play sits next to it, above the synopsis.
 struct MovieInformation: View {
   @EnvironmentObject private var store: LibraryStore
@@ -38,7 +32,7 @@ struct MovieInformation: View {
             .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
           VStack(alignment: .leading, spacing: 6) {
             Text(item.s("Title")).font(.title.bold()).accessibilityAddTraits(.isHeader)
-            if !item.s("Detail").isEmpty { Text(item.s("Detail")).font(.subheadline).foregroundStyle(.secondary) }
+            if !item.titleDetail.isEmpty { Text(item.titleDetail).font(.subheadline).foregroundStyle(.secondary) }
             Label(title.server.name, systemImage: title.server.symbol).font(.footnote).foregroundStyle(.secondary)
           }
         }

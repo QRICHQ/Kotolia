@@ -17,9 +17,28 @@ internal class RemoteLibrary(private val server: MediaServer, val folder: RowDat
         private set
     var failure by mutableIntStateOf(0)
         private set
+    /** The title that stands for the whole library. */
+    var face by mutableStateOf<RowData?>(null)
+        private set
+    var total by mutableIntStateOf(0)
+        private set
     /** Titles read so far that the wall has not shown yet. */
     val waiting = ArrayDeque<RowData>()
     val ended get() = !more && waiting.isEmpty()
+
+    /** Enough for a tile in the index: a few titles instead of a whole page. */
+    suspend fun peek() {
+        if (face != null || titles != null) return
+        try { show(RemoteMedia.list(server, folder.s("ID"), limit = 6)) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* The library reports the problem itself when it is opened. */ }
+    }
+
+    private fun show(page: RowData) {
+        val rows = page.list("items")
+        face = rows.firstOrNull { it.s("Backdrop").isNotEmpty() } ?: rows.firstOrNull { it.s("Poster").isNotEmpty() }
+        total = page.optInt("total")
+    }
 
     suspend fun open() { if (titles == null) read(first = true) }
     suspend fun refill(count: Int) { if (more && waiting.size < count) read(first = false) }
@@ -34,6 +53,7 @@ internal class RemoteLibrary(private val server: MediaServer, val folder: RowDat
             more = page.optBoolean("more")
             waiting += rows
             if (titles == null) titles = rows
+            if (first) show(page)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             failure = serverError(e)

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.Downloads
 import com.siulyn.kotolia.library.ServerList
 import com.siulyn.kotolia.library.scope
@@ -51,6 +52,7 @@ internal enum class SettingsPage(
     Translation(R.string.translation_options, Icons.Rounded.Translate, Subtitles),
     Translators(R.string.translation_models, Icons.Rounded.Translate, Models),
     Provider(R.string.translation_provider, Icons.Rounded.Cloud, Translators),
+    TransferOptions(R.string.download_settings, Icons.Rounded.Tune, Transfers),
     Installed(R.string.manage_downloaded, Icons.Rounded.Storage, Models),
     Advanced(R.string.advanced_settings, Icons.Rounded.Tune, Models),
     ModelLicenses(R.string.third_party_licenses, Icons.Rounded.Description, Models),
@@ -101,8 +103,12 @@ internal fun Settings(store: LibraryStore) {
                                     }
                                 }
                                 Text(stringResource(shown.title),
-                                    Modifier.padding(start = 10.dp).heightIn(min = 48.dp).wrapContentHeight().semantics { heading() },
+                                    Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp).wrapContentHeight().semantics { heading() },
                                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                if (shown == SettingsPage.Transfers) IconButton({ page = SettingsPage.TransferOptions },
+                                    Modifier.background(MaterialTheme.colorScheme.surface, CircleShape).testTag("downloads.settings")) {
+                                    Icon(Icons.Rounded.Tune, stringResource(R.string.download_settings))
+                                }
                             }
                             pages.SaveableStateProvider(shown.name) {
                                 SettingsDetail(store, shown, editingService, { editingService = it }) {
@@ -125,6 +131,7 @@ private fun SettingsDetail(
 ) {
     when (page) {
         SettingsPage.Transfers -> Downloads(store)
+        SettingsPage.TransferOptions -> DownloadSettings(store)
         SettingsPage.About -> AboutSettings(store)
         SettingsPage.Servers -> ServerList(store) {
             store.libraryFolder = it.scope
@@ -159,19 +166,24 @@ private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (Se
             SettingsLink(SettingsPage.Playback, stringResource(R.string.playback_summary), selected, open)
             SettingsDivider()
             SettingsLink(SettingsPage.Subtitles, subtitleSummary(store), selected, open)
-        }
-        Group {
+            SettingsDivider()
             SettingsLink(SettingsPage.Models, resourcesSummary(store), selected, open)
-            SettingsDivider()
-            SettingsLink(SettingsPage.Browser, stringResource(R.string.browser_summary), selected, open)
-            SettingsDivider()
+        }
+        // Where films come from and where they are kept.
+        Group {
             val servers = store.remote.shelves.joinToString { it.server.name }
             SettingsLink(SettingsPage.Servers, servers.ifEmpty { stringResource(R.string.welcome_server_hint) }, selected, open)
             SettingsDivider()
-            val transferSummary = if (store.transfers.any { !it.completed })
-                stringResource(R.string.download_speed_prefix) + store.transfers.first { !it.completed }.percent + "%"
-            else stringResource(R.string.downloads_summary)
+            val saved = store.media.count { it.s("kind") == "downloaded" }
+            val transferSummary = when {
+                store.transfers.any { !it.completed } ->
+                    stringResource(R.string.download_speed_prefix) + store.transfers.first { !it.completed }.percent + "%"
+                saved > 0 -> stringResource(R.string.downloaded_prefix) + saved
+                else -> stringResource(R.string.downloads_summary)
+            }
             SettingsLink(SettingsPage.Transfers, transferSummary, selected, open)
+            SettingsDivider()
+            SettingsLink(SettingsPage.Browser, stringResource(R.string.browser_summary), selected, open)
         }
         Group {
             SettingsLink(SettingsPage.About, selected = selected, open = open)

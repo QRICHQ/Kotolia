@@ -5,6 +5,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,14 +65,16 @@ internal fun rememberCover(store: LibraryStore, item: RowData, featured: Boolean
     val poster = item.s("poster")
     val server = store.remote.named(item.serverId)
     val key = "$id:$path:$reference:$poster:${server?.id}:${store.coverRevision}:$featured"
-    val frame by produceState(covers.get(key), key) {
-        value = covers.get(key)
-        if (value != null) return@produceState
+    // The small picture is often in memory already. It stands in until the large one has been read.
+    fun ready() = covers.get(key) ?: (if (featured) covers.get(key.removeSuffix("true") + "false") else null)
+        ?: server?.takeIf { poster.isNotEmpty() }?.let { RemoteMedia.cachedPoster(it, poster) }
+    val frame by produceState(ready(), key) {
+        value = ready()
+        if (covers.get(key) != null) return@produceState
         if (server != null && poster.isNotEmpty()) {
             suspend fun read(load: suspend () -> Bitmap?) = try { load() }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { null }
-            // The thumbnail is usually in memory already, so show it until the large picture arrives.
             read { RemoteMedia.poster(server, poster) }?.let { value = it }
             if (featured) read { RemoteMedia.largePoster(server, poster) }?.let { covers.put(key, it); value = it }
             if (value != null) return@produceState
@@ -112,12 +117,34 @@ private val ambients = LruCache<String, Ambient>(64)
 @Composable
 internal fun rememberAmbient(store: LibraryStore, item: RowData): Ambient {
     val cover = rememberCover(store, item)
-    val key = item.s("id") + store.coverRevision
+    val key = ambientKey(store, item)
     val value by produceState(ambients.get(key) ?: Ambient.Default, key, cover) {
         if (cover != null) value = ambients.get(key)
             ?: withContext(Dispatchers.Default) { cover.ambient() }.also { ambients.put(key, it) }
     }
     return value
+}
+
+private fun ambientKey(store: LibraryStore, item: RowData) = item.s("id") + item.s("poster") + store.coverRevision
+
+/** Read a server's picture and its colours ahead of the page that shows them. */
+internal suspend fun warmCover(store: LibraryStore, item: RowData) {
+    val server = store.remote.named(item.serverId) ?: return
+    val poster = item.s("poster").ifEmpty { return }
+    val picture = try { RemoteMedia.poster(server, poster) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null } ?: return
+    val key = ambientKey(store, item)
+    if (ambients.get(key) == null) ambients.put(key, withContext(Dispatchers.Default) { picture.ambient() })
+}
+
+/** Artwork that was not there from the start fades in over its printed cover. */
+@Composable
+internal fun Artwork(image: Bitmap?, printed: @Composable () -> Unit) {
+    val late = remember { image == null }
+    val shown by animateFloatAsState(if (image == null) 0f else 1f, tween(if (late) 260 else 0), label = "Artwork")
+    if (image == null || shown < 1f) printed()
+    if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer { alpha = shown }, contentScale = ContentScale.Crop)
 }
 
 @Composable
@@ -130,9 +157,7 @@ internal fun VideoCover(store: LibraryStore, item: RowData, modifier: Modifier =
             .alpha(if (store.openingCover === origin) 0f else 1f)
     }
     Box(anchored.clip(RoundedCornerShape(if (featured) 0.dp else 14.dp))) {
-        val image = frame
-        if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else TitleCover(item.displayTitle)
+        Artwork(frame) { TitleCover(item.displayTitle) }
     }
 }
 

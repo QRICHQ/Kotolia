@@ -63,7 +63,7 @@ struct ModelCatalogView: View {
         category("separation", title: "Voice separation")
       }
     }
-    .navigationTitle("Manage downloads")
+    .navigationTitle("Downloaded models")
     .navigationBarTitleDisplayMode(.inline)
     .alert(
       AppLanguage.text("Delete downloaded model?"),

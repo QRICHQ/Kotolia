@@ -17,6 +17,8 @@ struct KotoliaApp: App {
   @Environment(\.scenePhase) private var scene
   @StateObject private var store = LibraryStore()
   @StateObject private var remote = RemoteShelves()
+  /// Kept here so the way through the library survives a film.
+  @StateObject private var pages = LibraryPages()
   @AppStorage(AppLanguage.key) private var appLanguage = AppLanguage.system
   @AppStorage("theme") private var theme = "system"
   @State private var tab = 1
@@ -38,7 +40,7 @@ struct KotoliaApp: App {
             LibraryView(folder: $libraryFolder,
                         openBrowser: { tab = 0 })
               .tabItem { Label("Library", systemImage: "play.rectangle.fill") }.tag(1)
-            SettingsView(openServer: { libraryFolder = $0; tab = 1 }).tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(2)
+            SettingsView(openServer: { libraryFolder = $0; pages.stack = []; tab = 1 }).tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(2)
           }.id(appLanguage)
             .allowsHitTesting(playback == nil)
             .accessibilityHidden(playback != nil)
@@ -58,7 +60,7 @@ struct KotoliaApp: App {
           }
         }
       }
-      .environmentObject(store).environmentObject(remote)
+      .environmentObject(store).environmentObject(remote).environmentObject(pages)
       .onChange(of: scene) { phase in
         if phase == .active { Diagnostics.event("app.foreground") }
         if phase == .background { Diagnostics.event("app.background") }

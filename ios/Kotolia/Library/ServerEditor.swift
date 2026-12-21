@@ -11,6 +11,8 @@ struct ServerEditor: View {
   @State private var fingerprint = ""
 
   private var kind: ServerKind { ServerKind(rawValue: server.kind) ?? .smb }
+  /// Jellyfin and Emby have no guests, though an account may do without a password.
+  private var complete: Bool { !server.address.isEmpty && (![.jellyfin, .emby].contains(kind) || !server.user.isEmpty) }
 
   var body: some View {
     NavigationStack {
@@ -38,13 +40,16 @@ struct ServerEditor: View {
           }
         }
         Section { TextField("Display name", text: $server.name, prompt: Text(kind.title)) } header: { Text("Name (optional)") }
-        if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
-        Button { connect() } label: {
-          HStack(spacing: 10) { if busy { ProgressView() }; Text("Connect and save") }.font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 34)
-        }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-          .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-          .disabled(busy || server.address.isEmpty).accessibilityIdentifier("server.connect")
+        Section {
+          Button { connect() } label: {
+            HStack(spacing: 10) { if busy { ProgressView() }; Text("Connect and save") }.font(.headline)
+              .frame(maxWidth: .infinity, minHeight: 34)
+          }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            .disabled(busy || !complete).accessibilityIdentifier("server.connect")
+        } footer: {
+          if !errorText.isEmpty { Text(errorText).foregroundStyle(.red).padding(.top, 6) }
+        }
       }
       .disabled(busy).navigationTitle(kind.title).navigationBarTitleDisplayMode(.inline)
       .toolbar { Button("Cancel") { dismiss() }.disabled(busy) }

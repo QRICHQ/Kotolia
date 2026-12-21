@@ -75,6 +75,21 @@ type didl struct {
 }
 
 func (a api) dlna(ctx context.Context, q request) (reply, *reader, error) {
+	if q.Op == "search" {
+		result, err := walk(ctx, q, func(id string) ([]entry, error) {
+			var items []entry
+			for start, more := 0, true; more && start < 1000; {
+				page, _, err := a.dlna(ctx, request{Op: "list", ID: id, Start: start, Server: q.Server})
+				if err != nil {
+					return items, err
+				}
+				items = append(items, page["items"].([]entry)...)
+				start, more = page["next"].(int), page["more"].(bool)
+			}
+			return items, nil
+		})
+		return result, nil, err
+	}
 	var doc descriptor
 	if err := a.decode(ctx, "GET", a.base, "", nil, &doc); err != nil {
 		return nil, nil, err

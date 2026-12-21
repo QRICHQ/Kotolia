@@ -10,7 +10,11 @@ struct ScopeChoice: Identifiable {
 struct LibraryHome<Welcome: View, FolderMenu: View>: View {
   let contents: LibraryContents
   let grid: LibraryContents
+  /// What the source on screen puts in front.
+  let staged: LibraryContents
   let folder: String
+  /// The chip just picked, a moment before its page follows.
+  let chosen: String
   let choices: [ScopeChoice]
   let actions: LibraryActions
   @Binding var pinned: Bool
@@ -19,13 +23,13 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
   @EnvironmentObject private var store: LibraryStore
   @EnvironmentObject private var remote: RemoteShelves
   @Environment(\.dynamicTypeSize) private var typeSize
-  @Environment(\.accessibilityReduceMotion) private var still
   @AppStorage("librarySort") private var sort = LibrarySort.added
   @State private var selection: String?
   @State private var tone = Ambient()
 
   private var featured: Record? {
-    contents.featured.first { $0.collectionID == selection } ?? contents.featured.first
+    let front = staged.featured
+    return front.first { $0.collectionID == selection } ?? front.first
   }
 
   /// With nothing to choose between yet, the welcome already offers every way to begin.
@@ -44,7 +48,7 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
         ScrollView {
           LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
             if featured != nil {
-              Stage(contents: contents, selection: $selection, tone: tone, size: stage, actions: actions)
+              Stage(contents: staged, selection: $selection, tone: tone, size: stage, actions: actions).id(folder)
                 .padding(.top, -top).padding(.leading, -proxy.safeAreaInsets.leading).padding(.trailing, -proxy.safeAreaInsets.trailing)
             } else { welcome() }
             // The chips stop reporting once they are pinned, so the line above them tells when they arrive.
@@ -58,7 +62,7 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
               shelf.padding(.top, 6)
                 .frame(maxWidth: .infinity, minHeight: folder == "all" ? 0 : proxy.size.height - 64, alignment: .top)
             } header: {
-              if showsScopes { ScopeChips(choices: choices, current: folder, choose: actions.choose, connect: actions.connect)
+              if showsScopes { ScopeChips(choices: choices, current: chosen, choose: actions.choose, connect: actions.connect)
                 .background {
                   AmbientPage(tone: tone).padding(.top, -top - 1).padding(.horizontal, -60).opacity(pinned ? 1 : 0)
                 }
@@ -66,36 +70,32 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
             }
           }.padding(.bottom, 24)
         }
-        // Bring a newly chosen shelf to the top instead of leaving its first row below the fold.
-        .onChange(of: folder) { value in
-          guard featured != nil, pinned || value != "all" else { return }
-          withAnimation(still ? nil : .spring(response: 0.5, dampingFraction: 0.9)) { reader.scrollTo("shelf", anchor: .top) }
-        }
+        // Scrolled past the stage, the new source begins right under the chips.
+        .onChange(of: folder) { _ in if featured != nil, pinned { reader.scrollTo("shelf", anchor: .top) } }
       }
       .modifier(PlainTopEdge())
     }
     .background(AmbientPage(tone: tone).ignoresSafeArea())
-    .task(id: (featured.map { contents.cover(for: $0).identifier } ?? "") + String(store.coverRevision)) {
+    .task(id: (featured.map { staged.cover(for: $0).identifier + staged.cover(for: $0).s("poster") } ?? "") + String(store.coverRevision)) {
       let next: Ambient?
-      if let featured { next = await VideoCover.tone(contents.cover(for: featured), revision: store.coverRevision) }
+      if let featured { next = await VideoCover.tone(staged.cover(for: featured), revision: store.coverRevision) }
       else { next = nil }
       if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.45)) { tone = next ?? Ambient() } }
     }
   }
 
   @ViewBuilder private var shelf: some View {
-    if let server = remote.server(scope: folder) {
-      RemoteBrowser(folder: remote.folder(server)) { actions.inspect(server, $0) }.id(server.id)
+    if let shelf = remote.shelf(scope: folder) {
+      if !shelf.libraries.isEmpty {
+        ServerHome(shelf: shelf, index: { actions.index(shelf.id) }) { actions.inspect(shelf.server, $0) }.id(folder)
+      } else if shelf.server.isCatalog && shelf.loading {
+        ProgressView().padding(.vertical, 60).frame(maxWidth: .infinity)
+      } else { ShareHome(level: remote.folders(shelf.server).root) { actions.inspect(shelf.server, $0) }.id(folder) }
     } else {
       LazyVStack(alignment: .leading, spacing: 0) {
         if folder == "all" {
           ForEach(remote.shelves) { shelf in
-            RemoteRail(shelf: shelf, all: { actions.choose(shelf.server.scope) }) { item in
-              if item.isFolder {
-                remote.folder(shelf.server).open(item)
-                actions.choose(shelf.server.scope)
-              } else { actions.inspect(shelf.server, item) }
-            }
+            RemoteRail(shelf: shelf, all: { actions.choose(shelf.server.scope) }) { actions.inspect(shelf.server, $0) }
           }
         }
         if !contents.isEmpty { heading }

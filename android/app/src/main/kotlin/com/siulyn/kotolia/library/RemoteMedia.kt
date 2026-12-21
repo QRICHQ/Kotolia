@@ -66,8 +66,11 @@ internal object RemoteMedia {
         try { lock?.acquire(); call(obj("Op" to "discover")).list("items") }
         finally { if (lock?.isHeld == true) lock.release() }
     }
-    suspend fun list(server: MediaServer, id: String = "", start: Int = 0) = withContext(Dispatchers.IO) {
-        call(obj("Op" to "list", "Server" to server.payload(), "ID" to id, "Start" to start))
+    suspend fun list(server: MediaServer, id: String = "", start: Int = 0, limit: Int = 0) = withContext(Dispatchers.IO) {
+        call(obj("Op" to "list", "Server" to server.payload(), "ID" to id, "Start" to start, "Limit" to limit))
+    }
+    suspend fun search(server: MediaServer, query: String) = withContext(Dispatchers.IO) {
+        call(obj("Op" to "search", "Server" to server.payload(), "Query" to query))
     }
     /** A file held open on its server. Every read blocks, so keep it off the main thread. */
     class OpenFile(private val handle: String, val length: Long) : AutoCloseable {
@@ -149,7 +152,7 @@ internal suspend fun LibraryStore.remoteTransfer(session: PlaybackDownload, file
 }
 
 internal fun LibraryStore.openRemote(row: RowData, poster: android.graphics.Bitmap? = null, download: Boolean = false) = launch {
-    val id = request("add", "url" to row.s("Source"), "title" to row.s("Title")).s("id")
+    val id = request("add", "url" to row.s("Source"), "title" to (row.fileTitle?.first ?: row.s("Title"))).s("id")
     reload()
     if (download) downloadVideo(row.s("Source"), row.s("Title"), streamId = id)
     else media.firstOrNull { it.s("id") == id }?.let { openMedia(it) }

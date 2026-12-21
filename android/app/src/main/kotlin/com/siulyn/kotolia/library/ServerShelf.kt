@@ -1,6 +1,5 @@
 package com.siulyn.kotolia.library
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -10,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,10 +27,6 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.shared.SectionHeader
 import com.siulyn.kotolia.shared.pressScale
-import com.siulyn.kotolia.shared.Motion
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.*
 
 /** One server's titles on the library's front page. */
@@ -63,9 +57,13 @@ private fun PosterRow(store: LibraryStore, server: MediaServer, titles: List<Row
 }
 
 /** A media server's front page: one row of posters for each of its libraries. */
-internal fun LazyGridScope.remoteLibraries(store: LibraryStore, shelf: RemoteShelf, folder: RemoteFolder, place: () -> Pair<Int, Int>, reload: () -> Unit, open: (RowData) -> Unit) {
+internal fun LazyGridScope.remoteLibraries(store: LibraryStore, shelf: RemoteShelf, reload: () -> Unit,
+                                          index: () -> Unit, open: (RowData) -> Unit) {
     val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    shelf.libraries.forEachIndexed { index, library ->
+    val many = shelf.libraries.size >= manyLibraries
+    if (many) item("categories", span = whole) { CategoryDeck(store, shelf, index) { open(it.folder) } }
+    // The index already leads to every library, so only a few of them also get a row.
+    (if (many) shelf.libraries.take(4) else shelf.libraries).forEachIndexed { row, library ->
         val titles = library.titles
         if (titles?.isEmpty() == true) return@forEachIndexed
         item("library-" + library.folder.s("ID"), span = whole) {
@@ -73,8 +71,8 @@ internal fun LazyGridScope.remoteLibraries(store: LibraryStore, shelf: RemoteShe
             val scope = rememberCoroutineScope()
             Column(Modifier.padding(bottom = 14.dp)) {
                 Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeader(library.folder.s("Title"), Modifier.weight(1f)) { folder.open(library.folder, place()) }
-                    if (index == 0) IconButton(reload, enabled = !shelf.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.nas_reload)) }
+                    SectionHeader(library.folder.s("Title"), Modifier.weight(1f)) { open(library.folder) }
+                    if (row == 0) IconButton(reload, enabled = !shelf.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.nas_reload)) }
                 }
                 if (library.failure != 0 && titles == null) ShelfFailure(library.failure) { scope.launch { library.open() } }
                 else PosterRow(store, shelf.server, titles.orEmpty().take(18), open)
@@ -116,25 +114,21 @@ internal fun LazyGridScope.remoteWall(store: LibraryStore, server: MediaServer, 
     }
 }
 
-/** A server scope browses in place, below the same row of chips. */
-internal fun LazyGridScope.remoteFolder(
-    store: LibraryStore, folder: RemoteFolder, posters: Int, films: Int, place: () -> Pair<Int, Int>, open: (MediaServer, RowData) -> Unit,
-) {
-    val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    item("remote-heading", span = whole) {
-        Row(Modifier.fillMaxWidth().padding(start = if (folder.path.isEmpty()) 20.dp else 8.dp, end = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            if (folder.path.isNotEmpty()) IconButton(folder::up) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
-            }
-            Column(Modifier.weight(1f)) {
-                if (folder.path.isNotEmpty()) Trail(folder)
-                Text(folder.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(folder::reload, enabled = !folder.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.nas_reload)) }
+/** The heading of a share's front page. */
+internal fun LazyGridScope.shareHeading(level: FolderLevel) {
+    item("remote-heading", span = { GridItemSpan(maxLineSpan) }) {
+        val scope = rememberCoroutineScope()
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(level.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton({ scope.launch { level.reload() } }, enabled = !level.loading) { Icon(Icons.Rounded.Refresh, stringResource(R.string.nas_reload)) }
         }
     }
+}
+
+/** What a folder holds, with a search field once there is enough to look through. */
+internal fun LazyGridScope.folderTitles(store: LibraryStore, folder: FolderLevel, posters: Int, films: Int, open: (RowData) -> Unit) {
+    val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     if (folder.rows.size > 8 || folder.query.isNotEmpty()) item("remote-search", span = whole) {
         TextField(folder.query, { folder.query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 14.dp),
             shape = CircleShape, singleLine = true, leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -146,31 +140,31 @@ internal fun LazyGridScope.remoteFolder(
     }
     // Posters stand three abreast. Folders and plain files are wide, so names stay readable.
     val rows = folder.visible
-    val portrait = rows.isNotEmpty() && rows.all { it.s("Poster").isNotEmpty() } && !(folder.path.isEmpty() && rows.all { it.optBoolean("Folder") })
+    val portrait = rows.isNotEmpty() && rows.all { it.s("Poster").isNotEmpty() } && !(folder.trail.isEmpty() && rows.all { it.optBoolean("Folder") })
     val columns = if (portrait) posters else films
     items(rows.size, key = { "remote-" + rows[it].s("ID") + rows[it].s("Source") + it },
         span = { GridItemSpan(if (portrait) films else posters) }) { index ->
         val item = rows[index]
-        Box(Modifier.animateItem(fadeInSpec = null).arrive(folder, index).shelfInsets(index, columns, gap = 10.dp)) {
-            ServerPoster(store, folder.server, item, wide = !portrait, known = folder.path.map { it.s("Title") }) {
-                if (item.optBoolean("Folder")) folder.enter(item, place()) else open(folder.server, item)
-            }
+        Box(Modifier.shelfInsets(index, columns, gap = 10.dp)) {
+            ServerPoster(store, folder.server, item, wide = !portrait, known = folder.trail.map { it.s("Title") }) { open(item) }
         }
     }
     item("remote-status", span = whole) {
+        val scope = rememberCoroutineScope()
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             when {
-                folder.loading -> CircularProgressIndicator()
+                // Titles that are only being checked again need no notice.
+                folder.loading && (rows.isEmpty() || folder.more) -> CircularProgressIndicator()
                 folder.failure != 0 -> {
                     Text(stringResource(folder.failure))
-                    TextButton(folder::loadMore) { Text(stringResource(R.string.nas_retry)) }
+                    TextButton({ scope.launch { if (folder.rows.isEmpty()) folder.reload() else folder.more() } }) { Text(stringResource(R.string.nas_retry)) }
                 }
                 folder.more -> {
                     // Reached by scrolling, so the next page follows without another tap.
-                    if (folder.query.isEmpty()) LaunchedEffect(folder.rows.size) { folder.loadMore() }
-                    TextButton(folder::loadMore) { Text(stringResource(R.string.nas_more)) }
+                    if (folder.query.isEmpty()) LaunchedEffect(folder.rows.size) { folder.more() }
+                    TextButton({ scope.launch { folder.more() } }) { Text(stringResource(R.string.nas_more)) }
                 }
-                rows.isEmpty() -> Text(stringResource(R.string.network_storage_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                rows.isEmpty() && !folder.loading -> Text(stringResource(R.string.network_storage_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -179,37 +173,16 @@ internal fun LazyGridScope.remoteFolder(
 @Composable
 internal fun rememberPoster(server: MediaServer, id: String): android.graphics.Bitmap? {
     val image by produceState(RemoteMedia.cachedPoster(server, id), server.id, id) {
-        if (id.isNotEmpty() && value == null) value = try { RemoteMedia.poster(server, id) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { null }
-    }
-    return image
-}
-
-/** Where this folder sits. Each step leads back to it. */
-@Composable
-private fun Trail(folder: RemoteFolder) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        val ink = MaterialTheme.colorScheme.onSurfaceVariant
-        (listOf(folder.server.name) + folder.path.dropLast(1).map { it.s("Title") }).forEachIndexed { depth, name ->
-            Text(name, Modifier.clip(RoundedCornerShape(8.dp)).clickable { folder.back(depth) }.padding(vertical = 4.dp),
-                color = ink, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(16.dp), tint = ink.copy(.6f))
+        // A busy server can refuse one of many pictures asked for at once, so ask again a little later.
+        for (wait in listOf(0L, 600L, 2500L)) {
+            if (id.isEmpty() || value != null) break
+            delay(wait)
+            value = try { RemoteMedia.poster(server, id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
         }
     }
-}
-
-/** Contents come in from the side the folder lies on, one after the other. */
-@Composable
-private fun Modifier.arrive(folder: RemoteFolder, index: Int): Modifier {
-    val way = folder.direction
-    val shown = remember(folder.attempt) { Animatable(if (folder.justShown() && index < 14) 0f else 1f) }
-    LaunchedEffect(shown) { if (shown.value < 1f) shown.animateTo(1f, tween(360, 22 * index, Motion.Settle)) }
-    return graphicsLayer {
-        alpha = shown.value
-        translationX = (1f - shown.value) * way * 44.dp.toPx()
-        translationY = if (way == 0) (1f - shown.value) * 18.dp.toPx() else 0f
-    }
+    return image
 }
 
 @Composable
@@ -219,7 +192,7 @@ private fun ServerPoster(store: LibraryStore, server: MediaServer, item: RowData
     val press = remember { MutableInteractionSource() }
     val file = if (server.isCatalog) null else item.fileTitle
     // The path above already names the show, so its episodes need not repeat it.
-    val detail = item.s("Detail").split("  ·  ").filterNot { it in known }.joinToString("  ·  ").ifEmpty { file?.second.orEmpty() }
+    val detail = item.titleDetail.split("  ·  ").filterNot { it in known }.joinToString("  ·  ").ifEmpty { file?.second.orEmpty() }
     val watched = store.media.find { it.s("url") == item.s("Source") && item.s("Source").isNotEmpty() }
         ?.let { if (it.optLong("duration") > 0) it.optLong("position").toFloat() / it.optLong("duration") else 0f } ?: 0f
     Column(Modifier.pressScale(press).clickable(press, null, onClick = click)) {

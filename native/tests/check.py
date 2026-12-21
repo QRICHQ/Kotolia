@@ -579,6 +579,9 @@ def run(root, real=False):
         monolingual = call('save', rows=[dict(start=0,end=800,text='你好。')], **media)
         assert not monolingual['needsTranslation'] and monolingual['playbackAction'] == 'none'
         assert call('studio', target='en', **media)['needsTranslation']
+        bilingual = call('save', rows=[dict(start=0,end=800,text='你好。\nHello.')], **media)
+        assert not bilingual['needsTranslation'] and not call('studio', target='en', **media)['needsTranslation']
+        assert call('studio', target='ja', **media)['needsTranslation']
         mixed = call('save', rows=[dict(start=0,end=800,text='保留这句原文。'),
                                    dict(start=900,end=1600,text='Good morning.')], **media)
         translated = call('translate', run=mixed['run'], model=watch['llm'], foreignOnly=True, **media)

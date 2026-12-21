@@ -52,7 +52,13 @@ internal fun PlaybackSettings(store: LibraryStore) {
             HoldSpeedPreference(store)
             SettingsFootnote(stringResource(R.string.hold_speed_hint))
         }
-        Text(stringResource(R.string.downloads), Modifier.padding(start = 4.dp, top = 6.dp), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** How downloads run. The downloads themselves are one step back. */
+@Composable
+internal fun DownloadSettings(store: LibraryStore) {
+    SettingsColumn {
         Group {
             DownloadLimit(R.string.video_limit, store.videoLimit, 3) {
                 store.videoLimit = it

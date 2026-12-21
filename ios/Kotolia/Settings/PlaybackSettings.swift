@@ -4,8 +4,6 @@ struct PlaybackSettings: View {
   @AppStorage("holdSpeed") private var holdSpeed = 3.0
   @AppStorage("swipeToSeek") private var swipeToSeek = true
   @AppStorage("autoPlayNext") private var autoPlayNext = true
-  @AppStorage("videoLimit") private var videoLimit = 1
-  @AppStorage("segmentLimit") private var segmentLimit = 3
   @AppStorage(ScreenDirection.key) private var direction = ScreenDirection.saved()
 
   var body: some View {
@@ -34,16 +32,27 @@ struct PlaybackSettings: View {
         }
         .accessibilityIdentifier("playback.fullscreenDirection")
       }
-      Section("Downloads") {
-        Picker("Simultaneous downloads", selection: $videoLimit) {
-          ForEach(1...3, id: \.self) { Text(String($0)) }
-        }
-        Picker("HLS segments per video", selection: $segmentLimit) {
-          ForEach(1...6, id: \.self) { Text(String($0)) }
-        }
+    }
+    .navigationTitle("Playback")
+    .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+/// How downloads run. The downloads themselves are one step back.
+struct DownloadSettings: View {
+  @AppStorage("videoLimit") private var videoLimit = 1
+  @AppStorage("segmentLimit") private var segmentLimit = 3
+
+  var body: some View {
+    PageForm {
+      Picker("Simultaneous downloads", selection: $videoLimit) {
+        ForEach(1...3, id: \.self) { Text(String($0)) }
+      }
+      Picker("HLS segments per video", selection: $segmentLimit) {
+        ForEach(1...6, id: \.self) { Text(String($0)) }
       }
     }
-    .navigationTitle("Playback and downloads")
+    .navigationTitle("Download settings")
     .navigationBarTitleDisplayMode(.inline)
   }
 }

@@ -14,6 +14,8 @@ final class LibraryStore: ObservableObject {
   @Published var openingCover: CoverOpening?
   @Published var selected: Record?
   @Published var sourceTracks = [Record]()
+  /// The track that is being drawn while `pictureCues` has any.
+  private(set) var pictureTrack = ""
   @Published var pictureCues = [Record]()
   @Published private var choosingTrack = false
 
@@ -27,6 +29,7 @@ final class LibraryStore: ObservableObject {
       guard revision == subtitleRevision else { return }
       if let rows = result?.list("pictures"), !rows.isEmpty {
         pictureCues = rows
+        pictureTrack = SubtitleSource.key(track)
       } else if result?.n("saved") == 1 {
         pictureCues = []
         update("studio", trackChanged: true)

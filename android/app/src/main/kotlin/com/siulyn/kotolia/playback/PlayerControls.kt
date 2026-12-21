@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.playback
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
@@ -87,10 +89,10 @@ internal fun PlayerControls(
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val playSize = if (maxHeight >= 160.dp) 56.dp else 48.dp
-            val transportColors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)
+            val transportColors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.42f), Color.White)
             Row(
                 Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showSkip) FilledIconButton({ seek(session.position - 10000) }, colors = transportColors) {
@@ -98,13 +100,14 @@ internal fun PlayerControls(
                 }
                 FilledIconButton(
                     togglePlay, Modifier.size(playSize).testTag("player.play"),
-                    colors = transportColors,
+                    colors = IconButtonDefaults.filledIconButtonColors(Color.White, Color(0xFF06182E)),
                 ) {
-                    Icon(
-                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        stringResource(if (playing) R.string.pause else R.string.play),
-                        Modifier.size(32.dp),
-                    )
+                    AnimatedContent(playing, transitionSpec = {
+                        (scaleIn(spring(.6f, 700f), .4f) + fadeIn()).togetherWith(scaleOut(targetScale = .4f) + fadeOut())
+                    }, label = "Play") { on ->
+                        Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            stringResource(if (on) R.string.pause else R.string.play), Modifier.size(30.dp))
+                    }
                 }
                 if (showSkip) FilledIconButton({ seek(session.position + 10000) }, colors = transportColors) {
                     Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))

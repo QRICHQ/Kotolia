@@ -11,7 +11,9 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
                         "FROM media_assets m LEFT JOIN native_progress p ON p.media_id=m.id "
                         "LEFT JOIN native_selection_generations g ON g.media_id=m.id WHERE m.id=?", {id});
     auto runs = query("SELECT id,asr_model_id as name,time_offset_ms as offset,status,created_at,"
-                      "instr(engine_config_json,'\"vod1\":')>0 AS watch FROM "
+                      "instr(engine_config_json,'\"vod1\":')>0 AS watch,"
+                      "CASE WHEN asr_model_id='Video subtitles' AND json_valid(engine_config_json) THEN "
+                      "coalesce(json_extract(engine_config_json,'$.track'),'') ELSE '' END AS track FROM "
                       "transcription_runs WHERE media_id=? ORDER BY created_at DESC,rowid DESC",
                       {id});
     if (run.empty() && !choice.empty())
@@ -112,7 +114,7 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
     const bool otherTarget = str(selectedVersion, "target_lang") != target;
     size_t required = 0, translated = 0;
     for (const auto &row : rows) {
-        if (already_in_target(str(row, "text"), target, str(row, "lang"))) continue;
+        if (carries_target(str(row, "text"), target, str(row, "lang"))) continue;
         ++required;
         if (!otherTarget && !str(row, "translation").empty()) ++translated;
     }

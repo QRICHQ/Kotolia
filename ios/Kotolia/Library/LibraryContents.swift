@@ -53,7 +53,7 @@ struct LibraryContents {
       episodes[id, default: []].append(item)
       let time = item.n("position")
       let duration = item.n("duration")
-      if query.isEmpty && folder == "all" && time > 0 && (duration <= 0 || time < duration),
+      if query.isEmpty && time > 0 && (duration <= 0 || time < duration),
          resumed.insert(id).inserted {
         inProgress.append(item)
       }

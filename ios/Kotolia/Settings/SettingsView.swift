@@ -70,7 +70,8 @@ struct SettingsView: View {
     if let first = store.transfers.first(where: { !$0.completed }) {
       return String(format: AppLanguage.text("Downloading %@"), "\(first.percent)%")
     }
-    return AppLanguage.text("Download tasks and saved videos")
+    let saved = store.media.count { $0.s("kind") == "downloaded" }
+    return saved > 0 ? String(format: AppLanguage.text("Downloaded · %@"), String(saved)) : AppLanguage.text("Download tasks and saved videos")
   }
 
   private var sidebar: some View {
@@ -79,13 +80,16 @@ struct SettingsView: View {
       Section {
         link(.appearance, title: "Appearance and language", icon: "circle.lefthalf.filled",
              detail: AppLanguage.text("Theme and app language"))
-        link(.playback, title: "Playback and downloads", icon: "play.circle",
-             detail: AppLanguage.text("Gestures, speed, rotation and download limits"))
+        link(.playback, title: "Playback", icon: "play.circle",
+             detail: AppLanguage.text("Gestures, speed and rotation"))
         link(.subtitles, title: "Subtitles and translation", icon: "captions.bubble", detail: subtitleSummary)
         link(.models, title: "Models and services", icon: "cpu", detail: store.resourceSummary)
-        link(.browser, title: "Browser", icon: "globe", detail: AppLanguage.text("Video scripts and browsing history"))
+      }
+      // Where films come from and where they are kept.
+      Section {
         link(.servers, title: "My servers", icon: "server.rack", detail: serverSummary)
         link(.downloads, title: "Downloads", icon: "arrow.down.circle", detail: downloadSummary)
+        link(.browser, title: "Browser", icon: "globe", detail: AppLanguage.text("Video scripts and browsing history"))
       }
       Section {
         NavigationLink(value: Page.about) {

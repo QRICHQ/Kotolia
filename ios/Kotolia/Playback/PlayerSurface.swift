@@ -50,7 +50,7 @@ struct PlayerSurface: View {
   private var player: AVPlayer { fast.player }
   let time: Int
   let duration: Int
-  let caption: String
+  let captions: [CaptionLine]
   let seekable: Bool
   let divided: Bool
   @Binding var options: PlaybackOptions
@@ -314,7 +314,7 @@ struct PlayerSurface: View {
         if !inline {
           transport
           Spacer(minLength: 0)
-          if !caption.isEmpty && mode != "hidden" {
+          if !captions.isEmpty && mode != "hidden" {
             Color.clear.frame(maxHeight: 56).allowsHitTesting(false)
           }
         }
@@ -335,8 +335,8 @@ struct PlayerSurface: View {
       if preview == nil {
         if !store.pictureCues.isEmpty && mode != "hidden" {
           PictureOverlay(rows: store.pictureCues, time: time)
-        } else if options.adjustingBox || (!caption.isEmpty && mode != "hidden") {
-          SubtitleBox(caption: caption, fontSize: options.fontSize, showControls: visible,
+        } else if options.adjustingBox || (!captions.isEmpty && mode != "hidden") {
+          SubtitleBox(captions: captions, fontSize: options.fontSize, showControls: visible,
                       adjusting: $options.adjustingBox)
         }
       }

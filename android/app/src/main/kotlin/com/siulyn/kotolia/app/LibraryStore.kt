@@ -92,6 +92,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     private var activeRead: Any? = null
     var sourceTracks by mutableStateOf(emptyList<RowData>())
     var pictureCues by mutableStateOf(emptyList<RowData>())
+    /** The track that is being drawn while [pictureCues] has any. */
+    var pictureTrack = ""
     var studioUpdating by mutableStateOf(false)
         private set
     val canEditStudio get() = !studioUpdating && busy.isEmpty() && studio.has("rows")
@@ -165,6 +167,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var tab by mutableIntStateOf(1)
     var libraryFolder by mutableStateOf("all")
     internal val remote = com.siulyn.kotolia.library.RemoteShelves(this)
+    internal val pages = com.siulyn.kotolia.library.LibraryPages()
     var seriesArtwork by mutableStateOf(emptySet<String>())
     internal var checkedSeriesArtwork = false
     var coverRevision by mutableIntStateOf(0)
@@ -238,7 +241,11 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                note = if (e is CloudFailure) cloudMessage(e) else failureMessage(e, ::message)
+                note = when (e) {
+                    is CloudFailure -> cloudMessage(e)
+                    is com.siulyn.kotolia.library.ServerFailure -> message(com.siulyn.kotolia.library.serverError(e))
+                    else -> failureMessage(e, ::message)
+                }
             }
         }
 

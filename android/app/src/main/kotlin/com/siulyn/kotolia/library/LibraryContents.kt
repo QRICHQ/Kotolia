@@ -83,7 +83,7 @@ internal class LibraryContents(media: List<RowData>, folder: String, search: Str
             items.sortedBy { it.optInt("episode", 1) }
         }
         val resumed = mutableSetOf<String>()
-        if (folder == "all" && query.isEmpty()) for (item in matches) {
+        if (query.isEmpty()) for (item in matches) {
             val at = item.optLong("position")
             val total = item.optLong("duration")
             if (at > 0 && (total <= 0 || at < total) && resumed.add(item.collectionId)) inProgress += item

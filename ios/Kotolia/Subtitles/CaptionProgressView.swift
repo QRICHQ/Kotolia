@@ -18,7 +18,7 @@ struct CaptionProgressView: View {
           .minimumScaleFactor(0.8)
       }
       if !compact {
-        if let value { ProgressView(value: value) }
+        if let value { ProgressView(value: value).tint(Palette.coral) }
         if status.streaming && store.cloudSession != nil && status.required > 0 {
           Text(AppLanguage.text("Cloud") + " · " + CaptionProgress.lineCount(status.translated, status.required))
             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)

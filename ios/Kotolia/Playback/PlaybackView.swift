@@ -7,6 +7,8 @@ struct PlaybackHost: View {
   @EnvironmentObject private var store: LibraryStore
   let media: Record
   @State private var fullscreenChoice: Bool?
+  @State private var room = FilmRoom()
+  @Environment(\.colorScheme) private var outside
   @StateObject private var orientation = PlaybackOrientation()
 
   private var title: String {
@@ -15,25 +17,37 @@ struct PlaybackHost: View {
   }
 
   var body: some View {
-    CoverTransition(opening: store.openingCover, finish: { store.openingCover = nil }) {
+    CoverTransition(opening: store.openingCover, room: room.wall, finish: { store.openingCover = nil }) {
       NavigationStack {
-        PlaybackView(media: media, fullscreenChoice: $fullscreenChoice, orientation: orientation)
+        PlaybackView(media: media, room: room, outside: outside, fullscreenChoice: $fullscreenChoice, orientation: orientation)
           .navigationTitle(title)
           .navigationBarTitleDisplayMode(.inline)
-          .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
-          .toolbarBackground(.visible, for: .navigationBar)
+          .toolbarBackground(.hidden, for: .navigationBar)
+          .toolbarColorScheme(.dark, for: .navigationBar)
       }
+      .environment(\.colorScheme, .dark).environment(\.filmRoom, room)
+      .environment(\.outsideScheme, outside).tint(room.accent)
     }
     .id(media.identifier)
+    .onAppear {
+      let tone = VideoCover.knownTone(media, revision: store.coverRevision) ?? store.openingCover.flatMap { Ambient($0.image) }
+      if let tone { room = FilmRoom(tone) }
+    }
+    .task(id: media.identifier) {
+      let tone = await VideoCover.tone(media, revision: store.coverRevision)
+      if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.5)) { room = FilmRoom(tone ?? Ambient()) } }
+    }
     .onDisappear { orientation.leave(restore: true) }
   }
 }
 
 struct PlaybackView: View {
   let media: Record
+  let room: FilmRoom
+  /// Sheets belong to the app around the room and keep its appearance.
+  let outside: ColorScheme
   @EnvironmentObject var store: LibraryStore
   @Environment(\.scenePhase) private var scene
-  @Environment(\.colorScheme) private var colorScheme
   @StateObject private var fast = HLSFastPlayback()
   private var player: AVPlayer { fast.player }
   @State private var failed = false
@@ -75,13 +89,12 @@ struct PlaybackView: View {
   var selection: CueSelection { store.timeline.selection(at: time - offset) }
   @State private var recentLive = ""
   @State private var expires = Date.distantPast
-  var caption: String {
+  var captions: [CaptionLine] {
     if store.webLive {
-      guard expires > Date(), fast.active.timeControlStatus == .playing, let last = store.timeline.rows.last else { return "" }
-      return SubtitleTimeline.text(last, mode: options.mode == "hidden" ? "bilingual" : options.mode)
+      guard expires > Date(), fast.active.timeControlStatus == .playing, !store.timeline.rows.isEmpty else { return [] }
+      return store.timeline.captions([store.timeline.rows.count - 1], mode: options.mode == "hidden" ? "bilingual" : options.mode)
     }
-    return selection.active.prefix(2).map { SubtitleTimeline.text(store.timeline.rows[$0], mode: options.mode) }
-      .joined(separator: "\n")
+    return store.timeline.captions(selection.active, mode: options.mode)
   }
   func seek(_ ms: Int) {
     let ms = max(0, duration > 0 ? min(ms, duration) : ms)
@@ -106,7 +119,7 @@ struct PlaybackView: View {
   private func picture(divided: Bool = false) -> some View {
     let seekable = !online || player.currentItem?.seekableTimeRanges.isEmpty == false
     return PlayerSurface(fast: fast, time: time, duration: duration,
-                         caption: caption, seekable: seekable, divided: divided,
+                         captions: captions, seekable: seekable, divided: divided,
                          options: $options, fullscreen: Binding(get: { fullscreen }, set: { fullscreenChoice = $0 }),
                          orientation: orientation, seek: seek, hasSubtitles: hasSubtitles,
                          back: back, requestCaptions: requestCaptions)
@@ -140,19 +153,13 @@ struct PlaybackView: View {
     VStack(spacing: 0) {
       if failed { Text("The system player can’t open this video.").foregroundStyle(.red).padding(6) }
       if !fullscreen { PlaybackEpisodes(media: media) }
-      StudioBar(media: media, time: time, mode: $options.mode) {
+      StudioBar(media: media, time: time, mode: $options.mode, cursor: $cursor) {
         fast.pause()
         edit = EditItem(row: [
           "start": max(0, time - offset), "end": max(0, time - offset) + 2500,
         ])
       }
-      if store.timeline.rows.isEmpty {
-        Spacer()
-        Image(systemName: "captions.bubble").font(.largeTitle).foregroundStyle(.secondary)
-        Text(online ? AppLanguage.text("Start transcription or import subtitles") : AppLanguage.text("Create or import subtitles, then tap a line to jump to it."))
-          .font(.subheadline).foregroundStyle(.secondary).padding(10)
-        Spacer()
-      } else {
+      if !store.timeline.rows.isEmpty {
         SubtitleList(timeline: store.timeline, selection: selection, offset: offset,
                      mode: options.mode, cursor: $cursor) { position in
           seek(position)
@@ -160,7 +167,7 @@ struct PlaybackView: View {
         } edit: { row in
           fast.pause()
           edit = EditItem(row: row)
-        }
+        }.ignoresSafeArea(.container, edges: .bottom)
       }
     }
   }
@@ -174,10 +181,8 @@ struct PlaybackView: View {
           .overlay { drawer }
       } secondary: {
         subtitles
-          .environment(\.colorScheme, fullscreen ? .dark : colorScheme)
       }
       .arrangementViewStyle(.split)
-      .background(fullscreen ? Color.black : Color(uiColor: .systemBackground))
     } else if fullscreen {
       picture()
     } else {
@@ -185,9 +190,13 @@ struct PlaybackView: View {
       // heights. Keep subtitles reachable in a flat landscape window.
       let wide = frame.size.width >= 600 && frame.size.width > frame.size.height
       let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-      let height = min(frame.size.height * 0.52, frame.size.width * 9 / 16)
+      let width = wide ? frame.size.width * 0.56 : frame.size.width - 24
+      let height = min(wide ? frame.size.height : frame.size.height * 0.52, width * 9 / 16)
+      let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
       layout {
-        picture().frame(width: wide ? frame.size.width / 2 : nil, height: wide ? nil : height)
+        picture().clipShape(shape).frame(width: width, height: height)
+          .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+          .frame(maxHeight: wide ? .infinity : nil, alignment: frame.size.height > 600 ? .top : .center)
         subtitles.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
@@ -220,7 +229,7 @@ struct PlaybackView: View {
         }
     }
     .background(PlaybackWindow(orientation: orientation))
-    .background(fullscreen ? Color.black.ignoresSafeArea() : Color.clear.ignoresSafeArea())
+    .background(FilmGlow(media: media, room: room, fullscreen: fullscreen))
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         PlaybackActions(media: media, live: live)
@@ -230,6 +239,7 @@ struct PlaybackView: View {
       }
     }
     .accessibilityAction(.escape) { back() }
+    .inRoom()
     .modifier(PlayerCaptionPrompt(presented: $generationPrompt, mode: $options.mode, media: media, time: time))
     .onChange(of: hasSubtitles) { available in
       if available { generationPrompt = false }
@@ -249,7 +259,8 @@ struct PlaybackView: View {
         Text(String(format: AppLanguage.text("Download %@ to continue automatically. Videos and subtitles stay on your device."), size))
       }
     }
-    .sheet(item: $edit) { entry in EditorView(item: entry) }
+    .dialogsOutside()
+    .sheet(item: $edit) { entry in EditorView(item: entry).environment(\.colorScheme, outside).tint(Palette.accent) }
     .task(id: url) {
       guard media.s("waitingForCache").isEmpty else { return }
       guard let url else {

@@ -52,7 +52,7 @@ internal fun MovieInformation(store: LibraryStore, server: MediaServer, item: Ro
                         .shadow(18.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth)
                     Column(Modifier.weight(1f).padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(item.s("Title"), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (item.s("Detail").isNotEmpty()) Text(item.s("Detail"), color = colors.onSurfaceVariant)
+                        if (item.titleDetail.isNotEmpty()) Text(item.titleDetail, color = colors.onSurfaceVariant)
                         Text(server.name, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
