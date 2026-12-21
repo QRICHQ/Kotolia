@@ -72,7 +72,9 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 }
             }
             audio?.let { source ->
-                transfer(source.toString(), manifest, limit = 8L * 1024 * 1024, video = preview)
+                var audioBase = source
+                transfer(source.toString(), manifest, limit = 8L * 1024 * 1024, video = preview,
+                    responseUrl = { audioBase = it })
                 val separate = request("playlist", "content" to manifest.readText())
                 manifest.delete()
                 val parts = plan.getJSONArray("parts")
@@ -81,7 +83,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                     .put("audioFragmented", separate.getBoolean("fragmented"))
                 for (part in separate.list("parts")) {
                     for (key in listOf("url", "key")) if (part.s(key).isNotEmpty())
-                        part.put(key, resolve(part.s(key), source).toString())
+                        part.put(key, resolve(part.s(key), audioBase).toString())
                     parts.put(part)
                 }
             }

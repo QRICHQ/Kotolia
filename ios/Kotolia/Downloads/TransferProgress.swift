@@ -5,7 +5,9 @@ extension LibraryStore {
   func transfer(_ link: URL, to file: URL, expected: Int = 0, limit: Int = .max, video: PlaybackDownload? = nil,
                 packOffset: Int? = nil) async throws -> URL
   {
-    if video != nil { try await playbackTraffic.yieldToPlayer(download: true) }
+    // Only background transfers should defer to the player. On-demand reads
+    // are already serving a pending playback or caption request.
+    if let video, !video.onDemand || video.promoted { try await playbackTraffic.yieldToPlayer(download: true) }
     try Task.checkCancellation()
     return try await Transfer(file, expected, limit) { [weak self] delta, bytes, total in
       Task { @MainActor in

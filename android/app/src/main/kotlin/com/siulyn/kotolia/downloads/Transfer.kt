@@ -24,7 +24,10 @@ internal suspend fun LibraryStore.transfer(
     responseUrl: ((URL) -> Unit)? = null,
 ) =
     withContext(Dispatchers.IO) {
-        if (video != null) playbackTraffic.yieldToPlayer(download = true)
+        // An on-demand segment is already requested by playback or recognition.
+        // Repeated four-second delays per MiB can exhaust the caption reader timeout.
+        val background = video != null && (!video.onDemand || video.promoted)
+        if (background) playbackTraffic.yieldToPlayer(download = true)
         val meta = File(file.path + ".resume")
         val identity = fingerprint(url)
         val flags = if (meta.isFile) meta.readLines() else emptyList()
@@ -69,7 +72,7 @@ internal suspend fun LibraryStore.transfer(
                     var lastReport = 0L
                     while (true) {
                         ensureActive()
-                        if (video != null && count >= nextCheck) {
+                        if (background && count >= nextCheck) {
                             playbackTraffic.yieldToPlayer(download = true)
                             nextCheck = count + 1048576L
                         }
