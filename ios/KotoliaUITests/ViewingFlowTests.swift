@@ -35,10 +35,77 @@ final class ViewingFlowTests: XCTestCase {
   func testNetworkFolderPickerEntry() {
     start(language: "en")
     tap(item("library.add"))
-    tap(app.buttons["Network storage (NAS)"].firstMatch)
+    tap(app.buttons["Media servers & NAS"].firstMatch)
     XCTAssertTrue(app.buttons["Choose network folder"].firstMatch.waitForExistence(timeout: 5))
     tap(app.buttons["Close"].firstMatch)
     XCTAssertTrue(item("library.add").waitForExistence(timeout: 5))
+  }
+
+  func testServerChoicesInChinese() {
+    start()
+    let heading = item("library.heading")
+    let addButton = item("library.add")
+    XCTAssertTrue(heading.waitForExistence(timeout: 8))
+    XCTAssertTrue(addButton.exists)
+    XCTAssertGreaterThan(heading.frame.width, 75)
+    XCTAssertLessThan(heading.frame.maxX, addButton.frame.minX)
+    XCTAssertEqual(heading.frame.midY, addButton.frame.midY, accuracy: 5)
+    XCTAssertFalse(item("library.servers").exists)
+    save("library-empty-zh")
+    tap(addButton)
+    save("library-add-zh")
+    tap(app.buttons["媒体服务器与 NAS"].firstMatch)
+    for kind in ["smb", "webdav", "sftp", "nfs", "jellyfin", "emby", "plex", "dlna"] {
+      XCTAssertTrue(item("server." + kind).exists)
+    }
+    save("server-choices-zh")
+  }
+
+  func testWebDAVPlayback() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let movie = try await TestMovie.make()
+    let address = try await page.start(movie: Data(base64Encoded: movie))
+    start(language: "en", dark: true)
+    tap(item("library.add"))
+    tap(app.buttons["Media servers & NAS"].firstMatch)
+    save("server-picker")
+    tap(item("server.webdav"))
+    let field = item("server.address")
+    tap(field)
+    field.typeText(address)
+    tap(item("server.connect"))
+    let server = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "WebDAV")).firstMatch
+    XCTAssertTrue(app.staticTexts["My servers"].firstMatch.waitForExistence(timeout: 10))
+    tap(server)
+    tap(app.buttons["Sample.mp4"].firstMatch)
+    XCTAssertTrue(item("player.playPause").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["01:00"].firstMatch.waitForExistence(timeout: 10))
+  }
+
+  func testServerFilmDetails() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let movie = try await TestMovie.make()
+    let address = try await page.start(movie: Data(base64Encoded: movie))
+    start(language: "en")
+    tap(item("library.add"))
+    tap(app.buttons["Media servers & NAS"].firstMatch)
+    tap(item("server.jellyfin"))
+    let field = item("server.address")
+    tap(field)
+    field.typeText(address)
+    tap(item("server.connect"))
+    XCTAssertTrue(app.staticTexts["My servers"].firstMatch.waitForExistence(timeout: 10))
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Jellyfin")).firstMatch)
+    tap(app.buttons["Cinema"].firstMatch)
+    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Northern Light")).firstMatch)
+    XCTAssertTrue(app.staticTexts["A journey across the Arctic."].firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(item("server.poster").waitForExistence(timeout: 5))
+    save("server-film")
+    tap(app.buttons["Play"].firstMatch)
+    XCTAssertTrue(item("player.playPause").waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["01:00"].firstMatch.waitForExistence(timeout: 10))
   }
 
   func testEmptyLibraryWithFolders() {

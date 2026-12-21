@@ -4,6 +4,11 @@ import Combine
 
 @MainActor
 final class PlaybackDownload: ObservableObject {
+  static func mediaURL(_ text: String) throws -> URL {
+    if text.hasPrefix("nas://"), let url = URL(string: text), url.host != nil { return url }
+    return try webURL(text)
+  }
+
   static func supports(_ source: URL) -> Bool {
     ["m3u8","mp4","m4v","mov","webm","mkv"].contains(source.pathExtension.lowercased())
   }
@@ -182,7 +187,7 @@ extension LibraryStore {
   // Select a native-only endpoint. Never pass its token to page scripts.
   func prepareStream(_ item: inout Record) {
     guard item.s("kind") == "online_stream", item.n("webLive") == 0 || item.s("webCaptionSource").isEmpty,
-          let source = try? webURL(item.s("url")), PlaybackDownload.supports(source) else { return }
+          let source = try? PlaybackDownload.mediaURL(item.s("url")), PlaybackDownload.supports(source) else { return }
     if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
       $0.source.absoluteString == source.absoluteString && !$0.completed
     }) {
@@ -190,7 +195,7 @@ extension LibraryStore {
       else if !session.plainTransfer && !session.finalizing { item["waitingForCache"] = session.token }
       return
     }
-    guard !state.list("tasks").contains(where: { $0.s("url") == source.absoluteString }) else { return }
+    guard source.scheme == "nas" || !state.list("tasks").contains(where: { $0.s("url") == source.absoluteString }) else { return }
     let key = UUID().uuidString
     let session = PlaybackDownload(source, item.s("title"), item.n("position"), key, false)
     session.mediaID = item.identifier
@@ -231,7 +236,10 @@ extension LibraryStore {
     let existing = state.list("tasks").first { $0.s("url") == source.absoluteString }
     let key = existing?.identifier ?? key
     guard UUID(uuidString: key) != nil else { return }
-    if let stream = streamCache, stream.source.absoluteString == source.absoluteString {
+    // A paused NAS download owns its checkpoint. Resume that ID instead of
+    // promoting an independent playback cache into a duplicate download.
+    if let stream = streamCache, stream.source.absoluteString == source.absoluteString,
+       existing == nil || stream.key == key {
       guard !stream.live else { note = AppLanguage.text("This video can only be streamed"); return }
       transfers.append(stream)
       streamCache = nil
@@ -275,7 +283,8 @@ extension LibraryStore {
       do {
         if session.onDemand { session.registerSave = register }
         else { try await register() }
-        if hls { try await fetchHLS(source, to: session.file, preview: session) }
+        if source.scheme == "nas" { try await remoteTransfer(session) }
+        else if hls { try await fetchHLS(source, to: session.file, preview: session) }
         else { try await session.direct(self) }
         try Task.checkCancellation()
         session.finalizing = true
@@ -299,6 +308,10 @@ extension LibraryStore {
         }
         _ = try? await Core.call("previewClose", ["token":session.token])
         if session.onDemand && !session.promoted {
+          if source.scheme == "nas", streamCache === session, !Task.isCancelled {
+            if selected?.s("url") == source.absoluteString { close() }
+            note = AppLanguage.text("Could not read this server. Check the address, permissions and network.")
+          }
           if streamCache === session { streamCache = nil }
           cleanDownload(key)
           if UserDefaults.standard.string(forKey: "transientPreview") == key {

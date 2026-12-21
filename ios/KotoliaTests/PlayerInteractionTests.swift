@@ -3,6 +3,13 @@ import XCTest
 @testable import Kotolia
 
 final class PlayerInteractionTests: XCTestCase {
+  @MainActor
+  func testAllServerSymbolsResolve() {
+    for kind in ServerKind.allCases {
+      XCTAssertNotNil(UIImage(systemName: kind.symbol), kind.rawValue)
+    }
+  }
+
   func testFastPlaybackKeepsTheRequestedSpeedAndWindowTimeline() throws {
     XCTAssertEqual(PlaybackSpeed.hold(8), 8)
     XCTAssertTrue(PlaybackSpeed.presets.contains(8))

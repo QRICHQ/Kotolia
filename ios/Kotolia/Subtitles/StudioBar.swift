@@ -150,7 +150,7 @@ struct StudioBar: View {
         Button("Add to library") { store.change("saveMedia", ["id": media.identifier]) }
       }
       if !empty { SubtitleModePicker(mode: $mode) }
-      if online, let url = try? webURL(media.s("url")) {
+      if online, let url = try? PlaybackDownload.mediaURL(media.s("url")) {
         if let session = store.saving, session.source == url {
           if session.completed { Text("Saved to library") }
           else { Button(String(format: AppLanguage.text("Pause download · %@%%"), String(store.downloadPercent))) { session.worker?.cancel() } }

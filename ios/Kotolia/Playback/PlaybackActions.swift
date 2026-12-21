@@ -17,7 +17,7 @@ struct PlaybackActions: View {
     }
     .accessibilityIdentifier("player.favorite")
     if !live, current.s("kind") == "online_stream",
-       let url = try? webURL(media.s("url")), PlaybackDownload.supports(url) {
+       let url = try? PlaybackDownload.mediaURL(media.s("url")), PlaybackDownload.supports(url) {
       if let active = store.saving, active.source == url || active.mediaID == media.identifier {
         PlaybackTransferProgress(active: active)
       } else {

@@ -109,6 +109,16 @@ struct LibraryView: View {
     }
   }
 
+  private var libraryHeading: some View {
+    Text("Library").font(.title.bold()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+      .lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("library.heading")
+  }
+
+  @ViewBuilder private var libraryTitle: some View {
+    if store.media.isEmpty { libraryHeading } else { brand }
+  }
+
   private var brand: some View {
     HStack(spacing: 4) {
       KotoliaLogo(height: 36)
@@ -124,18 +134,19 @@ struct LibraryView: View {
     } secondary: {
       videoList(contents, filters: false, home: home)
     }
-    .navigationTitle(home ? "" : "Library")
-    .navigationBarTitleDisplayMode(home ? .inline : .automatic)
-    .toolbarBackground(home ? .hidden : .automatic, for: .navigationBar)
+    .navigationTitle(home || store.media.isEmpty ? "" : "Library")
+    .navigationBarTitleDisplayMode(.inline)
+    // Let the grouped background extend behind the navigation controls on both pages.
+    .toolbarBackground(.hidden, for: .navigationBar)
     .toolbar {
-      if home {
+      if home || store.media.isEmpty {
         if #available(iOS 26, *) {
-          ToolbarItem(placement: .navigationBarLeading) { brand }
+          ToolbarItem(placement: .navigationBarLeading) { libraryTitle }
             .sharedBackgroundVisibility(.hidden)
         } else {
-          ToolbarItem(placement: .navigationBarLeading) { brand }
+          ToolbarItem(placement: .navigationBarLeading) { libraryTitle }
         }
-      } else if !store.media.isEmpty {
+      } else {
         ToolbarItem(placement: .navigationBarLeading) {
           Button { folder = "all"; browsing = false } label: {
             Label("Back", systemImage: "chevron.backward")
@@ -154,7 +165,8 @@ struct LibraryView: View {
         Menu {
           Button { picking = true } label: { Label("Import video", systemImage: "film") }
             .accessibilityIdentifier("library.import")
-          Button { network = true } label: { Label("Network storage (NAS)", systemImage: "externaldrive.connected.to.line.below") }
+          Button { network = true } label: { Label("Media servers & NAS", systemImage: "server.rack") }
+            .accessibilityIdentifier("library.servers")
           Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
             .accessibilityIdentifier("library.newSeries")
           Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }
@@ -179,6 +191,9 @@ struct LibraryView: View {
                        episodes: { selected = $0 }) { item, style in
         card(item, all, style: style)
       }
+    } else if #available(iOS 26, *) {
+      // The fixed filter row separates the grid from the navigation bar.
+      catalog(contents, filters: filters).scrollEdgeEffectHidden(for: .top)
     } else {
       catalog(contents, filters: filters)
     }

@@ -40,12 +40,15 @@ ios-project:
 	python3 native/scripts/deps.py ios-device
 	cd ios && xcodegen generate
 
+# The simulator needs an app identifier entitlement to access the Keychain.
+ios-simulator: IOS_SIGNING = CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
+ios-device: IOS_SIGNING = CODE_SIGNING_ALLOWED=NO
 ios-simulator ios-device: ios-project
 	native/scripts/build.sh $@
 	xcodebuild -project ios/Kotolia.xcodeproj -scheme Kotolia \
 		-configuration $(if $(filter ios-simulator,$@),Debug,Release) \
 		-destination 'generic/platform=$(if $(filter ios-simulator,$@),iOS Simulator,iOS)' \
-		-derivedDataPath native/build/xcode CODE_SIGNING_ALLOWED=NO build
+		-derivedDataPath native/build/xcode $(IOS_SIGNING) build
 
 test-android:
 	native/scripts/fixtures.sh

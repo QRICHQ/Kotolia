@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Files brokers the share and its credentials. Keep a security scope while browsing.
-struct NetworkLibrary: View {
+struct ProviderFolder: View {
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.dismiss) private var dismiss
   @AppStorage("networkFolder") private var bookmark = ""

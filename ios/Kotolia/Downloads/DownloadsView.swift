@@ -97,7 +97,7 @@ private struct DownloadRow: View {
     if let session = store.transfers.first(where: { $0.key == task.identifier }) {
       ActiveDownload(session: session)
     } else {
-      let source = try? webURL(task.s("url"))
+      let source = try? PlaybackDownload.mediaURL(task.s("url"))
       DownloadLine(title: task.s("title"), status: task.s("status") == "failed" ? AppLanguage.text("Download failed") : AppLanguage.text("Paused"),
         bytes: task.n("downloaded_bytes"), total: task.n("total_bytes"),
         segments: task.n("completed_segments"), count: task.n("total_segments"),
