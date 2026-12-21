@@ -247,6 +247,15 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun select(source: RowData) {
+        // Hand the same timeline to native playback without cancelling an inline caption task.
+        if (webCaptionSource.isNotEmpty() && source.s("webCaptionSource").isEmpty() &&
+            source.s("id") == id && !webLive && !source.optBoolean("browserMedia")) {
+            selected = JSONObject(selected.toString()).put("position", playbackMs).apply {
+                remove("webCaptionSource")
+                if (source.s("preview").isNotEmpty()) put("preview", source.s("preview"))
+            }
+            return
+        }
         if (id.isNotEmpty() && id != source.s("id")) {
             if (listening || following) cancel()
             releasePlaybackDownload()

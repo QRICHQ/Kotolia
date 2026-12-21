@@ -22,6 +22,11 @@ internal fun captionStatus(store: LibraryStore, compact: Boolean = false): Strin
         if (failure != null) return if (failure.failed > 0)
             stringResource(R.string.cloud_failed, failure.failed, failure.pending)
             else stringResource(R.string.cloud_interrupted)
+        if (view.optBoolean("watch") && view.optLong("plannedMs") > 0) {
+            val coverage = stringResource(R.string.video_coverage, clock(view.optLong("recognizedMs")), clock(view.optLong("plannedMs")))
+            return if (required > 0 && view.s("translation").isNotEmpty())
+                coverage + "\n" + stringResource(R.string.translated_count, translated, required) else coverage
+        }
         return if (required > 0 && view.s("translation").isNotEmpty())
             stringResource(R.string.translated_count, translated, required) else ""
     }

@@ -490,14 +490,14 @@ def run(root, real=False):
         args = dict(run=track['run'], model='hy-mt3-1.8b-q4_k_m', **media)
         assert not next(v for v in bilingual['versions'] if v['id']==bilingual['translation'])['metal']
         assert call('translate', translationBackend='cpu', **args)['translation'] == bilingual['translation']
-        # The host build deliberately has no accelerator. A GPU request must
-        # complete via CPU, keep its own version and reuse it on the next call.
-        fallback = call('translate', translationBackend='vulkan', **args)
+        # A hardware change alone must preserve the selected translation.
+        assert call('translate', translationBackend='vulkan', **args)['translation'] == bilingual['translation']
+        fallback = call('translate', translationBackend='vulkan', mode='all', **args)
         version = next(v for v in fallback['versions'] if v['id'] == fallback['translation'])
         assert version['cpuFallback'] and version['requestedBackend'] == 'vulkan'
         assert fallback['translation'] != bilingual['translation']
         assert all(row['translation'] for row in fallback['rows'])
-        assert call('translate', translationBackend='vulkan', **args)['translation'] == fallback['translation']
+        assert call('translate', translationBackend='opencl', translation=fallback['translation'], **args)['translation'] == fallback['translation']
         preset = state['faithfulPrompt']
         custom = call('translate', translationPrompt=preset, **args)
         assert all(row['translation'] for row in custom['rows'])

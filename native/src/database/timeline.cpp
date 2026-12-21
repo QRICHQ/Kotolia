@@ -70,6 +70,8 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
                       {tr, tr, run});
     // Keep silence inside completed recognition windows. Older runs and imported
     // captions have cue timing only. Never bridge unprocessed gaps after a seek.
+    J recognized = J::array();
+    int64_t recognizedMs = 0, plannedMs = 0;
     std::vector<std::pair<int64_t, int64_t>> spans;
     if (current.value("watch", 0) &&
         !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_vod_plans'").empty()) {
@@ -77,11 +79,15 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
         if (!plan.empty()) {
             auto ends = J::parse(str(plan[0], "ends"), nullptr, false);
             auto completed = query("SELECT start_ms FROM native_vod_windows WHERE run_id=? ORDER BY start_ms", {run});
+            if (ends.is_array() && !ends.empty() && ends.back().is_number_integer())
+                plannedMs = ends.back().get<int64_t>();
             size_t index = 0;
             int64_t start = 0;
             for (const auto &end : ends) {
                 if (index == completed.size() || !end.is_number_integer() || end <= start) break;
                 if (completed[index]["start_ms"] == start) {
+                    recognized.push_back({{"anchor", start}, {"end", end}});
+                    recognizedMs += end.get<int64_t>() - start;
                     spans.emplace_back(start, end.get<int64_t>());
                     ++index;
                 }
@@ -132,6 +138,8 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
             {"run", run},
             {"translation", tr},
             {"offset", current.value("offset", 0)},
+            {"recognizedWindows", unfinished ? std::move(recognized) : J::array()},
+            {"recognizedMs", recognizedMs}, {"plannedMs", plannedMs},
             {"captionRanges", std::move(captionRanges)},
             {"rows", rows}};
 }

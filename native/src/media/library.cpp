@@ -118,9 +118,10 @@ J Command::media_command() {
                                  ? hash_text(page + "\n" + video) : string{};
         if (previous.empty() && !pageKey.empty()) {
             previous = sql("SELECT m.id FROM native_viewing v JOIN media_assets m ON v.media_id=m.id "
-                           "WHERE page_key=? AND m.source_type='online_stream'", {pageKey});
+                           "WHERE page_key=? AND m.source_type IN ('online_stream','downloaded')", {pageKey});
             if (!previous.empty())
-                sql("UPDATE media_assets SET source_url=? WHERE id=?", {url, previous[0]["id"]});
+                sql("UPDATE media_assets SET source_url=? WHERE id=? AND source_type='online_stream'",
+                    {url, previous[0]["id"]});
         }
         string digest;
         if (!online && previous.empty() && path.rfind("media/", 0) == 0 &&
@@ -144,9 +145,12 @@ J Command::media_command() {
             }
             // Keep the existing timeline, playback position and favorite on offline conversion.
             if (web(url)) {
+                // A browser refresh may already have rotated the source URL while
+                // this transfer is finishing. Prefer its original online row.
+                const auto owner = q.value("preview", false) ? str(q, "streamId") : string{};
                 auto stream = sql(
-                    "SELECT id FROM media_assets WHERE source_url=? AND source_type='online_stream' LIMIT 1",
-                    {url});
+                    "SELECT id FROM media_assets WHERE (id=? OR source_url=?) AND source_type='online_stream' "
+                    "ORDER BY (id=?) DESC LIMIT 1", {owner, url, owner});
                 if (!stream.empty()) {
                     id = stream[0]["id"];
                     db.exec("BEGIN IMMEDIATE");

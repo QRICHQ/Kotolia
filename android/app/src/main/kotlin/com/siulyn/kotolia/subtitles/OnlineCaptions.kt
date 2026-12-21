@@ -3,6 +3,7 @@ package com.siulyn.kotolia.subtitles
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.AudioCore
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
@@ -116,6 +117,7 @@ internal fun LibraryStore.listen(
     val model = modelId("asr")
     val vad = modelId("vad")
     val resumeRun = if (!fresh && studio.optBoolean("watch")) studio.s("run") else ""
+    val prior = if (resumeRun.isEmpty()) emptyList() else studio.list("recognizedWindows")
     val edition = if (fresh) UUID.randomUUID().toString() else studio.s("edition")
     val detectOverlap = split && playbackDuration > 0
     val useCloud = bilingual && cloud.enabled
@@ -136,7 +138,7 @@ internal fun LibraryStore.listen(
         val segmentKey = SegmentKey()
         suspend fun playlist(): RowData {
             repeat(4) {
-                transfer(base.toString(), manifest, limit = 8L * 1024 * 1024)
+                transfer(base.toString(), manifest, limit = 8L * 1024 * 1024, responseUrl = { base = it })
                 val plan =
                     request(
                         "playlist",
@@ -285,15 +287,20 @@ internal fun LibraryStore.listen(
                     return
                 }
                 val pending = windows.toMutableList()
-                val finished = mutableListOf<RowData>()
+                // A recognized window may still have untranslated lines. Keep it in the
+                // work list until the core confirms both stages for the selected version.
+                val anchors = prior.associate { it.getLong("anchor") to it.getLong("end") }
+                val finished = windows.filter {
+                    anchors[it.getLong("anchor")] == it.getLong("end")
+                }.associateBy { it.getLong("anchor") }.toMutableMap()
                 val duration = windows.maxOf { it.getLong("end") }
-                captions.coverage = WindowCoverage(0, duration, 0)
+                captions.coverage = WindowCoverage.from(finished.values, duration, 0)
                 while (pending.isNotEmpty()) {
                     currentCoroutineContext().ensureActive()
                     if (!local) playbackTraffic.yieldToPlayer()
                     val next = pending.indexOfFirst { it.optLong("end") > playbackMs }.coerceAtLeast(0)
                     val window = pending[next]
-                    val token = UUID.randomUUID().toString()
+                    var token = UUID.randomUUID().toString()
                     var interrupted = false
                     onWindowSeek = { ms ->
                         if (ms !in window.getLong("anchor") until window.getLong("end")) {
@@ -306,20 +313,31 @@ internal fun LibraryStore.listen(
                     }
                     if (following != null) onWindowReady = { end ->
                         if (end == window.getLong("end")) {
-                            captions.coverage = WindowCoverage.from(finished + window, duration, end)
+                            captions.coverage = WindowCoverage.from(finished.values + window, duration, end)
                             onWindowReady = null
                         }
                     }
                     try {
-                        process(window, token, following?.getLong("end") ?: 0L)
-                        finished += pending.removeAt(next)
+                        try {
+                            process(window, token, following?.getLong("end") ?: 0L)
+                        } catch (error: Exception) {
+                            val retryable = (error as? CoreFailure)?.code == "audio_decode_failed" ||
+                                error is java.net.SocketTimeoutException
+                            if (local || interrupted || !retryable) throw error
+                            // Retry only this VOD window with a fresh decoder, never restart the timeline.
+                            delay(350)
+                            if (interrupted) throw error
+                            token = UUID.randomUUID().toString()
+                            process(window, token)
+                        }
+                        finished[window.getLong("anchor")] = pending.removeAt(next)
                         if (cached.isNotEmpty()) {
                             pending.removeAll {
-                                if (it.getLong("anchor") in cached) { finished += it; true } else false
+                                if (it.getLong("anchor") in cached) { finished[it.getLong("anchor")] = it; true } else false
                             }
                             cached.clear()
                         }
-                        captions.coverage = WindowCoverage.from(finished, duration, window.getLong("end"))
+                        captions.coverage = WindowCoverage.from(finished.values, duration, window.getLong("end"))
                         publish()
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive()

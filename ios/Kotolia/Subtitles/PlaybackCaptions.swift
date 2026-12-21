@@ -44,7 +44,8 @@ final class PlaybackCaptions {
 extension LibraryStore {
   private var playbackTask: String? {
     PlaybackCaptions.openingTask(webLive: webLive, webRequest: !webCaptionSource.isEmpty,
-      action: studio.s("playbackAction"), translate: studio.n("needsTranslation") == 1 && canAutoTranslate)
+      action: studio.s("playbackAction"), translate: studio.n("watch") == 0 && studio.n("translationPaused") == 0 &&
+        studio.n("needsTranslation") == 1 && canAutoTranslate)
   }
 
   func followPlayback(_ mediaID: String, playing: Bool) {

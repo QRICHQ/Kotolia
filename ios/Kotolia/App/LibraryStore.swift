@@ -199,6 +199,14 @@ final class LibraryStore: ObservableObject {
     }
   }
   func select(_ source: Record, original: OriginalVideo? = nil) {
+    if !webCaptionSource.isEmpty, source.s("webCaptionSource").isEmpty, source.identifier == id,
+       !webLive, selected?.n("browserMedia") != 1 {
+      selected?["position"] = playbackMs
+      selected?.removeValue(forKey: "webCaptionSource")
+      if !source.s("preview").isEmpty { selected?["preview"] = source.s("preview") }
+      browser?.suspendForPlayer()
+      return
+    }
     let switching = selected != nil && source.identifier != id
     if cloudSession != nil || (switching && (listening || following)) { cancel() }
     if switching { releasePlaybackDownload() }

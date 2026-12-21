@@ -203,6 +203,11 @@ struct StudioBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       primary
+      if !store.captionActive && studio.n("watch") == 1 && studio.n("plannedMs") > 0 {
+        Text(AppLanguage.text("Resume transcription") + " · " + timeLabel(studio.n("recognizedMs")) +
+             " / " + timeLabel(studio.n("plannedMs")))
+          .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+      }
       if !media.s("preview").isEmpty && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100 {
         Text(String(format: AppLanguage.text("Video download · %@%%"), String(store.downloadPercent)))
           .font(.caption.monospacedDigit()).foregroundStyle(.secondary)

@@ -72,7 +72,8 @@ internal class PlaybackCaptions {
 
     private fun LibraryStore.playbackTask() = openingTask(
         webLive, webCaptionSource.isNotEmpty(), studio.s("playbackAction"),
-        studio.optBoolean("needsTranslation") && autoTranslateCurrent,
+        !studio.optBoolean("watch") && !studio.optBoolean("translationPaused") &&
+            studio.optBoolean("needsTranslation") && autoTranslateCurrent,
     )
 
     private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {

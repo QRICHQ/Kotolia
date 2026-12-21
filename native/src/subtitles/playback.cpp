@@ -38,10 +38,11 @@ J resume_plan(Database &db, const J &q) {
     if (rows.empty()) return J::object();
     auto ends = J::parse(str(rows[0], "ends"), nullptr, false);
     auto config = J::parse(str(rows[0], "engine_config_json"), nullptr, false);
-    // A loopback preview rewrites playlist URLs and drops remote validators.
-    // Match the selected stream only across that boundary, with identical timing.
+    // Signed HLS segment URLs can change on each visit. Require the same media
+    // row and every timestamp. Direct byte-range files also need their validator
+    // unless the loopback cache replaced it.
     if (q.contains("windowEnds")) {
-        if ((!q.value("preview", false) && rows[0]["preview"] == 0) ||
+        if ((rows[0]["bytes"] != 0 && !q.value("preview", false) && rows[0]["preview"] == 0) ||
             rows[0]["bytes"] != q.value("rangeLength", 0LL) || ends != q["windowEnds"] ||
             !config.is_object() || config.value("watch", true)) return J::object();
         return {{"fingerprint", config.at("vod1")}};
@@ -58,7 +59,11 @@ J resume_plan(Database &db, const J &q) {
         windows.push_back({{"anchor", start}, {"end", end}});
         start = end.get<int64_t>();
     }
-    if (std::abs(start - duration) > 1000) return J::object();
+    // The muxed end may differ from EXTINF sums. Only allow bounded tail
+    // drift for long HLS streams or previews of the same library row. Keep every anchor.
+    const auto tolerance = rows[0]["preview"] == 1 || rows[0]["bytes"] == 0
+        ? std::clamp<int64_t>(start / 1000, 1000, 3000) : 1000;
+    if (std::abs(start - duration) > tolerance) return J::object();
     windows.back()["end"] = duration;
     return {{"windows", windows}, {"fingerprint", config.at("vod1")}, {"fromStream", true}};
 }
@@ -147,18 +152,15 @@ J CaptionTask::playback() {
         if (!llm.empty() && q.value("explicit", false)) resume_translation(db, run);
         if (!llm.empty() && translation_paused(db, run)) llm.clear();
         if (!llm.empty()) {
-            auto existing = sql("SELECT id FROM translation_runs WHERE transcription_run_id=? AND "
-                                "llm_model_id=? AND llm_model_revision=? AND prompt_style=? AND "
-                                "target_lang=? AND prompt_version IN (?,?) ORDER BY "
-                                "(id=(SELECT translated FROM native_progress WHERE media_id=?)) DESC,rowid DESC LIMIT 1",
-                                {run, llm, model(llm)["revision"], style, target, version, version + ":fallback", id});
-            if (existing.empty()) {
+            auto selection = sql("SELECT translated FROM native_progress WHERE media_id=?", {id});
+            tr = compatible_translation(db, run, llm, model(llm).at("revision"), style, target, version,
+                                        selection.empty() ? "" : str(selection[0], "translated"));
+            if (tr.empty()) {
                 tr = db.uuid();
                 sql("INSERT INTO translation_runs(id,transcription_run_id,llm_model_id,llm_model_revision,"
                     "target_lang,prompt_style,prompt_version,status) VALUES(?,?,?,?,?,?,?,'partial')",
                     {tr, run, llm, model(llm)["revision"], target, style, version});
-            } else
-                tr = str(existing[0], "id");
+            }
         }
         db.choose(id, run, tr);
         db.exec("COMMIT");
@@ -233,6 +235,7 @@ J CaptionTask::playback() {
             // Thread creation failed. The next watch request will read this window.
         }
     };
+    int written = 0;
     auto listen = [&](Translator translator) {
         auto persist = [&](const J &row) {
             auto prior =
@@ -285,6 +288,7 @@ J CaptionTask::playback() {
                     "translated_utterances(translation_run_id,utterance_id,translated_text) "
                     "VALUES(?,?,?)",
                     {tr, uid, result});
+                ++written;
                 job.firstTranslation = true;
             }
         };
@@ -353,7 +357,7 @@ J CaptionTask::playback() {
         auto count = sql("SELECT count(*) AS n FROM native_vod_windows WHERE run_id=?", {run});
         if (count[0]["n"] < windows) {
             db.exec("COMMIT");
-            return {{"cached", false}};
+            return {{"cached", false}, {"translationsWritten", written}};
         }
     } else
         require(seq > 0, "No speech detected", "no_speech");
@@ -365,7 +369,7 @@ J CaptionTask::playback() {
             {tr, tr, run});
     if (vod) {
         db.exec("COMMIT");
-        return {{"cached", false}};
+        return {{"cached", false}, {"translationsWritten", written}};
     }
     return db.timeline(id, "", "", target);
 }

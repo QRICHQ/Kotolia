@@ -90,6 +90,7 @@ extension LibraryStore {
     else { return }
     let key = id
     let resumeRun = !fresh && studio.n("watch") == 1 ? studio.s("run") : ""
+    let prior = resumeRun.isEmpty ? [] : studio.list("recognizedWindows")
     let priorLanguage = studio.s("watchLanguage")
     let model = modelID("asr")
     let vad = modelID("vad")
@@ -163,8 +164,13 @@ extension LibraryStore {
       listening = true
       busy = local ? AppLanguage.text("Generating bilingual subtitles…") : AppLanguage.text("Transcribing online audio…")
       let windows = first?.list("windows") ?? []
+      let anchors = Dictionary(uniqueKeysWithValues: prior.map { ($0.n("anchor"), $0.n("end")) })
+      var completed = Set(windows.compactMap { window -> Int? in
+        let anchor = window.n("anchor")
+        return anchors[anchor] == window.n("end") ? anchor : nil
+      })
       captionProgress = CaptionProgress(
-        phase: "recognize", coverage: windows.isEmpty ? nil : WindowCoverage(windows: windows),
+        phase: "recognize", coverage: windows.isEmpty ? nil : WindowCoverage(windows: windows, completed: completed),
         streaming: true)
       let live = first.map { $0.n("live") == 1 } ?? (capture != nil || ext == "flv")
       var cached = Set<Int>()
@@ -279,7 +285,6 @@ extension LibraryStore {
         await confirmCloudWindow(key)
       } else {
         var pending = windows
-        var completed = Set<Int>()
         while !pending.isEmpty {
           try Task.checkCancellation()
           if !local { try await playbackTraffic.yieldToPlayer() }
@@ -309,7 +314,23 @@ extension LibraryStore {
             onWindowReady = nil
           }
           do {
-            try await process(window, token, nextWindowEnd: nextEnd)
+            do {
+              try await process(window, token, nextWindowEnd: nextEnd)
+            } catch {
+              let retryable = (error as? CoreFailure)?.code == "audio_decode_failed" ||
+                (error as? URLError)?.code == .timedOut
+              guard !local, !interrupted, retryable else { throw error }
+              try await Task.sleep(for: .milliseconds(350))
+              guard !interrupted else { throw error }
+              let retry = UUID().uuidString
+              onWindowSeek = { ms in
+                if ms < window.n("anchor") || ms >= window.n("end") {
+                  interrupted = true
+                  Task { _ = try? await Core.call("interruptWindow", ["session": retry]) }
+                }
+              }
+              try await process(window, retry)
+            }
             await confirmCloudWindow(key)
             pending.remove(at: next)
             if !cached.isEmpty { pending.removeAll { cached.contains($0.n("anchor")) } }

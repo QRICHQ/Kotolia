@@ -137,6 +137,9 @@ void Trace::finish(const J &result) const noexcept try {
     auto ms = duration_cast<milliseconds>(Clock::now() - start).count();
     string details;
     if (result.contains("cached") && result["cached"].is_boolean()) details += " cached=" + result["cached"].dump();
+    if ((operation == "listen" || operation == "watch") && result.contains("translationsWritten") &&
+        result["translationsWritten"].is_number_integer())
+        details += " translationsWritten=" + result["translationsWritten"].dump();
     for (auto key : {"rows", "windows", "parts"})
         if (result.contains(key) && result[key].is_array())
             details += string(" ") + key + "=" + std::to_string(result[key].size());
