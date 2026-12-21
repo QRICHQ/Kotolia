@@ -48,6 +48,8 @@ Found an interview with no subtitles? **Kotolia** can transcribe and translate i
 
 Download speech recognition and translation models in Settings, then tap **+** in the library to import a video. In local mode you can caption a private recording, a lecture or a downloaded episode with the network turned off.
 
+Open **Library → + → Media servers & NAS** to connect to SMB 2/3, WebDAV, SFTP, NFSv3, DLNA / UPnP, Jellyfin, Emby or Plex. Use a token for Plex and verify the host fingerprint on the first SFTP connection. If discovery misses a DLNA server, enter its device description URL. Direct playback requires a compatible media format and HTTP servers must support byte ranges.
+
 - **Already have subtitles?** Kotolia looks for embedded text tracks first. Automatic translation skips tracks explicitly marked as being in your target language.
 - **Starting halfway through?** Speech recognition and translation can run together. Seek to minute 40 and Kotolia prioritizes nearby dialogue before filling earlier gaps.
 - **Two people talking at once?** Enable two-speaker detection to try separating overlapping speech. You can stop and resume later without losing completed lines.
@@ -120,7 +122,7 @@ For example, `media.js` finds subtitle tracks and the [Android](android/app/src/
 
 ## 🛠️ Build from source
 
-On macOS, install Python 3, CMake 3.22+, Make, Bash, curl, shasum and Xcode Command Line Tools. The first build downloads [native dependencies](native/scripts/deps.py) and [FFmpeg source](native/scripts/ffmpeg.lock).
+On macOS, install Python 3, Go 1.26.4+, CMake 3.22+, Make, Bash, curl, shasum and Xcode Command Line Tools. The first build downloads [native dependencies](native/scripts/deps.py) and [FFmpeg source](native/scripts/ffmpeg.lock).
 
 | Target | Additional requirements | Run from the repository root |
 | --- | --- | --- |

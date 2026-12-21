@@ -48,6 +48,8 @@
 
 在「设置 → 模型与服务」下载语音识别和翻译模型，再到「媒体库」点 **＋** 导入视频。用本地模式看私人录像、课堂录屏或下载好的节目，**即使开着飞行模式，也能生成双语字幕**。
 
+从「媒体库 → ＋ → 媒体服务器与 NAS」连接 SMB 2/3、WebDAV、SFTP、NFSv3、DLNA / UPnP、Jellyfin、Emby 或 Plex。Plex 使用令牌，SFTP 首次连接需核对主机指纹。找不到 DLNA 设备时可手动输入设备描述地址。直接播放需要设备支持对应格式，HTTP 服务还需支持分段读取。
+
 - **有字幕，直接用。** 优先读取可用的内封文字字幕。开启自动翻译后，已标明是目标语言的字幕会跳过翻译。
 - **没字幕，从正在看的地方开始。** 识别和翻译可以同时进行。拖到第 40 分钟，Kotolia 会先处理附近的对白，再回头补齐前面的部分。
 - **两个人同时说话？** 可按需开启双人区分，尝试分离重叠片段。中途停止会保留已生成的字幕，下次可以接着做。
@@ -120,7 +122,7 @@
 
 ## 🛠️ 从源码构建
 
-在 macOS 上准备 Python 3、CMake 3.22+、Make、Bash、curl、shasum 和 Xcode 命令行工具。首次构建会联网下载[原生依赖](native/scripts/deps.py)和 [FFmpeg 源码](native/scripts/ffmpeg.lock)。
+在 macOS 上准备 Python 3、Go 1.26.4+、CMake 3.22+、Make、Bash、curl、shasum 和 Xcode 命令行工具。首次构建会联网下载[原生依赖](native/scripts/deps.py)和 [FFmpeg 源码](native/scripts/ffmpeg.lock)。
 
 | 目标 | 额外依赖 | 在仓库根目录执行 |
 | --- | --- | --- |
