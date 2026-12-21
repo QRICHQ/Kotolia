@@ -31,8 +31,8 @@ internal fun PlayerControls(
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize().testTag("player.controls")) {
             val full = options.fullscreen
-            val showSpeed = maxWidth >= 340.dp
-            val showSkip = maxWidth >= 480.dp
+            val showSpeed = maxWidth >= 280.dp
+            val showSkip = session.seekable && maxWidth >= 176.dp
             val small = maxWidth < 440.dp
             val canRotate = full && options.rotationAvailable && maxWidth >= 200.dp
             val roomForCaptions = maxWidth >= if (canRotate) 248.dp else 200.dp
@@ -86,37 +86,33 @@ internal fun PlayerControls(
                 status, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 48.dp, end = 12.dp),
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (!playing && maxWidth >= 264.dp && maxHeight >= 160.dp) {
-                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (session.seekable) FilledIconButton({ seek(session.position - 10000) },
-                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
-                        Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
-                    }
-                    FilledIconButton(togglePlay, Modifier.size(56.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
-                        Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play), Modifier.size(32.dp))
-                    }
-                    if (session.seekable) FilledIconButton({ seek(session.position + 10000) },
-                        colors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)) {
-                        Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
-                    }
+            val transportColors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)
+            Row(
+                Modifier.align(Alignment.Center),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showSkip) FilledIconButton({ seek(session.position - 10000) }, colors = transportColors) {
+                    Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
+                }
+                FilledIconButton(
+                    togglePlay, Modifier.size(if (maxHeight >= 160.dp) 56.dp else 48.dp).testTag("player.play"),
+                    colors = transportColors,
+                ) {
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        stringResource(if (playing) R.string.pause else R.string.play),
+                        Modifier.size(32.dp),
+                    )
+                }
+                if (showSkip) FilledIconButton({ seek(session.position + 10000) }, colors = transportColors) {
+                    Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
                 }
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showSkip && session.seekable) IconButton({ seek(session.position - 10000) }) {
-                    Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
-                }
-                IconButton(togglePlay, Modifier.testTag("player.play")) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(30.dp))
-                }
-                if (showSkip && session.seekable) IconButton({ seek(session.position + 10000) }) {
-                    Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
-                }
                 PlaybackTimeline(
                     position = session.position, duration = session.player.duration.coerceAtLeast(0L),
                     seekable = session.seekable, durationVisible = true,
