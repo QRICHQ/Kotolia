@@ -114,8 +114,13 @@ final class LibraryStore: ObservableObject {
   @Published private(set) var stopping = false
   let playbackTraffic = PlaybackTraffic()
   @Published var streamCache: PlaybackDownload?
-  @Published var saving: PlaybackDownload?
-  @Published var downloadPercent = 0
+  @Published var transfers = [PlaybackDownload]()
+  var saving: PlaybackDownload? { transfers.first { $0.source.absoluteString == selected?.s("url") } }
+  var downloadPercent: Int { saving?.percent ?? 0 }
+  var canDownload: Bool {
+    let limit = max(1, min(3, UserDefaults.standard.integer(forKey: "videoLimit")))
+    return transfers.filter { !$0.completed }.count < limit
+  }
   @Published var progress: Double = 0
   @Published var seriesArtwork = Set<String>()
   var checkedSeriesArtwork = false

@@ -4,7 +4,7 @@ struct ActiveTasks: View {
   @EnvironmentObject private var store: LibraryStore
 
   var body: some View {
-    if !store.busy.isEmpty || store.saving?.completed == false {
+    if !store.busy.isEmpty || store.transfers.contains(where: { !$0.completed }) {
       Section("Task progress") {
         if !store.busy.isEmpty {
           if let pack = store.packDownload, !pack.paused {
@@ -21,8 +21,8 @@ struct ActiveTasks: View {
             }
           }
         }
-        if let video = store.saving, !video.completed {
-          VideoTask(video: video, percent: store.downloadPercent)
+        ForEach(store.transfers.filter { !$0.completed }, id: \.key) { video in
+          VideoTask(video: video)
         }
       }
     }
@@ -31,7 +31,7 @@ struct ActiveTasks: View {
 
 private struct VideoTask: View {
   @ObservedObject var video: PlaybackDownload
-  let percent: Int
+  var percent: Int { video.percent }
 
   var body: some View {
     HStack {

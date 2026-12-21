@@ -170,7 +170,7 @@ struct BrowserVideos: View {
   }
 
   @ViewBuilder private func videoActions(_ video: URL) -> some View {
-    let downloading = store.saving?.source == video
+    let downloading = store.transfers.contains { $0.source == video }
     Group {
       if video.pathExtension.lowercased() != "flv" {
         Button {

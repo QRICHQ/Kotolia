@@ -58,6 +58,10 @@ def run():
             call('previewClose')
             # A late seek overtakes background work. A busy tail is not a completed merge.
             parallel_plan=call('playlist',content='#EXTM3U\n'+''.join(f'#EXTINF:2,\n{i}.ts\n' for i in range(6))+'#EXT-X-ENDLIST\n')
+            for limit, expected in [(0, 1), (1, 1), (4, 4), (99, 6)]:
+                call('previewOpen', plan=parallel_plan)
+                assert call('previewNext', parallel=True, connections=limit)['jobs'] == list(range(expected))
+                call('previewClose')
             url=call('previewOpen',plan=parallel_plan)['url']
             assert call('previewNext',parallel=True)['jobs']==[0,1,2]
             waiting=pool.submit(read,url.replace('index.m3u8','p5.ts'))

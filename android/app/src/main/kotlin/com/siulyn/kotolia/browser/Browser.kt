@@ -357,7 +357,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         }
     }
     if (showVideo) WebVideoDialog(
-        media, web, title, store.saving?.source,
+        media, web, title, store.transfers.map { it.source }.toSet(),
         open = { link, play ->
             showVideo = false
             media.open(web, link, title, play)

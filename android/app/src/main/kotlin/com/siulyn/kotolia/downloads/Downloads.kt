@@ -39,6 +39,20 @@ internal fun Downloads(store: LibraryStore) {
     val finished = store.media.filter { it.s("kind") == "downloaded" }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Group {
+                Column(Modifier.padding(horizontal = 14.dp)) {
+                    DownloadLimit(R.string.video_limit, store.videoLimit, 3) {
+                        store.videoLimit = it
+                        store.prefs.edit().putInt("videoLimit", it).apply()
+                    }
+                    DownloadLimit(R.string.segment_limit, store.segmentLimit, 6) {
+                        store.segmentLimit = it
+                        store.prefs.edit().putInt("segmentLimit", it).apply()
+                    }
+                }
+            }
+        }
         if (tasks.isEmpty() && finished.isEmpty()) item {
             Text(stringResource(R.string.no_downloads),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -69,7 +83,7 @@ internal fun Downloads(store: LibraryStore) {
 @Composable
 private fun DownloadRow(store: LibraryStore, task: RowData) {
     val key = task.s("id")
-    val active = store.saving?.takeIf { it.key == key }
+    val active = store.transfers.find { it.key == key }
     val bytes = active?.bytes ?: task.optLong("downloaded_bytes")
     val total = active?.total ?: task.optLong("total_bytes")
     val done = active?.segments ?: task.optInt("completed_segments")
@@ -86,7 +100,7 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
         else -> stringResource(R.string.paused)
     }
     var removing by remember { mutableStateOf(false) }
-    val playable = if (active == null) store.saving == null else active.endpoint.isNotEmpty() && !active.finalizing
+    val playable = if (active == null) store.canDownload else active.endpoint.isNotEmpty() && !active.finalizing
     val detail = when {
         count > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.segment_count, count, done, count)
         total > 0 -> amount(bytes) + " / " + amount(total)
@@ -113,7 +127,7 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
             }
             if (active == null) {
                 TextButton({ store.downloadVideo(task.s("url"), task.s("title"), key = key) },
-                    enabled = store.saving == null, contentPadding = PaddingValues(4.dp),
+                    enabled = store.canDownload, contentPadding = PaddingValues(4.dp),
                     modifier = Modifier.widthIn(min = 48.dp)) { Text(stringResource(R.string.resume)) }
                 var options by remember { mutableStateOf(false) }
                 Box {
@@ -129,10 +143,30 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
         }
     }
     if (removing) Confirm(stringResource(R.string.confirm_remove_download), stringResource(R.string.clear_cached_data), stringResource(R.string.remove), { removing = false }) {
-        if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key && store.saving?.key != key) {
+        if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key && store.transfers.none { it.key == key }) {
             File(store.root, "incoming").listFiles()?.filter { it.name == key || it.name.startsWith("$key.") }
                 ?.forEach { it.deleteRecursively() }
             store.change("task", "id" to key, "url" to task.s("url"), "status" to "canceled")
+        }
+    }
+}
+
+@Composable
+private fun DownloadLimit(label: Int, value: Int, max: Int, change: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Box {
+            TextButton({ open = true }) {
+                Text(value.toString())
+                Icon(Icons.Rounded.ArrowDropDown, null)
+            }
+            DropdownMenu(open, { open = false }) {
+                for (number in 1..max) DropdownMenuItem({ Text(number.toString()) }, {
+                    change(number)
+                    open = false
+                })
+            }
         }
     }
 }

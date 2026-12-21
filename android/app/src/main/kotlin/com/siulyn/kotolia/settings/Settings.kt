@@ -157,8 +157,8 @@ private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (Se
             SettingsDivider()
             SettingsLink(SettingsPage.Browser, stringResource(R.string.browser_summary), selected, open)
             SettingsDivider()
-            val transferSummary = if (store.saving?.completed == false)
-                stringResource(R.string.download_speed_prefix) + store.downloadPercent + "%"
+            val transferSummary = if (store.transfers.any { !it.completed })
+                stringResource(R.string.download_speed_prefix) + store.transfers.first { !it.completed }.percent + "%"
             else stringResource(R.string.downloads_summary)
             SettingsLink(SettingsPage.Transfers, transferSummary, selected, open)
         }

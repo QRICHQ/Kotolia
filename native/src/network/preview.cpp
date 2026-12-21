@@ -255,7 +255,7 @@ struct Preview {
 
     // Reserve each piece once. Only saved VOD segments have independent staging
     // files. Direct ranges, live and playback-only sessions keep their old contract.
-    J advance(int done, bool save, bool parallel) {
+    J advance(int done, bool save, bool parallel, int connections) {
         std::lock_guard guard(lock);
         const auto completed = std::find(outstanding.begin(), outstanding.end(), done);
         require(done == -1 ? outstanding.empty() : completed != outstanding.end(), "Unexpected segment order");
@@ -293,7 +293,7 @@ struct Preview {
         }
         while (cursor < ready.size() && ready[cursor])
             ++cursor;
-        const size_t slots = parallel && !length && !temporary ? 3 : 1;
+        const size_t slots = parallel && !length && !temporary ? std::clamp(connections, 1, 6) : 1;
         std::vector<int> jobs;
         auto available = [&](int index) {
             return !ready[index] && std::find(outstanding.begin(), outstanding.end(), index) == outstanding.end();
@@ -467,7 +467,7 @@ J preview(const string &root, const J &q) {
     auto found = sessions.find(token);
     auto active = found == sessions.end() ? nullptr : found->second.get();
     if (q["op"] == "previewOpen") {
-        require(!active && sessions.size() < 3 &&
+        require(!active && sessions.size() < 6 &&
                 std::none_of(sessions.begin(), sessions.end(), [&](const auto &entry) {
                     return entry.second->base == root + "/incoming/" + str(q, "id");
                 }), "Finish the previous download and playback first.");
@@ -520,6 +520,7 @@ J preview(const string &root, const J &q) {
         std::unique_lock lock(session->lock);
         return session->live->next(q.value("done", -1), session->base, session->changed);
     }
-    return active->advance(q.value("done", -1), q.value("save", false), q.value("parallel", false));
+    return active->advance(q.value("done", -1), q.value("save", false), q.value("parallel", false),
+                           q.value("connections", 3));
 }
 } // namespace kt

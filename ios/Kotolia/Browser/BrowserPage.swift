@@ -293,7 +293,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       } ?? false
       let source = info.s("source")
       let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.studio.list("captionRanges") : nil } ?? []
-      let cached = store?.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
+      let cached = store?.transfers.first(where: { $0.source.absoluteString == source })?.downloaded ?? []
       args["ui"] = ["captionRanges": ranges, "downloaded": cached, "ticket": ticket, "controlKey": controlKey, "hold": args["holdSpeed"] ?? 3,
         "apple": true, "nativePinch": true, "rotationAvailable": rotationAvailable,
         "orientation": AppLanguage.text("Rotate screen"),
@@ -366,7 +366,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           store.note = AppLanguage.text("Saved to library")
         }
       }
-      if name == "download" && result.n("liveStream") == 0 && store?.saving?.source != video {
+      if name == "download" && result.n("liveStream") == 0 && store?.transfers.contains(where: { $0.source == video }) != true {
         openVideo(video, play: false)
       }
     }
@@ -378,9 +378,18 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     let at = activeVideo == video ? info.n("time") : 0
     let title = web.title ?? current.host ?? AppLanguage.text("Web video")
     if play { web.pauseAllMediaPlayback(completionHandler: nil) }
-    if !play {
+    if !play && activeVideo == video {
+      let page = current.absoluteString, videoKey = info.s("videoKey")
+      store.launch {
+        let id = try await Core.call("add", ["title": title, "url": video.absoluteString,
+          "playOnly": true, "page": page, "videoKey": videoKey]).identifier
+        if store.media.contains(where: { $0.identifier == id && $0.s("kind") == "downloaded" }) {
+          store.note = AppLanguage.text("Video already downloaded")
+        } else { store.downloadVideo(video, title: title, position: at, streamID: id) }
+      }
+    } else if !play {
       store.downloadVideo(video, title: title, position: at)
-    } else if let active = store.saving, active.source == video, !active.endpoint.isEmpty, !active.finalizing {
+    } else if let active = store.transfers.first(where: { $0.source == video }), !active.endpoint.isEmpty, !active.finalizing {
       store.downloadVideo(video, title: title, position: at, play: true)
     } else {
       store.watch(video, title, start: at, page: current.absoluteString, videoKey: activeVideo == video ? info.s("videoKey") : "",

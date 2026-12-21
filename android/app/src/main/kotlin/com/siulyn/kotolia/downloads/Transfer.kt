@@ -97,7 +97,6 @@ internal suspend fun LibraryStore.transfer(
                             if (file.name == video.key) {
                                 video.bytes = count
                                 video.total = total.coerceAtLeast(0)
-                                if (total > 0) downloadPercent = (count * 100 / total).toInt().coerceIn(0, 100)
                             }
                         }
                     }

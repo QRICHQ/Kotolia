@@ -78,8 +78,12 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         private set
     val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
     var streamCache by mutableStateOf<PlaybackDownload?>(null)
-    var saving by mutableStateOf<PlaybackDownload?>(null)
-    var downloadPercent by mutableIntStateOf(0)
+    val transfers = mutableStateListOf<PlaybackDownload>()
+    val saving get() = transfers.firstOrNull { it.source == selected?.s("url") }
+    val downloadPercent get() = saving?.percent ?: 0
+    var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 1).coerceIn(1, 3))
+    var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 3).coerceIn(1, 6))
+    val canDownload get() = transfers.count { !it.completed } < videoLimit
     private var inferring by mutableStateOf(false)
     val captions = CaptionProgress()
     val captionActive get() = busy.isNotEmpty() && translationMedia == id && id.isNotEmpty()

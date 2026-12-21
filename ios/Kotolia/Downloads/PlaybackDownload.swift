@@ -48,7 +48,12 @@ final class PlaybackDownload: ObservableObject {
   private(set) var windows: HLSWindows?
   var rangeValidator = ""
   var mergedVideo: URL?
-  var completed = false
+  @Published var completed = false
+  var percent: Int {
+    if completed { return 100 }
+    if count > 0 { return segments * 100 / count }
+    return total > 0 ? min(100, bytes * 100 / total) : 0
+  }
   var worker: Task<Void, Never>?
   var file: URL { Core.root.appending(path: "incoming/" + key) }
 
@@ -77,17 +82,25 @@ final class PlaybackDownload: ObservableObject {
   }
 
   func show(_ store: LibraryStore, start: Int = 0) async throws {
-    guard store.saving === self, !completed, !endpoint.isEmpty else { return }
-    let result = try await Core.call("add", ["url": source.absoluteString, "title": title, "playOnly": true])
-    mediaID = result.identifier
+    guard store.transfers.contains(where: { $0 === self }), !completed, !endpoint.isEmpty else { return }
+    if var selected = store.selected, selected.s("preview") == endpoint {
+      if !store.webCaptionSource.isEmpty {
+        selected.removeValue(forKey: "webCaptionSource")
+        store.select(selected)
+      }
+      return
+    }
+    if mediaID.isEmpty {
+      mediaID = try await Core.call("add", ["url": source.absoluteString, "title": title, "playOnly": true]).identifier
+    }
     try await store.reload()
     try Task.checkCancellation()
     guard var item = store.playableMedia.first(where: { $0.identifier == mediaID }) else { throw Problem(AppLanguage.text("Video not found")) }
     if item.s("kind") == "downloaded" { store.select(item); return }
-    guard store.saving === self else { return }
+    guard store.transfers.contains(where: { $0 === self }) else { return }
     if store.id == mediaID {
       item["position"] = store.playbackMs
-      if store.captionActive { store.cancel() }
+      if store.captionActive && store.webCaptionSource.isEmpty { store.cancel() }
     } else if start > 0 { item["position"] = start }
     else if position > 0 && item.n("position") == 0 { item["position"] = position }
     item["preview"] = endpoint
@@ -102,7 +115,9 @@ final class PlaybackDownload: ObservableObject {
         try await registerSave()
         self.registerSave = nil
       }
-      let plan = try await Core.call("previewNext", ["token": token, "done": finished, "save": promoted, "wait": onDemand, "parallel": parallel])
+      let connections = UserDefaults.standard.integer(forKey: "segmentLimit")
+      let plan = try await Core.call("previewNext", ["token": token, "done": finished, "save": promoted, "wait": onDemand, "parallel": parallel,
+        "connections": connections == 0 ? 3 : connections])
       if plan["downloaded"] != nil { downloaded = plan.list("downloaded") }
       if plan.n("idle") == 0 { return plan }
       finished = -1
@@ -148,7 +163,6 @@ final class PlaybackDownload: ObservableObject {
     defer { try? FileManager.default.removeItem(at: chunk) }
     while plan.n("index") >= 0 {
       bytes = plan.n("cached")
-      if store.saving === self { store.downloadPercent = bytes * 100 / length }
       let index = plan.n("index")
       let from = index * 1048576, count = min(1048576, length - from)
       try await store.playbackTraffic.yieldToPlayer(download: true)
@@ -161,7 +175,6 @@ final class PlaybackDownload: ObservableObject {
       plan = try await next(index)
     }
     bytes = length
-    store.downloadPercent = 100
   }
 }
 
@@ -170,7 +183,7 @@ extension LibraryStore {
   func prepareStream(_ item: inout Record) {
     guard item.s("kind") == "online_stream", item.n("webLive") == 0 || item.s("webCaptionSource").isEmpty,
           let source = try? webURL(item.s("url")), PlaybackDownload.supports(source) else { return }
-    if let session = [saving, streamCache].compactMap({ $0 }).first(where: {
+    if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
       $0.source.absoluteString == source.absoluteString && !$0.completed
     }) {
       if !session.endpoint.isEmpty { item["preview"] = session.endpoint }
@@ -188,23 +201,28 @@ extension LibraryStore {
     runTransfer(session)
   }
 
-  func releasePlaybackDownload() {
-    guard let session = saving, session.completed else { return }
+  func releasePlaybackDownload(_ finished: PlaybackDownload? = nil) {
+    guard let session = finished ?? saving, session.completed,
+          let index = transfers.firstIndex(where: { $0 === session }) else { return }
+    transfers.remove(at: index)
     launch {
       _ = try await Core.call("previewClose", ["token": session.token])
       self.cleanDownload(session.key)
-      UserDefaults.standard.removeObject(forKey: "finishedPreview")
-      if self.saving === session { self.saving = nil }
+      if UserDefaults.standard.string(forKey: "finishedPreview") == session.key {
+        UserDefaults.standard.removeObject(forKey: "finishedPreview")
+      }
     }
   }
 
-  func downloadVideo(_ source: URL, title: String, position: Int = 0, key: String = UUID().uuidString, play: Bool = false) {
-    if let session = saving {
+  func downloadVideo(_ source: URL, title: String, position: Int = 0, key: String = UUID().uuidString, play: Bool = false,
+                     streamID: String = "") {
+    if let session = transfers.first(where: { $0.source == source || (!streamID.isEmpty && $0.mediaID == streamID) }) {
       if play && session.source == source && !session.completed && !session.endpoint.isEmpty {
         launch { try await session.show(self, start: position) }
       } else { note = AppLanguage.text("Another video is downloading") }
       return
     }
+    guard canDownload else { note = AppLanguage.text("Download limit reached"); return }
     guard PlaybackDownload.supports(source) else { note = AppLanguage.text("This video can only be streamed"); return }
     if let item = media.first(where: { $0.s("kind") == "downloaded" && $0.s("url") == source.absoluteString }) {
       if play { select(item) } else { note = AppLanguage.text("Video already downloaded") }
@@ -215,18 +233,17 @@ extension LibraryStore {
     guard UUID(uuidString: key) != nil else { return }
     if let stream = streamCache, stream.source.absoluteString == source.absoluteString {
       guard !stream.live else { note = AppLanguage.text("This video can only be streamed"); return }
-      saving = stream
+      transfers.append(stream)
       streamCache = nil
       stream.promoted = true
-      downloadPercent = 0
       if !play { note = AppLanguage.text("Added to downloads") }
       else if !stream.endpoint.isEmpty { launch { try await stream.show(self, start: position) } }
       return
     }
     let session = PlaybackDownload(source, title, position, key, play)
+    session.mediaID = streamID
     if !play { note = AppLanguage.text("Added to downloads") }
-    saving = session
-    downloadPercent = 0
+    transfers.append(session)
     runTransfer(session)
   }
 
@@ -264,13 +281,14 @@ extension LibraryStore {
         session.finalizing = true
         let dest = Core.root.appending(path: path)
         try manager.moveItem(at: session.file, to: dest)
-        _ = try await Core.call("add", ["path":path, "url":source.absoluteString, "title":title, "preview":true])
+        _ = try await Core.call("add", ["path":path, "url":source.absoluteString, "title":title, "preview":true,
+                                        "streamId":session.mediaID])
         try await status("completed")
-        if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
         Diagnostics.event("download.completed")
         if hls && manager.fileExists(atPath: dest.path) { session.mergedVideo = dest }
         session.completed = true
-        if session.endpoint.isEmpty || selected?.s("preview") != session.endpoint { releasePlaybackDownload() }
+        if session.endpoint.isEmpty || selected?.s("preview") != session.endpoint { releasePlaybackDownload(session) }
+        else if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
         note = AppLanguage.text("Saved to library")
       } catch {
         if selected?.s("waitingForCache") == session.token { selected?.removeValue(forKey: "waitingForCache") }
@@ -294,7 +312,7 @@ extension LibraryStore {
         }
         Diagnostics.event(Task.isCancelled ? "download.paused" : "download.failed", code: (error as NSError).code)
         try? await status(Task.isCancelled ? "paused" : "failed")
-        saving = nil
+        transfers.removeAll { $0 === session }
         note = Task.isCancelled ? AppLanguage.text("Download paused") : failureMessage(error)
       }
       try? await reload()

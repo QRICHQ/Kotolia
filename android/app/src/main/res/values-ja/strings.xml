@@ -670,4 +670,7 @@
     <string name="video_original">元のソース</string>
     <string name="download_video">動画を保存</string>
     <string name="open_player">プレーヤーを開く</string>
+    <string name="video_limit">同時ダウンロード数</string>
+    <string name="segment_limit">動画ごとの HLS 同時取得数</string>
+    <string name="download_limit_reached">同時ダウンロード数の上限に達しました</string>
 </resources>

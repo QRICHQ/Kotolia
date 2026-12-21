@@ -23,6 +23,7 @@ test-core:
 	native/scripts/build.sh host
 	ctest --test-dir native/build/host/core --output-on-failure
 	python3 native/tests/check.py
+	python3 native/tests/preview.py
 	python3 native/tests/text_tracks.py
 	python3 native/tests/translation_actions.py
 	python3 native/tests/cloud_translation.py

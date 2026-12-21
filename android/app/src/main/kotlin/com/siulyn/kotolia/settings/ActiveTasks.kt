@@ -15,8 +15,8 @@ import com.siulyn.kotolia.subtitles.rememberStopCaptions
 /** Mirror ongoing work here, without drawing controls over unrelated screens. */
 @Composable
 internal fun ActiveTasks(store: LibraryStore) {
-    val video = store.saving?.takeUnless { it.completed }
-    if (store.busy.isEmpty() && video == null) return
+    val videos = store.transfers.filterNot { it.completed }
+    if (store.busy.isEmpty() && videos.isEmpty()) return
     Group {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.task_progress), style = MaterialTheme.typography.titleMedium)
@@ -28,9 +28,9 @@ internal fun ActiveTasks(store: LibraryStore) {
                 TaskRow(label, pack?.fraction?.toFloat() ?: store.progress, pack != null,
                     !store.stopping && pack?.verifying != true, rememberStopCaptions(store))
             }
-            if (video != null) {
-                TaskRow(stringResource(R.string.video_progress, store.downloadPercent),
-                    store.downloadPercent / 100f, true, !video.finalizing) { video.worker?.cancel() }
+            for (video in videos) {
+                TaskRow(stringResource(R.string.video_progress, video.percent),
+                    video.percent / 100f, true, !video.finalizing) { video.worker?.cancel() }
             }
         }
     }

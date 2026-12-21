@@ -7752,7 +7752,6 @@
         }
       }
     },
-
     "Speaker labels only": {
       "extractionState": "manual",
       "localizations": {
@@ -10559,7 +10558,6 @@
         }
       }
     },
-
     "Voice database tables use %@. Cleared space can be reused.": {
       "extractionState": "manual",
       "localizations": {
@@ -10997,7 +10995,6 @@
         }
       }
     },
-
     "On-device recognition and voice separation.": {
       "extractionState": "manual",
       "localizations": {
@@ -11021,7 +11018,6 @@
         }
       }
     },
-
     "Translation performance": {
       "extractionState": "manual",
       "localizations": {
@@ -11436,7 +11432,6 @@
         }
       }
     },
-
     "Voice matching data stays on this device.": {
       "extractionState": "manual",
       "localizations": {
@@ -12541,7 +12536,6 @@
         }
       }
     },
-
     "Separating voices": {
       "extractionState": "manual",
       "localizations": {
@@ -13393,7 +13387,6 @@
         }
       }
     },
-
     "Translation options": {
       "extractionState": "manual",
       "localizations": {
@@ -15851,6 +15844,75 @@
           "stringUnit": {
             "state": "translated",
             "value": "プレーヤーを開く"
+          }
+        }
+      }
+    },
+    "Simultaneous downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simultaneous downloads"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时下载的视频数"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時ダウンロード数"
+          }
+        }
+      }
+    },
+    "HLS segments per video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HLS segments per video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个视频的 HLS 分片并发数"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画ごとの HLS 同時取得数"
+          }
+        }
+      }
+    },
+    "Download limit reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download limit reached"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已达下载并发上限"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時ダウンロード数の上限に達しました"
           }
         }
       }

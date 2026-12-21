@@ -45,7 +45,7 @@ internal fun WebVideoDialog(
     media: WebMedia,
     web: WebView,
     title: String,
-    downloading: String?,
+    downloading: Set<String>,
     open: (link: String, play: Boolean) -> Unit,
     capture: () -> Unit,
     close: () -> Unit,
@@ -119,7 +119,7 @@ internal fun WebVideoDialog(
                                 listOfNotNull(meta?.s("quality"), meta?.s("title"), uri.host, uri.lastPathSegment).filter(String::isNotBlank).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
-                        VideoActions(link, downloading == link, open)
+                        VideoActions(link, link in downloading, open)
                     }
                 }
             }
@@ -146,7 +146,7 @@ private fun ResourceRow(label: Int, icon: ImageVector, count: Int = 0, expanded:
 
 @Composable
 private fun VideoCard(
-    source: String?, title: String, metadata: Map<String, JSONObject>, media: WebMedia, downloading: String?,
+    source: String?, title: String, metadata: Map<String, JSONObject>, media: WebMedia, downloading: Set<String>,
     open: (String, Boolean) -> Unit, artwork: (@Composable () -> Unit)? = null,
 ) {
     val meta = metadata[source]
@@ -193,7 +193,7 @@ private fun VideoCard(
                         }
                     }
                 }
-                VideoActions(selected, downloading == selected, open)
+                VideoActions(selected, selected in downloading, open)
             }
         }
     }

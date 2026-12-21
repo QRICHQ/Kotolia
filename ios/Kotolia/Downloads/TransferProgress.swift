@@ -13,7 +13,7 @@ extension LibraryStore {
       Task { @MainActor in
         guard let self else { return }
         if let video {
-          guard self.saving === video else { return }
+          guard self.transfers.contains(where: { $0 === video }) else { return }
           video.received += delta
           if file == video.file {
             video.bytes = bytes

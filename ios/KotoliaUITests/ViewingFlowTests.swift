@@ -250,6 +250,10 @@ final class ViewingFlowTests: XCTestCase {
     tap(app.buttons["Done"].firstMatch)
     tap(item("browser.more"))
     tap(app.buttons["Downloads"].firstMatch)
+    for label in ["Simultaneous downloads", "HLS segments per video"] {
+      let control = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+      XCTAssertTrue(control.waitForExistence(timeout: 5))
+    }
     tap(app.buttons["Done"].firstMatch)
     XCTAssertTrue(action.waitForExistence(timeout: 6))
     tap(action)

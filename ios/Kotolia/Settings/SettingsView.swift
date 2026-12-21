@@ -57,8 +57,8 @@ struct SettingsView: View {
   }
 
   private var downloadSummary: String {
-    if store.saving?.completed == false {
-      return String(format: AppLanguage.text("Downloading %@"), "\(store.downloadPercent)%")
+    if let first = store.transfers.first(where: { !$0.completed }) {
+      return String(format: AppLanguage.text("Downloading %@"), "\(first.percent)%")
     }
     return AppLanguage.text("Download tasks and saved videos")
   }

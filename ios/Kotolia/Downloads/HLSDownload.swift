@@ -1,4 +1,5 @@
 import CryptoKit
+import Combine
 import Foundation
 
 extension LibraryStore {
@@ -88,7 +89,7 @@ extension LibraryStore {
           try Task.checkCancellation()
           let order = try await preview.next(done, parallel: true)
           preview.segments = order.n("readyCount")
-          if saving === preview { downloadPercent = preview.segments * 100 / parts.count }
+          if saving === preview { objectWillChange.send() }
           for index in order["jobs"] as? [Int] ?? [] {
             let target = file.appendingPathExtension(String(index))
             let address = try webURL(parts[index].s("url"), relativeTo: base)

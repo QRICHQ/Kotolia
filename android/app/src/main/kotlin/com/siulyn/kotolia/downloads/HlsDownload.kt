@@ -100,13 +100,12 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 preview.begin(this@downloadHls, "plan" to plan)
                 val keys = mutableMapOf<String, File>()
                 coroutineScope {
-                    val finished = Channel<Int>(3)
+                    val finished = Channel<Int>(6)
                     var pending = 0
                     var done = -1
                     while (true) {
                         val order = preview.next(this@downloadHls, done, parallel = true)
                         preview.segments = order.getInt("readyCount")
-                        if (saving === preview) downloadPercent = preview.segments * 100 / parts.size
                         val jobs = order.getJSONArray("jobs")
                         repeat(jobs.length()) { slot ->
                             val index = jobs.getInt(slot)

@@ -670,4 +670,7 @@
     <string name="video_original">原始来源</string>
     <string name="download_video">下载视频</string>
     <string name="open_player">打开播放器</string>
+    <string name="video_limit">同时下载的视频数</string>
+    <string name="segment_limit">每个视频的 HLS 分片并发数</string>
+    <string name="download_limit_reached">已达下载并发上限</string>
 </resources>

@@ -5,18 +5,33 @@ private func amount(_ bytes: Int) -> String { bytes == 0 ? "0 B" : sizeLabel(byt
 struct DownloadsView: View {
   @EnvironmentObject var store: LibraryStore
   @State private var adding: Record?
+  @AppStorage("videoLimit") private var videoLimit = 1
+  @AppStorage("segmentLimit") private var segmentLimit = 3
+
+  private var limits: some View {
+    Section {
+      Picker("Simultaneous downloads", selection: $videoLimit) {
+        ForEach(1...3, id: \.self) { Text(String($0)) }
+      }
+      Picker("HLS segments per video", selection: $segmentLimit) {
+        ForEach(1...6, id: \.self) { Text(String($0)) }
+      }
+    }
+  }
 
   var body: some View {
     let tasks = store.state.list("tasks")
     let finished = store.media.filter { $0.s("kind") == "downloaded" }
     AdaptivePanes {
       List {
+        limits
         if tasks.isEmpty && finished.isEmpty { emptyDownloads }
         if !tasks.isEmpty { downloadTasks(tasks) }
         if !finished.isEmpty { downloadedVideos(finished) }
       }
     } primary: {
       List {
+        limits
         if tasks.isEmpty { emptyDownloads }
         else { downloadTasks(tasks) }
       }
@@ -79,19 +94,19 @@ private struct DownloadRow: View {
   @State private var removing = false
 
   var body: some View {
-    if let session = store.saving, session.key == task.identifier {
+    if let session = store.transfers.first(where: { $0.key == task.identifier }) {
       ActiveDownload(session: session)
     } else {
       let source = try? webURL(task.s("url"))
       DownloadLine(title: task.s("title"), status: task.s("status") == "failed" ? AppLanguage.text("Download failed") : AppLanguage.text("Paused"),
         bytes: task.n("downloaded_bytes"), total: task.n("total_bytes"),
         segments: task.n("completed_segments"), count: task.n("total_segments"),
-        playable: source != nil && store.saving == nil, play: {
+        playable: source != nil && store.canDownload, play: {
           if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier, play: true) }
         }) {
           Button("Resume") {
             if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier) }
-          }.disabled(store.saving != nil || source == nil).frame(minWidth: 44, minHeight: 44)
+          }.disabled(!store.canDownload || source == nil).frame(minWidth: 44, minHeight: 44)
           Menu {
             Button("Remove download", role: .destructive) { removing = true }
           } label: {
@@ -100,7 +115,7 @@ private struct DownloadRow: View {
         }
         .alert("Remove download?", isPresented: $removing) {
           Button("Remove", role: .destructive) {
-            guard store.saving?.key != task.identifier else { return }
+            guard !store.transfers.contains(where: { $0.key == task.identifier }) else { return }
             store.cleanDownload(task.identifier)
             store.change("task", ["id":task.identifier, "url":task.s("url"), "status":"canceled"])
           }
