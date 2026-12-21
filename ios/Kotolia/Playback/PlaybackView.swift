@@ -88,9 +88,8 @@ struct PlaybackView: View {
     store.playbackPosition(media.identifier, ms)
     let restart = fast.queue != nil || fast.preparing
     fast.stop(sync: false)
-    player.seek(
-      to: CMTime(value: CMTimeValue(max(0, ms)), timescale: 1000), toleranceBefore: .zero,
-      toleranceAfter: .zero)
+    time = ms
+    fast.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000))
     if restart { fast.play(options.speed, store: store) }
   }
   func save() {

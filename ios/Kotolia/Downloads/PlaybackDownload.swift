@@ -47,6 +47,7 @@ final class PlaybackDownload: ObservableObject {
   var captionManifest: String?
   private(set) var windows: HLSWindows?
   var rangeValidator = ""
+  var mergedVideo: URL?
   var completed = false
   var worker: Task<Void, Never>?
   var file: URL { Core.root.appending(path: "incoming/" + key) }
@@ -65,7 +66,7 @@ final class PlaybackDownload: ObservableObject {
     args["token"] = token
     args["id"] = key
     endpoint = try await Core.call("previewOpen", args).s("url")
-    if let plan = options["plan"] as? Record { windows = HLSWindows(endpoint: endpoint, plan: plan) }
+    if let plan = options["plan"] as? Record { windows = HLSWindows(endpoint: endpoint, plan: plan, cache: file) }
     try Task.checkCancellation()
     if store.selected?.s("waitingForCache") == token {
       if live { store.relinquishLivePage(source) }
@@ -267,6 +268,7 @@ extension LibraryStore {
         try await status("completed")
         if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
         Diagnostics.event("download.completed")
+        if hls && manager.fileExists(atPath: dest.path) { session.mergedVideo = dest }
         session.completed = true
         if session.endpoint.isEmpty || selected?.s("preview") != session.endpoint { releasePlaybackDownload() }
         note = AppLanguage.text("Saved to library")
