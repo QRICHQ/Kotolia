@@ -389,6 +389,18 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     });
     assert.equal((await scan()).inlineControls,true);
     await page.evaluate(()=>{
+      manifests.push("/preview.mp4");
+      document.querySelector("video").style.height="128px";
+    });
+    assert.equal((await scan()).source,"https://example.org/master.m3u8");
+    assert.ok(await button("Download").isVisible());
+    await page.evaluate(()=>{
+      manifests.shift();
+    });
+    assert.equal((await scan()).source,"https://example.org/master.m3u8");
+    await page.evaluate(()=>{
+      manifests.unshift("/master.m3u8");
+      document.querySelector("video").style.height="210px";
       window.firstLayer=document.querySelector("video + div");
       manifests.push("/rendition.m3u8");
     });

@@ -29,6 +29,17 @@ const scope = { URL, innerHeight:800, document, location:{hostname:host,protocol
   performance: { getEntriesByType: () => resources.map(name => ({name})) },
   getComputedStyle: e => ({objectFit:e.style.objectFit || "contain"}) };
 const scan = vm.runInNewContext(scanner, scope);
+{
+  const first = element("/first.mp4", 310);
+  const next = element("/next.mp4", 735);
+  const feed = vm.runInNewContext(scanner, {...scope, innerWidth:390,
+    document:{baseURI:base, querySelectorAll:q => q === "video,audio" ? [next, first] : []}});
+  assert.equal(feed({}).source, base + "/first.mp4");
+  next.getBoundingClientRect = () => ({left:24, width:320, height:181, top:600, bottom:781});
+  assert.equal(feed({}).source, base + "/first.mp4");
+  next.paused = false;
+  assert.equal(feed({}).source, base + "/next.mp4");
+}
 player.paused = false;
 player.readyState = 4;
 player.buffered = {length:2,start:i=>[0,20][i],end:i=>[14,40][i]};
@@ -249,6 +260,39 @@ console.log("Subtitle tracks, source changes and protected page cleanup passed")
   assert.equal(test({}).source, "");
   movie.mediaKeys = {};
   assert.equal(test({}).links.length, 0);
+}
+
+// Blob-backed players must not confuse init fragments or alternate audio with a main playlist.
+{
+  const mse = {...element(""), currentSrc:"blob:local", tagName:"VIDEO",
+    closest:() => ({getAttribute:key => key==="data-media-id"?"episode-01":null})};
+  const entries = ["/master.m3u8?token=1", "/init.mp4", "/chunk-12.mp4", "/unrelated-preview.mp4"];
+  const test = vm.runInNewContext(scanner, {...scope,
+    document:{baseURI:base, querySelectorAll:q => q === "video,audio" ? [mse] : []},
+    performance:{getEntriesByType:() => entries.map(name => ({name}))}});
+  assert.equal(test({}).source,base+"/master.m3u8?token=1");
+  assert.equal(test({}).videoKey,"episode-01");
+  delete mse.closest;
+  const detail = new URL(base + "/videos/movie-1/");
+  const players = [mse];
+  const pageScan = vm.runInNewContext(scanner, {...scope, location:detail,
+    document:{baseURI:base, querySelectorAll:q => q === "video,audio" ? players.slice() : []},
+    performance:{getEntriesByType:() => entries.map(name => ({name}))}});
+  assert.equal(pageScan({}).videoKey,"vod:40");
+  entries[0] = "/rotated/master.m3u8?token=2";
+  assert.equal(pageScan({}).videoKey,"vod:40");
+  detail.hash = "#episode2";
+  assert.equal(pageScan({}).videoKey,undefined);
+  detail.hash = "";
+  players.push({...mse,currentSrc:base+"/preview.mp4"});
+  assert.equal(pageScan({}).videoKey,undefined);
+  players.pop();
+  detail.pathname = "/";
+  assert.equal(pageScan({}).videoKey,undefined);
+  entries.push("/audio.m3u8");
+  assert.equal(test({}).source,"");
+  mse.mediaKeys={};
+  assert.equal(test({}).links.length,0);
 }
 
 // WKWebView replaces native HLS with an MSE blob. Keep the original source

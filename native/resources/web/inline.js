@@ -149,8 +149,8 @@
     .timeline input{touch-action:none}
     :host(:not([data-expanded])) .rotation{display:none}
     .rotation:disabled{opacity:.45}
-    @container(max-width:300px){.rotation{min-width:32px;padding:0}time:last-of-type{display:none}}
-    @container(max-width:245px){time{display:none}footer{gap:0}}
+    @container(max-width:300px){.rotation{min-width:32px;padding:0}footer{gap:1px}time{font-size:10px}}
+    @container(max-width:245px){footer button:last-child{display:none}footer{gap:0}time{font-size:9px}}
     .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);
       background:#0009;border-radius:12px;padding:3px 8px;font:600 12px system-ui;pointer-events:none}
     :host([data-expanded]) .boost{top:calc(12px + env(safe-area-inset-top))}
@@ -382,7 +382,13 @@
   }
   listen(video,"progress",drawRanges);
   seek.type="range"; seek.min="0"; seek.step="0.1"; seek.setAttribute("aria-label",ui.position);
-  listen(seek,"input",()=>{if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);drawRanges();reveal();});
+  let sliding=false;
+  listen(seek,"input",()=>{sliding=true;elapsed.textContent=clock(Number(seek.value));drawRanges();reveal();});
+  listen(seek,"change",()=>{
+    sliding=false;
+    if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);
+  });
+  listen(seek,"pointercancel",()=>{sliding=false;sync();});
   const duration = element(bar,"time");
   const rate = button(bar,ui.rate,()=>{
     const rates=ui.apple?[0.75,1,1.25,1.5,2,3]:[0.75,1,1.25,1.5,2];
@@ -535,12 +541,12 @@
     back.hidden=forward.hidden=center.hidden || width<300 ||
       !Number.isFinite(video.duration) || !video.seekable.length;
     const display=readClock(video);
-    elapsed.textContent=clock(display.currentTime);
+    if (!sliding && !video.seeking) elapsed.textContent=clock(display.currentTime);
     duration.textContent=clock(display.duration);
     seek.disabled=!Number.isFinite(video.duration);
-    download.hidden=height<134 || !result.source || video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
+    download.hidden=!result.source || video.duration===Infinity || /\.flv(?:[?#]|$)/i.test(result.source);
     seek.max=Number.isFinite(display.duration)?String(display.duration):"1";
-    seek.value=String(display.currentTime);
+    if (!sliding && !video.seeking) seek.value=String(display.currentTime);
     drawRanges();
     const label=speed(video)+"×";
     if (rate.textContent!==label) rate.textContent=label;
@@ -624,7 +630,12 @@
     still.classList.remove("ready");
     origin.width=still.width=0;
   }
-  if (ui.swipe !== false) surface.style.touchAction="pan-y pinch-zoom";
+  function updateTouchAction() {
+    surface.style.touchAction=ui.swipe===false || window.visualViewport?.scale>1.01
+      ? "auto" : "pan-y pinch-zoom";
+  }
+  updateTouchAction();
+  if (window.visualViewport) listen(window.visualViewport,"resize",updateTouchAction);
   function release() {
     clearTimeout(holdTimer);
     if (drag?.target!=null) {
