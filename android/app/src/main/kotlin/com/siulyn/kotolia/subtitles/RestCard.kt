@@ -31,6 +31,20 @@ internal val RowData.heardNothing: Boolean
     get() = list("rows").isEmpty() && list("runs").find { it.s("id") == s("run") }
         ?.let { it.optInt("watch") == 1 && it.s("status") == "done" } == true
 
+/** One line, two layers: pale for what was heard, coral for what can be read, like a film that buffers and plays. */
+@Composable
+internal fun CaptionMeter(amount: Float, behind: Float = 0f) {
+    val heard by animateFloatAsState(behind.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "heard")
+    val drawn by animateFloatAsState(amount.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "caption meter")
+    Canvas(Modifier.fillMaxWidth().padding(end = 8.dp).height(3.dp)) {
+        val middle = size.height / 2
+        fun line(color: Color, end: Float) = drawLine(color, Offset(middle, middle), Offset(end, middle), size.height, StrokeCap.Round)
+        line(Color.White.copy(.16f), size.width - middle)
+        if (heard > 0f) line(Color.White.copy(.42f), middle + (size.width - size.height) * heard)
+        if (drawn > 0f) line(Color(0xFFFF9A85), middle + (size.width - size.height) * drawn)
+    }
+}
+
 /** Work that stopped part of the way: how far it came, and one touch to go on from there. */
 @Composable
 internal fun RestCard(title: String, detail: String, amount: Float, action: String, tag: String, enabled: Boolean, resume: () -> Unit) {

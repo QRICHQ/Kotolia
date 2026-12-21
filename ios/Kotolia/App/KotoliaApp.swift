@@ -24,6 +24,7 @@ struct KotoliaApp: App {
   @State private var tab = 1
   @State private var libraryFolder = "all"
   @State private var explorePath: [ExploreRoute] = []
+  private var watching: Bool { store.webCaptionSource.isEmpty && store.selected != nil && store.openingCover == nil }
   var body: some Scene {
     WindowGroup {
       ZStack(alignment: .top) {
@@ -70,7 +71,8 @@ struct KotoliaApp: App {
         Diagnostics.event("app.memory_pressure")
         store.launch { _ = try await Core.call("releaseTranslation") }
       }
-      .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+      // The lights go down with the film, once the page behind it is out of sight. Dialogs and menus then belong to the room.
+      .preferredColorScheme(watching ? .dark : theme == "dark" ? .dark : theme == "light" ? .light : nil)
       .tint(Palette.accent)
       #if DEBUG
         .onAppear {

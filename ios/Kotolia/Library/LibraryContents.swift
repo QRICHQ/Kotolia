@@ -18,7 +18,19 @@ extension Dictionary where Key == String, Value == Any {
     return length > 0 ? Swift.min(1, Swift.max(0, Double(n("position")) / Double(length))) : 0
   }
   var isEpisode: Bool { collectionID != identifier }
-  var displayTitle: String { s("seriesTitle").isEmpty ? s("title") : s("seriesTitle") }
+  var displayTitle: String {
+    let name = s("seriesTitle").isEmpty ? s("title") : s("seriesTitle")
+    return isEpisode ? name : name.withoutVideoExtension
+  }
+}
+
+extension String {
+  /// A file keeps its name in the library. On screen the container it came in is noise.
+  var withoutVideoExtension: String {
+    let name = self as NSString
+    guard ["mp4", "mkv", "mov", "m4v", "webm"].contains(name.pathExtension.lowercased()), !name.deletingPathExtension.isEmpty else { return self }
+    return name.deletingPathExtension
+  }
 }
 
 enum LibrarySort: String, CaseIterable {

@@ -7,6 +7,10 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.shared.SoftAlert
 
+/** Finished lines stay and the rest can go on later, so stopping is only a pause. Live sound cannot be heard again. */
+internal val LibraryStore.captionsCanRest: Boolean
+    get() = downloadingPack || !generating || captions.coverage != null
+
 @Composable
 internal fun rememberStopCaptions(store: LibraryStore): () -> Unit {
     var prompt by remember(store.id, store.generating, store.captionActive) { mutableStateOf(false) }
@@ -17,7 +21,7 @@ internal fun rememberStopCaptions(store: LibraryStore): () -> Unit {
         },
         dismissButton = { TextButton({ prompt = false }) { Text(stringResource(R.string.cancel)) } })
     return {
-        if (store.generating && store.captionActive && !store.downloadingPack) prompt = true
+        if (store.captionActive && !store.captionsCanRest) prompt = true
         else store.cancel()
     }
 }

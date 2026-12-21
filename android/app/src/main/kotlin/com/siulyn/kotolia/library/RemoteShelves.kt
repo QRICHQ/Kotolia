@@ -23,6 +23,8 @@ internal class RemoteShelf(val server: MediaServer) {
     var wall by mutableStateOf<RemoteWall?>(null)
     /** Films on a share whose frames are ready, so the stage never opens on a blank picture. */
     var framed by mutableStateOf(emptyList<RowData>())
+    /** Every frame was tried. Connecting another server interrupts the work, which then goes on where it stopped. */
+    var developed = false
     var loading by mutableStateOf(true)
     var failure by mutableIntStateOf(0)
     /** Where the page of all libraries stood. */
@@ -54,7 +56,10 @@ internal class RemoteShelves(private val store: LibraryStore) {
                     ?: RemoteShelf(server)
             }
             supervisorScope {
-                shelves.filter { it.items.isEmpty() || it.server.id == retry }.forEach { launch { load(it) } }
+                for (shelf in shelves) {
+                    if (shelf.items.isEmpty() || shelf.server.id == retry) launch { load(shelf) }
+                    else if (!shelf.server.isCatalog && !shelf.developed) launch { frame(shelf) }
+                }
             }
         }
     }
@@ -89,10 +94,16 @@ internal class RemoteShelves(private val store: LibraryStore) {
             folder.peek(child.s("ID"))
             films += folder.peeks[child.s("ID")]?.list("items").orEmpty().filter { it.s("Source").isNotEmpty() }.take(2)
         }
-        shelf.framed = films.take(5).filter {
-            try { RemoteStills.frame(store, shelf.server, it.s("Source"), large = false) != null }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { false }
+        val ready = mutableListOf<RowData>()
+        for (film in films.take(5)) {
+            val seen = try { RemoteStills.frame(store, shelf.server, film.s("Source"), large = false) != null }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { false }
+            if (seen) ready += film
+            // The first frame opens the stage and the others join it, unless a fuller set is already there.
+            if (ready.size > shelf.framed.size) shelf.framed = ready.toList()
         }
+        shelf.framed = ready
+        shelf.developed = true
     }
 }

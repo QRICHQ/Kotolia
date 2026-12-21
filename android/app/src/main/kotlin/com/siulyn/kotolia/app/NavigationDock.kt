@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,13 +42,15 @@ private val destinations = listOf(
 internal fun NavigationDock(tab: Int, select: (Int) -> Unit, onHeight: (Dp) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    // On its side a phone has little height to give away, so the names move next to their icons.
+    val short = LocalConfiguration.current.screenHeightDp < 480
     val position by animateFloatAsState(tab.toFloat(),
         spring(dampingRatio = .74f, stiffness = 380f), label = "Tab position")
     Box(modifier.fillMaxWidth().onSizeChanged { onHeight(with(density) { it.height.toDp() }) }
-        .navigationBarsPadding().padding(horizontal = 24.dp).padding(top = 10.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-        BoxWithConstraints(Modifier.widthIn(max = 440.dp).fillMaxWidth()
+        .navigationBarsPadding().padding(horizontal = 24.dp).padding(top = 10.dp, bottom = if (short) 2.dp else 6.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = if (short) 380.dp else 440.dp).fillMaxWidth()
             .shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(.18f), spotColor = Color.Black.copy(.26f))
-            .glass(CircleShape).padding(4.dp)) {
+            .glass(CircleShape).padding(if (short) 3.dp else 4.dp)) {
             val cell = maxWidth / destinations.size
             Box(Modifier.matchParentSize()) {
                 Box(Modifier.width(cell).fillMaxHeight()
@@ -56,7 +59,7 @@ internal fun NavigationDock(tab: Int, select: (Int) -> Unit, onHeight: (Dp) -> U
             }
             Row(Modifier.fillMaxWidth().selectableGroup()) {
                 destinations.forEachIndexed { index, (label, icon) ->
-                    DockTab(stringResource(label), icon, index == tab) { if (index != tab) select(index) }
+                    DockTab(stringResource(label), icon, index == tab, short) { if (index != tab) select(index) }
                 }
             }
         }
@@ -64,7 +67,7 @@ internal fun NavigationDock(tab: Int, select: (Int) -> Unit, onHeight: (Dp) -> U
 }
 
 @Composable
-private fun RowScope.DockTab(label: String, icon: ImageVector, selected: Boolean, click: () -> Unit) {
+private fun RowScope.DockTab(label: String, icon: ImageVector, selected: Boolean, short: Boolean, click: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .9f else if (selected) 1.07f else 1f,
@@ -72,13 +75,14 @@ private fun RowScope.DockTab(label: String, icon: ImageVector, selected: Boolean
     val colors = MaterialTheme.colorScheme
     val ink by animateColorAsState(if (selected) colors.primary else colors.onSurface.copy(.74f),
         tween(Motion.Emphasis), label = "Tab tint")
-    Column(Modifier.weight(1f).heightIn(min = 54.dp)
+    val place = Modifier.weight(1f).heightIn(min = if (short) 42.dp else 54.dp)
         .selectable(selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = click)
-        .padding(horizontal = 4.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, Modifier.size(23.dp).graphicsLayer { scaleX = scale; scaleY = scale }, tint = ink)
+        .padding(horizontal = 4.dp, vertical = 5.dp)
+    val content: @Composable () -> Unit = {
+        Icon(icon, null, Modifier.size(if (short) 20.dp else 23.dp).graphicsLayer { scaleX = scale; scaleY = scale }, tint = ink)
         Text(label, color = ink, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    if (short) Row(place, Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { content() }
+    else Column(place, Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { content() }
 }

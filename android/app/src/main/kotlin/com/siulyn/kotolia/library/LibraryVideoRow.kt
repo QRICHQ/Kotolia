@@ -32,7 +32,7 @@ internal fun LibraryVideoRow(store: LibraryStore, video: RowData, remove: () -> 
     val duration = video.optLong("duration")
     val position = video.optLong("position")
     val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val title = video.s("title")
+    val title = video.s("title").withoutVideoExtension()
     val time = when {
         progress > 0f && progress < 1f -> stringResource(R.string.stage_left, clock(duration - position))
         duration > 0 -> clock(duration)
@@ -69,7 +69,7 @@ internal fun VideoMenu(
     button: Boolean = true,
 ) {
     val favorite = video.optInt("favorite") == 1
-    val title = video.s("title")
+    val title = video.s("title").withoutVideoExtension()
     var menu by expanded
     var renumber by remember { mutableStateOf<Boolean?>(null) }
     val id = video.s("id")

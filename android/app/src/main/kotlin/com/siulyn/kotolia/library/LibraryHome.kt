@@ -82,8 +82,11 @@ internal fun LibraryHome(
     val page = { lerp(colors.background, tone().glow, tint) }
     val density = LocalDensity.current
     val status = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val edges = pageEdges()
     BoxWithConstraints(Modifier.fillMaxSize().then(dissolve.modifier()).drawBehind { drawRect(page()) }) {
-        val stage = if (featured.isEmpty()) 0.dp else
+        // On its side a phone shows the picture and the whole row of sources, clear of the dock.
+        val low = maxHeight < 480.dp && density.fontScale < 1.2f
+        val stage = if (featured.isEmpty()) 0.dp else if (low) (maxHeight - LocalDockInset.current - 40.dp).coerceIn(240.dp, 320.dp) else
             (maxHeight * .64f).coerceIn(300.dp, maxOf(300.dp, minOf(maxWidth * 1.36f, 720.dp)))
         val barHeight = status + 112.dp
         val pinAt = with(density) { (stage - barHeight + 58.dp).roundToPx() }
@@ -94,7 +97,8 @@ internal fun LibraryHome(
                 if (row == null) shelf.firstVisibleItemIndex > 1 else row.offset.y < barTop
             }
         }
-        val columns = remember(maxWidth, density.fontScale > 1.5f) { ShelfColumns(maxWidth, density.fontScale > 1.5f) }
+        val room = maxWidth - edges.width
+        val columns = remember(room, density.fontScale > 1.5f) { ShelfColumns(room, density.fontScale > 1.5f) }
         // A shelf chosen while the chips are pinned starts from its first row.
         var shown by rememberSaveable { mutableStateOf(store.libraryFolder) }
         LaunchedEffect(store.libraryFolder) {
@@ -113,10 +117,10 @@ internal fun LibraryHome(
         val scopes: @Composable () -> Unit = { ScopeChips(choices, chosen, chips, actions.choose, actions.connect) }
         // Short shelves, and folders still loading, leave enough room to keep the chips at the top.
         val open = maxHeight - barHeight - LocalDockInset.current
-        fun room(rows: Int) = (open - 170.dp * rows).coerceAtLeast(0.dp)
+        fun below(rows: Int) = (open - 170.dp * rows).coerceAtLeast(0.dp)
         val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
         LazyVerticalGrid(GridCells.Fixed(columns.tracks), Modifier.fillMaxSize(), state = shelf,
-            contentPadding = PaddingValues(bottom = LocalDockInset.current + 16.dp)) {
+            contentPadding = PaddingValues(start = edges.start, end = edges.end, bottom = LocalDockInset.current + 16.dp)) {
             item("stage", span = whole) {
                 if (featured.isNotEmpty()) Stage(store, onStage, pager, stage, tone, page,
                     { if (shelf.firstVisibleItemIndex == 0) shelf.firstVisibleItemScrollOffset else 0 },
@@ -138,7 +142,7 @@ internal fun LibraryHome(
             val remote = store.remote.shelves.find { it.server.scope == store.libraryFolder }
             if (root != null && remote != null && remote.libraries.isNotEmpty()) {
                 remoteLibraries(store, remote, { store.remote.refresh(remote.server.id) }, { actions.index(remote) }) { actions.inspect(remote.server, it) }
-                val fits = ((maxWidth - 30.dp) / 126.dp).toInt()
+                val fits = ((room - 30.dp) / 126.dp).toInt()
                 remote.wall?.takeIf { it.worthwhile(fits) }?.let { wall ->
                     remoteWall(store, remote.server, wall, columns.posters, columns.films) { actions.inspect(remote.server, it) }
                 }
@@ -147,7 +151,7 @@ internal fun LibraryHome(
             if (root != null) {
                 shareHeading(root)
                 folderTitles(store, root, columns.posters, columns.films) { actions.inspect(root.server, it) }
-                item("room", span = whole) { Spacer(Modifier.height(room((root.visible.size + columns.posters - 1) / columns.posters))) }
+                item("room", span = whole) { Spacer(Modifier.height(below((root.visible.size + columns.posters - 1) / columns.posters))) }
                 return@LazyVerticalGrid
             }
             if (store.libraryFolder == "all") store.remote.shelves.forEach { remote ->
@@ -178,11 +182,11 @@ internal fun LibraryHome(
                 Text(stringResource(R.string.library_hold_hint), Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            if (store.libraryFolder != "all") item("room", span = whole) { Spacer(Modifier.height(room((ordered.size + columns.films - 1) / columns.films))) }
+            if (store.libraryFolder != "all") item("room", span = whole) { Spacer(Modifier.height(below((ordered.size + columns.films - 1) / columns.films))) }
         }
         StatusBarOnPicture(stage > 0.dp && !pinned)
         AnimatedVisibility(pinned, enter = fadeIn(), exit = fadeOut()) {
-            Column(Modifier.fillMaxWidth().drawBehind { drawRect(page()) }.padding(top = status)) {
+            Column(Modifier.fillMaxWidth().drawBehind { drawRect(page()) }.padding(top = status).within(edges)) {
                 Row(Modifier.fillMaxWidth().height(54.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.library), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     tools()
@@ -204,10 +208,18 @@ private fun StageBar(top: Dp, tools: @Composable () -> Unit) {
 }
 
 internal fun Modifier.shelfInsets(index: Int, columns: Int, gap: Dp = 12.dp, bottom: Dp = 16.dp): Modifier {
-    val column = index % columns
-    // Equal tile widths with 20 dp outer margins, inside a grid that is otherwise edge to edge.
-    val step = (20.dp * 2 - gap) / columns
-    return padding(start = 20.dp - step * column, end = 20.dp - step * (columns - 1 - column), bottom = bottom)
+    val (start, end) = tileInsets(index % columns, columns, gap)
+    return padding(start = start, end = end, bottom = bottom)
+}
+
+/** Equal tile widths with 20 dp outer margins, inside a grid that is otherwise edge to edge. */
+internal fun tileInsets(column: Int, columns: Int, gap: Dp): Pair<Dp, Dp> {
+    val margin = 20.dp
+    // Many columns need a little more air between them, or the inner tiles would have to give some back.
+    val between = if (columns < 2) gap else maxOf(gap, margin * (columns - 2) / (columns - 1))
+    val step = (margin * 2 - between) / columns
+    fun inset(steps: Int) = (margin - step * steps).coerceAtLeast(0.dp)
+    return inset(column) to inset(columns - 1 - column)
 }
 
 /** Everything that can fill the shelf: collections, folders and servers, in one row. */

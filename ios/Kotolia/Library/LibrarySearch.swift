@@ -149,7 +149,7 @@ private struct LibrarySearch: View {
           HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize { VideoCover(item: item).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 5) {
-              Text(item.s("title")).font(.body.weight(.medium)).lineLimit(2)
+              Text(item.s("title").withoutVideoExtension).font(.body.weight(.medium)).lineLimit(2)
               let detail = [
                 item.isEpisode ? String(format: AppLanguage.text("Episode %d"), item.n("episode")) : nil,
                 item.n("duration") > 0 ? timeLabel(item.n("duration")) : nil,

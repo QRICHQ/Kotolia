@@ -216,11 +216,23 @@ private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Bool
         .padding(start = 14.dp, top = 6.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (store.captionActive) ListeningBars()
         if (store.captionActive) Spacer(Modifier.width(12.dp))
-        Text(status, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (store.captionActive) {
+                val layers = if (store.downloadingPack) null else captionLayers(store)
+                if (layers != null) CaptionMeter(layers.translatedShare, layers.heardShare)
+                else captionFraction(store)?.let { CaptionMeter(it) }
+                AnimatedVisibility(layers?.translating == true) {
+                    Text(stringResource(R.string.translated_count, layers?.translated ?: 0, layers?.required ?: 0),
+                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(.7f))
+                }
+            }
+        }
         when {
-            store.captionActive -> TextButton(rememberStopCaptions(store), Modifier.testTag("subtitle.stop"), enabled = !store.stopping) {
-                Text(stringResource(if (store.downloadingPack || !store.generating) R.string.pause else R.string.stop))
+            store.captionActive -> FilledTonalButton(rememberStopCaptions(store), Modifier.heightIn(min = 40.dp).testTag("subtitle.stop"),
+                enabled = !store.stopping, shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(Color.White.copy(.12f), MaterialTheme.colorScheme.primary)) {
+                Text(stringResource(if (store.captionsCanRest) R.string.pause else R.string.stop))
             }
             failure != null -> FilledTonalButton({
                 val line = failure.cue?.let { cue -> store.studio.list("rows").find { it.getLong("id") == cue } }

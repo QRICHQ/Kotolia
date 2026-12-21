@@ -122,7 +122,7 @@ private struct Seasons: View {
       }
       .onAppear { reader.scrollTo(show.chosen, anchor: .center) }
       .onChange(of: show.chosen) { value in withAnimation { reader.scrollTo(value, anchor: .center) } }
-    }.frame(minHeight: 184, alignment: .top)
+    }.frame(minHeight: 184, alignment: .top).modifier(ClearOfBars())
   }
 }
 
@@ -155,7 +155,7 @@ private struct EpisodeParts: View {
       }
       .onAppear { reader.scrollTo(shown.lowerBound, anchor: .center) }
       .onChange(of: shown) { value in withAnimation { reader.scrollTo(value.lowerBound, anchor: .center) } }
-    }
+    }.modifier(ClearOfBars())
   }
 }
 

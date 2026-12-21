@@ -294,7 +294,8 @@ internal fun LibraryStore.listen(
                     anchors[it.getLong("anchor")] == it.getLong("end")
                 }.associateBy { it.getLong("anchor") }.toMutableMap()
                 val duration = windows.maxOf { it.getLong("end") }
-                captions.coverage = WindowCoverage.from(finished.values, duration, 0)
+                captions.before = if (prior.isEmpty()) studio.s("run") else ""
+                captions.coverage = WindowCoverage.from(finished.values, duration, pending)
                 while (pending.isNotEmpty()) {
                     currentCoroutineContext().ensureActive()
                     if (!local) playbackTraffic.yieldToPlayer()
@@ -313,7 +314,7 @@ internal fun LibraryStore.listen(
                     }
                     if (following != null) onWindowReady = { end ->
                         if (end == window.getLong("end")) {
-                            captions.coverage = WindowCoverage.from(finished.values + window, duration, end)
+                            captions.coverage = WindowCoverage.from(finished.values + window, duration, pending - window)
                             onWindowReady = null
                         }
                     }
@@ -337,7 +338,7 @@ internal fun LibraryStore.listen(
                             }
                             cached.clear()
                         }
-                        captions.coverage = WindowCoverage.from(finished.values, duration, window.getLong("end"))
+                        captions.coverage = WindowCoverage.from(finished.values, duration, pending)
                         publish()
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive()

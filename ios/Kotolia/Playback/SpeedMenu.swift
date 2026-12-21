@@ -24,7 +24,7 @@ struct SpeedMenu<Content: View>: View {
   private var title: String { hold ? AppLanguage.text("Long-press speed") : AppLanguage.text("Playback speed") }
 
   var body: some View {
-    Steady(rate) { menu }.inRoom()
+    Steady(rate) { menu }
     .accessibilityLabel(title)
     .accessibilityValue("\(rate.formatted())×")
     .alert(hold ? AppLanguage.text("Custom long-press speed") : AppLanguage.text("Custom playback speed"), isPresented: $entering) {
@@ -33,7 +33,6 @@ struct SpeedMenu<Content: View>: View {
         .disabled(PlaybackSpeed.parse(customSpeed) == nil)
       Button("Cancel", role: .cancel) {}
     } message: { Text("Enter a speed from 0.1 to 30. Decimals are allowed. High speeds may mute audio or skip frames.") }
-    .dialogsOutside()
     .onChange(of: entering) { if !$0 { editing(false) } }
   }
 

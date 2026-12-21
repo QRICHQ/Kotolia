@@ -11570,29 +11570,6 @@
         }
       }
     },
-    "Ready through %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready through %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前位置已生成至 %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在位置から %@ まで生成済み"
-          }
-        }
-      }
-    },
     "Translation unchanged": {
       "extractionState": "manual",
       "localizations": {
@@ -17523,6 +17500,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "続ける"
+          }
+        }
+      }
+    },
+    "Listening and translating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening and translating"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "边听边译"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聞き取りながら翻訳中"
+          }
+        }
+      }
+    },
+    "Translated %@ of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translated %@ of %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已译 %@ / %@ 句"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻訳済み %@ / %@ 行"
           }
         }
       }

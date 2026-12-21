@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,9 +62,9 @@ internal fun Shell(store: LibraryStore) {
                     Box(Modifier.fillMaxSize().backdropSource(backdrop).background(colors.background)) {
                         TabFade(store.tab) { tab ->
                             tabs.SaveableStateProvider(tab) {
-                                // The library draws its picture behind the status bar. Other pages start below it.
-                                val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(
-                                    if (tab == 1) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                                // The library fills the screen with its picture and keeps clear of the edges itself.
+                                val page = if (tab == 1) Modifier.fillMaxSize() else Modifier.fillMaxSize().windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
                                 Box(page) {
                                     when (tab) {
                                         0 -> Explore(store)
@@ -99,13 +100,14 @@ internal fun Shell(store: LibraryStore) {
                         .statusBarsPadding()
                         .padding(12.dp)
                         .clickable { store.note = "" },
-                    color = colors.inverseSurface,
+                    // Over a film the notice takes the colour of a dark room, not of the app outside.
+                    color = if (playing) Color(0xF01B1716) else colors.inverseSurface,
                     shape = RoundedCornerShape(24.dp),
                 ) {
                     Text(
                         store.note,
                         Modifier.padding(16.dp),
-                        color = colors.inverseOnSurface,
+                        color = if (playing) Color.White else colors.inverseOnSurface,
                         maxLines = 3,
                     )
                 }

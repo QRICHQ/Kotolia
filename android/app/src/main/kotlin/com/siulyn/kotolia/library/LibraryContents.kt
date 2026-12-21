@@ -6,7 +6,12 @@ import java.text.Collator
 
 internal val RowData.collectionId: String get() = s("seriesId").ifEmpty { s("id").ifEmpty { s("title") } }
 internal val RowData.isEpisode: Boolean get() = s("seriesId").isNotEmpty() && s("seriesId") != s("id")
-internal val RowData.displayTitle: String get() = s("seriesTitle").ifBlank { s("title") }
+internal val RowData.displayTitle: String get() =
+    s("seriesTitle").ifBlank { s("title") }.let { if (isEpisode) it else it.withoutVideoExtension() }
+
+/** A file keeps its name in the library. On screen the container it came in is noise. */
+internal fun String.withoutVideoExtension(): String =
+    if (substringAfterLast('.', "").lowercase() in setOf("mp4", "mkv", "mov", "m4v", "webm")) substringBeforeLast('.').ifBlank { this } else this
 
 private fun RowData.matchesTitle(query: String): Boolean {
     fun matches(text: String) = text.filterNot { it.isWhitespace() }.contains(query, ignoreCase = true)

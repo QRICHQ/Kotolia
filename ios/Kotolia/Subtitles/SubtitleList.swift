@@ -82,7 +82,6 @@ struct SubtitleList: View {
       }
     }
     .animation(.spring(response: 0.36, dampingFraction: 0.86), value: cursor.searching)
-    .inRoom()
     .modifier(CueRegeneration(item: $regenerate))
     .alert("Retranslate this line", isPresented: Binding(
       get: { retranslate != nil }, set: { if !$0 { retranslate = nil } }
@@ -110,7 +109,6 @@ struct SubtitleList: View {
       }.disabled(store.hasActiveTask)
       Button("Cancel", role: .cancel) {}
     } message: { item in Text(item.row.s("translation")) }
-    .dialogsOutside()
   }
 
   /// A little below the top, so the lines already heard stay in sight for a moment.

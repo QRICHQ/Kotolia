@@ -171,7 +171,7 @@ extension LibraryStore {
       })
       captionProgress = CaptionProgress(
         phase: "recognize", coverage: windows.isEmpty ? nil : WindowCoverage(windows: windows, completed: completed),
-        streaming: true)
+        streaming: true, before: prior.isEmpty && cue == nil ? studio.s("run") : "")
       let live = first.map { $0.n("live") == 1 } ?? (capture != nil || ext == "flv")
       var cached = Set<Int>()
       var windowEnds = windows.map { $0.n("end") }

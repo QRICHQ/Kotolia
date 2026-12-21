@@ -13,6 +13,11 @@ struct SeriesDetail: View {
   @State private var dissolving = false
   @State private var tone = Ambient()
   @State private var covered = false
+  @State private var facing = false
+  @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.barsBeside) private var barsBeside
+  /// The bar stands on the page rather than on the picture.
+  private var onPage: Bool { facing ? barsBeside : covered }
 
   private enum Sheet: Identifiable {
     case edit(Record), episode(Record), batch, order([Record])
@@ -39,16 +44,20 @@ struct SeriesDetail: View {
       let top = proxy.safeAreaInsets.top
       let wide: CGFloat = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
       let limit: CGFloat = max(280, min(wide * 1.1, 560))
-      let height: CGFloat = min(max((proxy.size.height + top) * 0.46, 280), limit)
+      let crease = proxy.crease
+      let bend = (crease?.height ?? 0) / 2
+      let height: CGFloat = crease.map { top + $0.midY + RisingPage.corner } ?? min(max((proxy.size.height + top) * 0.46, barsBeside ? 360 : 280), max(limit, 360))
+      if let spread = proxy.spread(widthClass) {
+        FacingPages(spread: spread, height: proxy.size.height, edges: proxy.safeAreaInsets, tone: tone) { stage($0, $1, true) } page: {
+          ScrollView { episodes.padding(.top, 14) }
+        }.onAppear { facing = true; covered = false }.onDisappear { facing = false }
+      } else {
       ScrollView {
         VStack(spacing: 0) {
-          SeriesStage(title: series?.s("title") ?? "", id: seriesID, items: items, coverID: series?.s("coverId") ?? "",
-                      tone: tone, size: CGSize(width: wide, height: height)) { store.openMedia($0) }
+          stage(CGSize(width: wide, height: height), EdgeInsets(top: 0, leading: proxy.safeAreaInsets.leading, bottom: bend,
+                                                              trailing: proxy.safeAreaInsets.trailing), false)
             .padding(.top, -top).padding(.leading, -proxy.safeAreaInsets.leading).padding(.trailing, -proxy.safeAreaInsets.trailing)
-          LazyVStack(spacing: 4) {
-            if items.isEmpty { empty } else { ForEach(items, id: \.identifier) { episodeRow($0) } }
-          }.padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 760)
-            .tint(Palette.accent)
+          episodes.padding(.top, 8 + bend)
         }
         .background(alignment: .top) {
           GeometryReader { Color.clear.preference(key: ScrollTop.self, value: $0.frame(in: .global).minY) }
@@ -59,6 +68,7 @@ struct SeriesDetail: View {
         let next = y < edge
         if next != covered { withAnimation(.easeOut(duration: 0.2)) { covered = next } }
       }
+      }
     }
     .background(AmbientPage(tone: tone).ignoresSafeArea())
     .task(id: (items.first?.identifier ?? "") + (series?.s("coverId") ?? "") + String(store.coverRevision)) {
@@ -67,8 +77,19 @@ struct SeriesDetail: View {
       withAnimation(.easeInOut(duration: 0.4)) { tone = next }
     }
     .toolbarBackground(covered ? .automatic : .hidden, for: .navigationBar)
-    .tint(covered ? Palette.accent : .white)
-    .toolbarColorScheme(covered ? nil : .dark, for: .navigationBar)
+    .tint(barsBeside ? .primary : onPage ? Palette.accent : .white)
+    .toolbarColorScheme(barsBeside || onPage ? nil : .dark, for: .navigationBar)
+  }
+
+  private func stage(_ size: CGSize, _ edges: EdgeInsets, _ facing: Bool) -> some View {
+    SeriesStage(title: series?.s("title") ?? "", id: seriesID, items: items, coverID: series?.s("coverId") ?? "",
+                tone: tone, size: size, edges: edges, facing: facing) { store.openMedia($0) }
+  }
+
+  private var episodes: some View {
+    LazyVStack(spacing: 4) {
+      if items.isEmpty { empty } else { ForEach(items, id: \.identifier) { episodeRow($0) } }
+    }.padding(.horizontal, 14).padding(.bottom, 24).frame(maxWidth: 760).tint(Palette.accent)
   }
 
   var body: some View {

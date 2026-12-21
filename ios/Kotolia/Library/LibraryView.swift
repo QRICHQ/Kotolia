@@ -11,9 +11,11 @@ struct LibraryView: View {
   @State private var adding: Record?
   @State private var searching = false
   @State private var pinned = false
+  @State private var facing = false
   @State private var inspecting: RemoteTitle?
   @Environment(\.horizontalSizeClass) private var widthClass
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.barsBeside) private var barsBeside
   let openBrowser: () -> Void
   @EnvironmentObject private var store: LibraryStore
   @EnvironmentObject private var remote: RemoteShelves
@@ -167,21 +169,15 @@ struct LibraryView: View {
     let staged = remote.shelf(scope: folder).map {
       LibraryContents(RemoteTitle.stage($0, media: store.media), folder: "all", search: "")
     } ?? grid
-    let onStage = !staged.featured.isEmpty && !pinned
-    return AdaptivePanes(sidebar: false) {
-      home(all, grid, staged)
-    } primary: {
-      folderList(all.counts).tint(Palette.accent)
-    } secondary: {
-      home(all, grid, staged)
-    }
+    let onStage = !staged.featured.isEmpty && !pinned && !facing
+    return home(all, grid, staged)
     .navigationTitle("").navigationBarTitleDisplayMode(.inline)
     .toolbarBackground(.hidden, for: .navigationBar)
     .toolbar {
       if #available(iOS 26, *) {
-        ToolbarItem(placement: .navigationBarLeading) { title(onStage) }.sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .navigationBarLeading) { title(onStage || facing) }.sharedBackgroundVisibility(.hidden)
       } else {
-        ToolbarItem(placement: .navigationBarLeading) { title(onStage) }
+        ToolbarItem(placement: .navigationBarLeading) { title(onStage || facing) }
       }
       ToolbarItemGroup(placement: .navigationBarTrailing) {
         if !store.media.isEmpty || !remote.shelves.isEmpty {
@@ -204,13 +200,15 @@ struct LibraryView: View {
     // White status and bar icons sit on the picture until the shelf covers it.
     .tint(onStage ? .white : Palette.accent)
     // The bar keeps its last scheme when it is given none.
-    .toolbarColorScheme(onStage ? .dark : scheme, for: .navigationBar)
+    // Beside the page both bars share one scheme, though one lies on the picture and the other on the page.
+    // Left alone, the glass follows what is behind each of them.
+    .toolbarColorScheme(barsBeside ? nil : onStage ? .dark : scheme, for: .navigationBar)
   }
 
   /// The bar does not always follow a change of scheme while it scrolls, so what lies behind it decides here:
   /// a dark picture, or the page with its own light or dark ground.
   private func ink(_ onStage: Bool) -> Color {
-    onStage || scheme == .dark ? .white : Palette.night
+    barsBeside ? .primary : onStage || scheme == .dark ? .white : Palette.night
   }
 
   @ViewBuilder private func title(_ onStage: Bool) -> some View {
@@ -221,13 +219,13 @@ struct LibraryView: View {
       }.dynamicTypeSize(...DynamicTypeSize.xLarge).fixedSize().accessibilityElement(children: .ignore)
         .accessibilityLabel("Library").accessibilityIdentifier("library.heading")
     } else {
-      Text("Library").font(.title.bold()).foregroundStyle(ink(false)).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+      Text("Library").font(.title.bold()).foregroundStyle(Palette.ink).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader).accessibilityIdentifier("library.heading")
     }
   }
 
   private func home(_ all: LibraryContents, _ grid: LibraryContents, _ staged: LibraryContents) -> some View {
-    LibraryHome(contents: all, grid: grid, staged: staged, folder: folder, chosen: going ?? folder, choices: choices, actions: actions, pinned: $pinned) {
+    LibraryHome(contents: all, grid: grid, staged: staged, folder: folder, chosen: going ?? folder, choices: choices, actions: actions, pinned: $pinned, facing: $facing) {
       if let current = folders.first(where: { $0.identifier == folder }) {
         FolderOptions(rename: { editFolder(current) }, remove: { deletingFolder = true })
       }
@@ -243,43 +241,5 @@ struct LibraryView: View {
     name = item?.s("title") ?? ""
     filingID = filing
     editingFolder = true
-  }
-
-  private func folderList(_ counts: [String: Int]) -> some View {
-    PageList {
-      Section {
-        folderRow("all", AppLanguage.text("All videos"), "play.rectangle", counts)
-        ForEach(remote.shelves) { folderRow($0.server.scope, $0.server.name, $0.server.symbol, counts) }
-        folderRow("favorites", AppLanguage.text("Favorites"), "star", counts)
-        folderRow("", AppLanguage.text("Unfiled"), "tray", counts)
-      }
-      if !folders.isEmpty {
-        Section("Folders") {
-          ForEach(folders, id: \.identifier) { item in
-            folderRow(item.identifier, item.s("title"), "folder", counts, item)
-          }
-        }
-      }
-    }
-  }
-
-  private func folderRow(_ id: String, _ title: String, _ icon: String, _ counts: [String: Int],
-                         _ item: Record? = nil) -> some View {
-    HStack {
-      Button { choose(id) } label: {
-        HStack {
-          Label(title, systemImage: icon).foregroundStyle(.primary, Color.accentColor)
-            .lineLimit(2)
-          Spacer()
-          if let count = counts[id] { Text(String(count)).monospacedDigit().foregroundStyle(.secondary) }
-          if folder == id { Image(systemName: "checkmark").foregroundStyle(.tint) }
-        }
-        .frame(minHeight: 44).contentShape(Rectangle())
-      }
-      .buttonStyle(.plain).accessibilityAddTraits(folder == id ? .isSelected : [])
-      if let item, folder == id {
-        FolderOptions(rename: { editFolder(item) }, remove: { deletingFolder = true })
-      }
-    }
   }
 }

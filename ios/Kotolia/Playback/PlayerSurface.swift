@@ -45,6 +45,30 @@ extension View {
   }
 }
 
+/// What a full screen picture takes beyond the safe area. It stays in the middle of the screen and gives up
+/// only what both sides give up, so a bar along one edge never pushes it aside.
+struct PictureBleed: Shape {
+  var edges = EdgeInsets()
+  /// With nothing over the screen, the controls reach across the room kept for a hidden clock as well.
+  var reach = EdgeInsets()
+
+  init() {}
+  init(_ safe: EdgeInsets, clear: Bool) {
+    if clear { reach = EdgeInsets(top: 0, leading: -safe.leading, bottom: 0, trailing: -safe.trailing) }
+    let side = min(safe.leading, safe.trailing), end = min(safe.top, safe.bottom)
+    edges = EdgeInsets(top: safe.top - end, leading: safe.leading - side, bottom: safe.bottom - end, trailing: safe.trailing - side)
+  }
+
+  var padding: EdgeInsets { EdgeInsets(top: -edges.top, leading: -edges.leading, bottom: -edges.bottom, trailing: -edges.trailing) }
+  /// From the middle of the safe area to the middle of the picture.
+  var shift: CGFloat { (edges.trailing - edges.leading + reach.trailing - reach.leading) / 2 }
+
+  func path(in rect: CGRect) -> Path {
+    Path(CGRect(x: rect.minX - edges.leading, y: rect.minY - edges.top,
+                width: rect.width + edges.leading + edges.trailing, height: rect.height + edges.top + edges.bottom))
+  }
+}
+
 struct PlayerSurface: View {
   @ObservedObject var fast: HLSFastPlayback
   private var player: AVPlayer { fast.player }
@@ -53,6 +77,7 @@ struct PlayerSurface: View {
   let captions: [CaptionLine]
   let seekable: Bool
   let divided: Bool
+  let bleed: PictureBleed
   @Binding var options: PlaybackOptions
   @Binding var fullscreen: Bool
   @ObservedObject var orientation: PlaybackOrientation
@@ -131,7 +156,7 @@ struct PlayerSurface: View {
       }.padding(.horizontal, 4).playbackGlass()
       Spacer(minLength: 0)
       if inline {
-        let showSkip = length > 0 && width >= (fullscreen && !divided ? 454 : 366)
+        let showSkip = length > 0 && width >= (fullscreen ? 454 : 366)
         HStack(spacing: 0) {
           if showSkip {
             icon(AppLanguage.text("Back 10 seconds"), "gobackward.10") { jump(-10000) }
@@ -144,7 +169,7 @@ struct PlayerSurface: View {
         Spacer(minLength: 0)
       }
       HStack(spacing: 0) {
-        if fullscreen && !divided {
+        if fullscreen {
           icon(AppLanguage.text("Rotate screen"), "rotate.right") {
             orientation.rotate {
               store.note = AppLanguage.text("Rotation is managed by the system in this window.")
@@ -163,10 +188,13 @@ struct PlayerSurface: View {
         let exit = fullscreen && !hasSubtitles
         let label = fullscreen ? AppLanguage.text("Exit full screen") : AppLanguage.text("Full screen")
         let symbol = fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-        icon(exit ? AppLanguage.text("Back") : label, exit ? "chevron.backward" : symbol) {
-          if fullscreen { back() } else { fullscreen = true }
-          revision += 1
-        }.accessibilityIdentifier("player.fullscreen")
+        // Half folded, no single picture could fill the screen.
+        if !divided {
+          icon(exit ? AppLanguage.text("Back") : label, exit ? "chevron.backward" : symbol) {
+            if fullscreen { back() } else { fullscreen = true }
+            revision += 1
+          }.accessibilityIdentifier("player.fullscreen")
+        }
         icon(AppLanguage.text("Playback settings"), "ellipsis") {
           options.drawer = true
           revision += 1
@@ -299,20 +327,20 @@ struct PlayerSurface: View {
       let inline = size.height < 280
       VStack(spacing: 0) {
         tools(inline: inline, width: size.width)
-        if fullscreen && !divided, let download = store.playbackDownload {
+        if fullscreen, let download = store.playbackDownload {
           PlaybackResourceStatus(download: download)
             .frame(maxWidth: 360).padding(.horizontal, 12).padding(.vertical, 4)
             .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
             .padding(.horizontal, 8).tint(.white)
-        } else if fullscreen && !divided && store.captionActive {
-          CaptionProgressView(time: time, compact: true)
+        } else if fullscreen && store.captionActive {
+          CaptionProgressView(compact: true)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .background(.black.opacity(0.72), in: Capsule())
             .padding(.horizontal, 8).allowsHitTesting(false)
         }
         Spacer(minLength: 0)
         if !inline {
-          transport
+          transport.offset(x: bleed.shift)
           Spacer(minLength: 0)
           if !captions.isEmpty && mode != "hidden" {
             Color.clear.frame(maxHeight: 56).allowsHitTesting(false)
@@ -328,18 +356,20 @@ struct PlayerSurface: View {
 
   var body: some View {
     ZStack {
-      Color.black
-      picture
-      if visible { Color.black.opacity(reduceTransparency ? 0.55 : 0.35).allowsHitTesting(false) }
-      if !options.adjustingBox { gestures }
-      if preview == nil {
-        if !store.pictureCues.isEmpty && mode != "hidden" {
-          PictureOverlay(rows: store.pictureCues, time: time)
-        } else if options.adjustingBox || (!captions.isEmpty && mode != "hidden") {
-          SubtitleBox(captions: captions, fontSize: options.fontSize, showControls: visible,
-                      adjusting: $options.adjustingBox)
+      ZStack {
+        Color.black
+        picture
+        if visible { Color.black.opacity(reduceTransparency ? 0.55 : 0.35).allowsHitTesting(false) }
+        if !options.adjustingBox { gestures }
+        if preview == nil {
+          if !store.pictureCues.isEmpty && mode != "hidden" {
+            PictureOverlay(rows: store.pictureCues, time: time)
+          } else if options.adjustingBox || (!captions.isEmpty && mode != "hidden") {
+            SubtitleBox(captions: captions, fontSize: options.fontSize, showControls: visible,
+                        adjusting: $options.adjustingBox)
+          }
         }
-      }
+      }.padding(bleed.padding)
       if let adjustment {
         Text(adjustment).font(.subheadline.bold()).monospacedDigit()
           .padding(.horizontal, 14).padding(.vertical, 7)
@@ -358,7 +388,7 @@ struct PlayerSurface: View {
           .background(.black.opacity(0.68), in: Capsule()).padding(.top, 12)
           .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
       } else if visible {
-        overlay
+        overlay.padding(bleed.reach)
       }
     }
     .background {
@@ -374,7 +404,7 @@ struct PlayerSurface: View {
           options.zoom = value
           options.pan = PictureTransform.offset(options.pan, focus: delta.focus, motion: delta.motion,
             factor: value / old, zoom: value, viewport: delta.size, aspect: pictureAspect)
-        }
+        }.padding(bleed.padding)
       }
     }
     .overlay(alignment: .top) {
@@ -383,13 +413,13 @@ struct PlayerSurface: View {
       }
     }
     .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: visible)
-    .clipped().foregroundStyle(.white).buttonStyle(.plain)
+    .clipShape(bleed).foregroundStyle(.white).buttonStyle(.plain)
     .background {
       if store.openingCover != nil {
         GeometryReader { geometry in
           Color.clear.preference(key: PictureDestination.self, value: PictureDestination(
             frame: geometry.frame(in: .global), ready: firstFrame, fullscreen: fullscreen))
-        }
+        }.padding(bleed.padding)
       }
     }
     .onReceive(player.publisher(for: \.timeControlStatus)) { status in

@@ -21,6 +21,8 @@ struct RemoteShelf: Identifiable {
   var wall: RemoteWall?
   /// Films on a share whose frames are ready, so the stage never opens on a blank picture.
   var framed = [Record]()
+  /// Every frame was tried. Connecting another server interrupts the work, which then goes on where it stopped.
+  var developed = false
   var loading = true
   var error = ""
   var id: String { server.id }
@@ -68,8 +70,9 @@ final class RemoteShelves: ObservableObject {
       Self.known = Dictionary(servers.map { ($0.id, $0) }) { _, new in new }
       shelves = servers.map { server in shelves.first { $0.server == server } ?? RemoteShelf(server: server) }
       await withTaskGroup(of: Void.self) { group in
-        for shelf in shelves where shelf.items.isEmpty || shelf.id == retry {
-          group.addTask { await self.load(shelf.server) }
+        for shelf in shelves {
+          if shelf.items.isEmpty || shelf.id == retry { group.addTask { await self.load(shelf.server) } }
+          else if !shelf.server.isCatalog && !shelf.developed { group.addTask { await self.frame(shelf.server) } }
         }
       }
     }
@@ -122,8 +125,11 @@ final class RemoteShelves: ObservableObject {
     for film in films.prefix(5) {
       if Task.isCancelled { return }
       if await RemoteStills.frame(server, film.s("Source"), large: false) != nil { ready.append(film) }
+      // The first frame opens the stage and the others join it, unless a fuller set is already there.
+      change(server) { if ready.count > $0.framed.count { $0.framed = ready } }
     }
-    change(server) { $0.framed = ready }
+    if Task.isCancelled { return }
+    change(server) { $0.framed = ready; $0.developed = true }
   }
 
   /// Gets a source ready before it is shown. A slow server only holds the page back for a moment.

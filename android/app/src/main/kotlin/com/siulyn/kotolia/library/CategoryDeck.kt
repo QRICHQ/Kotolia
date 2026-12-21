@@ -68,16 +68,17 @@ internal fun CategoryDeck(store: LibraryStore, shelf: RemoteShelf, all: () -> Un
 @Composable
 internal fun CategoryGallery(store: LibraryStore, shelf: RemoteShelf, close: () -> Unit, open: (RemoteLibrary) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val lanes = (maxWidth / 190.dp).toInt().coerceIn(2, 5)
+        val edges = pageEdges()
+        val lanes = ((maxWidth - edges.width) / 190.dp).toInt().coerceIn(2, 5)
         val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val gap = 12.dp
         val drop = 56.dp
-        val lane = (maxWidth - 40.dp - gap * (lanes - 1)) / lanes
+        val lane = (maxWidth - edges.width - 40.dp - gap * (lanes - 1)) / lanes
         val tiles = remember(shelf.libraries, lane) {
             categoryWall(shelf.libraries.map { it.folder.s("ID") }, lanes, lane.value, gap.value, drop.value)
         }
         LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(lanes), Modifier.fillMaxSize(), state = shelf.categories,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = status + 64.dp, bottom = LocalDockInset.current + 20.dp),
+            contentPadding = PaddingValues(start = edges.start + 20.dp, end = edges.end + 20.dp, top = status + 64.dp, bottom = LocalDockInset.current + 20.dp),
             horizontalArrangement = Arrangement.spacedBy(gap), verticalItemSpacing = gap) {
             shelf.libraries.forEachIndexed { index, library ->
                 // Each tile goes to the shortest lane, so a gap here is what sets the next lane lower.
@@ -88,7 +89,7 @@ internal fun CategoryGallery(store: LibraryStore, shelf: RemoteShelf, close: () 
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = status).padding(horizontal = 6.dp, vertical = 6.dp),
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = status).within(edges).padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
             Text(stringResource(R.string.server_categories), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)

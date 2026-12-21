@@ -48,24 +48,25 @@ internal fun FolderPage(store: LibraryStore, level: FolderLevel, close: () -> Un
     val page by animateColorAsState(ambient.page(), tween(400), label = "Page")
     val shade by animateColorAsState(ambient.shade, tween(400), label = "Shade")
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val edges = pageEdges()
     BoxWithConstraints(Modifier.fillMaxSize().background(page)) {
         val height = (maxHeight * .36f).coerceIn(220.dp, 400.dp)
         val grid = level.grid
         val barAt = with(LocalDensity.current) { (height - status - 84.dp).roundToPx() }
         val covered by remember(barAt) { derivedStateOf { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset < barAt } }
-        val columns = remember(maxWidth) { ShelfColumns(maxWidth, false) }
+        val columns = remember(maxWidth, edges) { ShelfColumns(maxWidth - edges.width, false) }
         val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
         LazyVerticalGrid(GridCells.Fixed(columns.tracks), Modifier.fillMaxSize(), grid,
-            contentPadding = PaddingValues(bottom = LocalDockInset.current + 16.dp)) {
+            contentPadding = PaddingValues(start = edges.start, end = edges.end, bottom = LocalDockInset.current + 16.dp)) {
             item("hero", span = whole) {
-                Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
+                Box(Modifier.bleed(edges).fillMaxWidth().height(height).clipToBounds()) {
                     val drift = Modifier.matchParentSize().graphicsLayer {
                         translationY = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset * .4f else 0f
                     }
                     if (picture != null) VideoCover(store, picture, drift, featured = true)
                     else Box(drift.background(Brush.linearGradient(titleInks(level.title))))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to shade.copy(.5f), .3f to shade.copy(.04f), .88f to shade.copy(.94f))))
-                    Column(Modifier.align(Alignment.BottomStart).padding(bottom = 34.dp).graphicsLayer {
+                    Column(Modifier.align(Alignment.BottomStart).within(edges).padding(bottom = 34.dp).graphicsLayer {
                         val gone = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset / (height.toPx() * .62f) else 1f
                         alpha = (1f - gone).coerceIn(0f, 1f)
                     }) {
@@ -98,7 +99,7 @@ internal fun PictureBar(title: String, detail: String, covered: Boolean, page: C
                         actions: @Composable (ink: Color) -> Unit = {}) {
     val solid by androidx.compose.animation.core.animateFloatAsState(if (covered) 0f else 1f, tween(Motion.Emphasis), label = "Bar")
     val ink by animateColorAsState(if (covered) Color.White else MaterialTheme.colorScheme.onBackground, tween(Motion.Emphasis), label = "Ink")
-    Row(Modifier.fillMaxWidth().background(page.copy(solid)).padding(top = status).padding(horizontal = 6.dp, vertical = 4.dp),
+    Row(Modifier.fillMaxWidth().background(page.copy(solid)).padding(top = status).within(pageEdges()).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = ink) }
         Box(Modifier.weight(1f)) {

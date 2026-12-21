@@ -56,7 +56,7 @@ internal fun ServerFrame(title: String, back: (() -> Unit)?, close: () -> Unit, 
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().widthIn(max = 960.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (back == null) Spacer(Modifier.width(12.dp))
+                    if (back == null) Spacer(Modifier.width(10.dp))
                     else IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.nas_close)) }
@@ -64,6 +64,18 @@ internal fun ServerFrame(title: String, back: (() -> Unit)?, close: () -> Unit, 
                 content()
             }
         }
+    }
+}
+
+@Composable
+private fun ServerOption(icon: ImageVector, title: String, busy: Boolean = false, click: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = click).heightIn(min = 54.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(icon, null, tint = accent)
+        }
+        Text(title, Modifier.padding(start = 14.dp), color = accent, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -87,7 +99,7 @@ internal fun AddServer(store: LibraryStore, close: () -> Unit, open: (MediaServe
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Text(stringResource(R.string.nas_intro), Modifier.padding(horizontal = 4.dp),
+                Text(stringResource(R.string.nas_intro),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             ServerKind.entries.chunked(4).forEachIndexed { index, kinds ->
@@ -109,34 +121,30 @@ internal fun AddServer(store: LibraryStore, close: () -> Unit, open: (MediaServe
                 }
             }
             item {
-                TextButton({
-                    finding = true
-                    status = 0
-                    scope.launch {
-                        try {
-                            devices = RemoteMedia.discover(store)
-                            if (devices.isEmpty()) status = R.string.nas_none
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { status = R.string.nas_none }
-                        finally { finding = false }
+                Surface(Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(16.dp)) {
+                    Column {
+                        ServerOption(Icons.Rounded.Wifi, stringResource(R.string.nas_find), finding) {
+                            finding = true
+                            status = 0
+                            scope.launch {
+                                try {
+                                    devices = RemoteMedia.discover(store)
+                                    if (devices.isEmpty()) status = R.string.nas_none
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { status = R.string.nas_none }
+                                finally { finding = false }
+                            }
+                        }
+                        if (status != 0) Text(stringResource(status), Modifier.padding(start = 52.dp, end = 16.dp, bottom = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        devices.forEach { device ->
+                            ServerOption(Icons.Rounded.Tv, device.s("Title")) {
+                                edit = MediaServer(kind = "dlna", name = device.s("Title"), address = device.s("ID"))
+                            }
+                        }
+                        HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(.5f))
+                        ServerOption(Icons.Rounded.Folder, stringResource(R.string.network_storage_pick)) { provider = true }
                     }
-                }, enabled = !finding) {
-                    if (finding) CircularProgressIndicator(Modifier.size(20.dp))
-                    else Icon(Icons.Rounded.Wifi, null)
-                    Text(stringResource(R.string.nas_find), Modifier.padding(start = 10.dp))
-                }
-            }
-            if (status != 0) item { Text(stringResource(status), style = MaterialTheme.typography.bodySmall) }
-            items(devices) { device ->
-                TextButton({ edit = MediaServer(kind = "dlna", name = device.s("Title"), address = device.s("ID")) }) {
-                    Text(device.s("Title"))
-                }
-            }
-            item {
-                HorizontalDivider()
-                TextButton({ provider = true }) {
-                    Icon(Icons.Rounded.Folder, null)
-                    Text(stringResource(R.string.network_storage_pick), Modifier.padding(start = 10.dp))
                 }
             }
         }

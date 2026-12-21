@@ -72,11 +72,12 @@ internal fun SeriesDetail(store: LibraryStore, series: RowData, close: () -> Uni
     val list = rememberLazyListState()
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val covered by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
+    val edges = pageEdges()
     BoxWithConstraints(Modifier.fillMaxSize().background(page)) {
         val height = (maxHeight * .46f).coerceIn(230.dp, 460.dp)
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = LocalDockInset.current + 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = edges.start, end = edges.end, bottom = LocalDockInset.current + 16.dp)) {
             item("hero") {
-                Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
+                Box(Modifier.bleed(edges).fillMaxWidth().height(height).clipToBounds()) {
                     Box(Modifier.matchParentSize().graphicsLayer {
                         translationY = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset * .4f else 0f
                     }) {
@@ -85,7 +86,7 @@ internal fun SeriesDetail(store: LibraryStore, series: RowData, close: () -> Uni
                     }
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to ambient.shade.copy(.55f), .3f to ambient.shade.copy(0f),
                         .4f to ambient.shade.copy(0f), .72f to ambient.shade.copy(.78f), 1f to ambient.shade)))
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 34.dp),
+                    Column(Modifier.align(Alignment.BottomStart).within(edges).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 34.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(series.s("title"), Modifier.semantics { heading() }, color = Color.White,
                             style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -111,7 +112,7 @@ internal fun SeriesDetail(store: LibraryStore, series: RowData, close: () -> Uni
             }
         }
         StatusBarOnPicture(covered)
-        Box(Modifier.fillMaxWidth().background(if (covered) Color.Transparent else page).padding(top = status)) {
+        Box(Modifier.fillMaxWidth().background(if (covered) Color.Transparent else page).padding(top = status).within(edges)) {
             CompositionLocalProvider(LocalContentColor provides if (covered) Color.White else MaterialTheme.colorScheme.onBackground) {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }

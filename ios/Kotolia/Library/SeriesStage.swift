@@ -8,6 +8,8 @@ struct SeriesStage: View {
   let coverID: String
   let tone: Ambient
   let size: CGSize
+  let edges: EdgeInsets
+  let facing: Bool
   let play: (Record) -> Void
 
   /// Continue the latest unfinished episode, then the one after the last finished episode.
@@ -46,12 +48,10 @@ struct SeriesStage: View {
               .background(.white, in: Capsule())
           }.buttonStyle(PressStyle(scale: 0.94)).accessibilityIdentifier("series.resume")
         }
-      }.foregroundStyle(.white).padding(.horizontal, 20).padding(.bottom, 38).frame(maxWidth: 660, alignment: .leading)
+      }.foregroundStyle(.white).padding(.horizontal, 20).padding(.bottom, edges.bottom + (facing ? 0 : 38)).frame(maxWidth: 660, alignment: .leading)
+        .padding(.leading, edges.leading).padding(.trailing, edges.trailing)
     }
     .frame(width: size.width, height: size.height).clipped()
-    .overlay(alignment: .bottom) {
-      AmbientPage(tone: tone).frame(height: 22)
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
-    }
+    .modifier(RisingPage(tone: tone, shown: !facing))
   }
 }

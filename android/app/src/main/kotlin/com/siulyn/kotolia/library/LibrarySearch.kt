@@ -152,7 +152,7 @@ private fun SearchResults(store: LibraryStore, results: LibraryContents, found: 
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VideoCover(store, video)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(video.s("title"), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        Text(video.s("title").withoutVideoExtension(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleSmall)
                         val info = listOfNotNull(
                             if (video.isEpisode) stringResource(R.string.library_episode, video.optInt("episode")) else null,

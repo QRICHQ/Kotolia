@@ -8,25 +8,23 @@ struct PlaybackHost: View {
   let media: Record
   @State private var fullscreenChoice: Bool?
   @State private var room = FilmRoom()
-  @Environment(\.colorScheme) private var outside
   @StateObject private var orientation = PlaybackOrientation()
 
   private var title: String {
-    guard media.isEpisode else { return media.s("title") }
+    guard media.isEpisode else { return media.displayTitle }
     return media.displayTitle + " · " + String(format: AppLanguage.text("Episode %d"), media.n("episode"))
   }
 
   var body: some View {
     CoverTransition(opening: store.openingCover, room: room.wall, finish: { store.openingCover = nil }) {
       NavigationStack {
-        PlaybackView(media: media, room: room, outside: outside, fullscreenChoice: $fullscreenChoice, orientation: orientation)
+        PlaybackView(media: media, room: room, fullscreenChoice: $fullscreenChoice, orientation: orientation)
           .navigationTitle(title)
           .navigationBarTitleDisplayMode(.inline)
           .toolbarBackground(.hidden, for: .navigationBar)
           .toolbarColorScheme(.dark, for: .navigationBar)
       }
-      .environment(\.colorScheme, .dark).environment(\.filmRoom, room)
-      .environment(\.outsideScheme, outside).tint(room.accent)
+      .environment(\.colorScheme, .dark).environment(\.filmRoom, room).tint(room.accent)
     }
     .id(media.identifier)
     .onAppear {
@@ -44,10 +42,12 @@ struct PlaybackHost: View {
 struct PlaybackView: View {
   let media: Record
   let room: FilmRoom
-  /// Sheets belong to the app around the room and keep its appearance.
-  let outside: ColorScheme
   @EnvironmentObject var store: LibraryStore
   @Environment(\.scenePhase) private var scene
+  @Environment(\.horizontalSizeClass) private var widthClass
+  @Environment(\.barsBeside) private var barsBeside
+  /// The screen is half folded, so the film shares it with its lines whatever was chosen.
+  @State private var bent = false
   @StateObject private var fast = HLSFastPlayback()
   private var player: AVPlayer { fast.player }
   @State private var failed = false
@@ -116,11 +116,11 @@ struct PlaybackView: View {
       if store.id != media.identifier { try await store.reload() }
     }
   }
-  private func picture(divided: Bool = false) -> some View {
+  private func picture(divided: Bool = false, bleed: PictureBleed = PictureBleed()) -> some View {
     let seekable = !online || player.currentItem?.seekableTimeRanges.isEmpty == false
     return PlayerSurface(fast: fast, time: time, duration: duration,
-                         captions: captions, seekable: seekable, divided: divided,
-                         options: $options, fullscreen: Binding(get: { fullscreen }, set: { fullscreenChoice = $0 }),
+                         captions: captions, seekable: seekable, divided: divided, bleed: bleed,
+                         options: $options, fullscreen: Binding(get: { fullscreen && !divided }, set: { fullscreenChoice = $0 }),
                          orientation: orientation, seek: seek, hasSubtitles: hasSubtitles,
                          back: back, requestCaptions: requestCaptions)
       .zIndex(1)
@@ -135,13 +135,8 @@ struct PlaybackView: View {
   private func back() {
     if options.drawer { options.drawer = false }
     else if options.adjustingBox { options.adjustingBox = false }
-    else if fullscreen && hasSubtitles { fullscreenChoice = false }
+    else if fullscreen && !bent && hasSubtitles { fullscreenChoice = false }
     else { store.close() }
-  }
-
-  private func isDivided(_ frame: GeometryProxy) -> Bool {
-    if #available(iOS 27.1, *) { return frame.activeDivision != nil }
-    return false
   }
 
   private func enterFullscreen() {
@@ -152,7 +147,7 @@ struct PlaybackView: View {
   private var subtitles: some View {
     VStack(spacing: 0) {
       if failed { Text("The system player can’t open this video.").foregroundStyle(.red).padding(6) }
-      if !fullscreen { PlaybackEpisodes(media: media) }
+      if !fullscreen || bent { PlaybackEpisodes(media: media) }
       StudioBar(media: media, time: time, mode: $options.mode, cursor: $cursor) {
         fast.pause()
         edit = EditItem(row: [
@@ -173,49 +168,45 @@ struct PlaybackView: View {
   }
 
   @ViewBuilder private func panes(_ frame: GeometryProxy, divided: Bool) -> some View {
-    if #available(iOS 27.1, *), divided {
-      // Keep controls off an active hinge, even in full screen. The player
-      // and transcription session belong to this screen, not either pane.
-      ArrangementView {
-        picture(divided: true)
-          .overlay { drawer }
-      } secondary: {
-        subtitles
-      }
-      .arrangementViewStyle(.split)
-    } else if fullscreen {
-      picture()
+    if fullscreen && !divided {
+      picture(bleed: PictureBleed(frame.safeAreaInsets, clear: barsBeside && !frame.isOccluded))
     } else {
-      // The system split style can collapse the second pane at compact
-      // heights. Keep subtitles reachable in a flat landscape window.
-      let wide = frame.size.width >= 600 && frame.size.width > frame.size.height
+      // An open screen holds the film on one page and its lines on the other. Bending it only moves the margins.
+      let spread = frame.spread(widthClass), crease = frame.crease
+      let page = frame.size
+      let wide = spread != nil || (crease == nil && page.width >= 600 && page.width > page.height)
       let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-      let width = wide ? frame.size.width * 0.56 : frame.size.width - 24
-      let height = min(wide ? frame.size.height : frame.size.height * 0.52, width * 9 / 16)
+      let width = spread.map { $0.seam - $0.margin - 24 } ?? (wide ? page.width * 0.56 : page.width - 24)
+      let height = min(wide ? page.height : crease.map { $0.minY - 8 } ?? page.height * 0.52, width * 9 / 16)
       let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
       layout {
-        picture().clipShape(shape).frame(width: width, height: height)
+        picture(divided: divided).clipShape(shape).frame(width: width, height: height)
           .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
-          .frame(maxHeight: wide ? .infinity : nil, alignment: frame.size.height > 600 ? .top : .center)
+          .frame(width: spread?.seam, height: crease?.minY)
+          .frame(maxHeight: wide ? .infinity : nil, alignment: spread == nil && page.height > 600 ? .top : .center)
         subtitles.frame(maxWidth: .infinity, maxHeight: .infinity)
+          .padding(.leading, spread?.margin ?? 0).padding(.top, crease?.height ?? 0)
       }
     }
   }
 
   private var drawer: some View {
-    PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen, live: live, player: fast.active) {
+    PlaybackDrawer(options: $options, media: media, fullscreen: fullscreen && !bent, live: live, player: fast.active) {
       fullscreenChoice = false
     }
   }
 
   var body: some View {
     GeometryReader { frame in
-      let divided = isDivided(frame)
+      let divided = frame.activeDivision != nil
       panes(frame, divided: divided)
         .overlay {
-          if !divided { drawer }
+          // Below a crease the panel has the lower half to itself.
+          drawer.padding(.top, frame.crease?.maxY ?? 0)
         }
+        .onChange(of: divided) { bent = $0 }
         .onAppear {
+          bent = divided
           resolveOpeningLayout()
           if fullscreen && !divided { enterFullscreen() }
         }
@@ -229,7 +220,7 @@ struct PlaybackView: View {
         }
     }
     .background(PlaybackWindow(orientation: orientation))
-    .background(FilmGlow(media: media, room: room, fullscreen: fullscreen))
+    .background(FilmGlow(media: media, room: room, fullscreen: fullscreen && !bent))
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         PlaybackActions(media: media, live: live)
@@ -239,13 +230,12 @@ struct PlaybackView: View {
       }
     }
     .accessibilityAction(.escape) { back() }
-    .inRoom()
     .modifier(PlayerCaptionPrompt(presented: $generationPrompt, mode: $options.mode, media: media, time: time))
     .onChange(of: hasSubtitles) { available in
       if available { generationPrompt = false }
     }
-    .toolbar(fullscreen ? .hidden : .visible, for: .navigationBar)
-    .statusBarHidden(fullscreen)
+    .toolbar(fullscreen && !bent ? .hidden : .visible, for: .navigationBar)
+    .statusBarHidden(fullscreen && !bent)
     .alert("Download offline subtitle models?", isPresented: Binding(
       get: { !store.autoOffer.isEmpty }, set: { _ in }
     )) {
@@ -259,8 +249,7 @@ struct PlaybackView: View {
         Text(String(format: AppLanguage.text("Download %@ to continue automatically. Videos and subtitles stay on your device."), size))
       }
     }
-    .dialogsOutside()
-    .sheet(item: $edit) { entry in EditorView(item: entry).environment(\.colorScheme, outside).tint(Palette.accent) }
+    .sheet(item: $edit) { entry in EditorView(item: entry) }
     .task(id: url) {
       guard media.s("waitingForCache").isEmpty else { return }
       guard let url else {

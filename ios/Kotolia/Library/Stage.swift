@@ -21,6 +21,10 @@ struct Stage: View {
   @Binding var selection: String?
   let tone: Ambient
   let size: CGSize
+  /// What the camera, a bar or a fold takes. The picture runs beneath it, the words stay clear.
+  let edges: EdgeInsets
+  /// The shelf lies beside the picture instead of below it.
+  let facing: Bool
   let actions: LibraryActions
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.accessibilityReduceMotion) private var still
@@ -63,16 +67,11 @@ struct Stage: View {
             }
           }
         }
-        .padding(.bottom, 40)
+        .padding(.bottom, edges.bottom + (facing ? 0 : short ? 32 : 40)).padding(.leading, edges.leading).padding(.trailing, edges.trailing)
       }
       .animation(.easeInOut(duration: 0.3), value: video.identifier)
       .frame(width: size.width, height: size.height).clipped()
-      // The shelf rises over the foot of the picture.
-      .overlay(alignment: .bottom) {
-        AmbientPage(tone: tone).frame(height: 22)
-          .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
-          .allowsHitTesting(false)
-      }
+      .modifier(RisingPage(tone: tone, shown: !facing))
       .onAppear { track(items) }
       .onChange(of: items.map(\.collectionID)) { _ in track(items) }
     }
@@ -96,10 +95,34 @@ struct Stage: View {
       .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())
       .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { position?.frame = $0 }
     }
-    .buttonStyle(.plain).ignoresSafeArea()
+    .buttonStyle(.plain).ignoresSafeArea().background(EdgeToEdgePager())
     .opacity(position != nil && store.openingCover?.source === position ? 0 : 1)
     .accessibilityLabel(item.displayTitle).accessibilityHint("Play")
     .accessibilityIdentifier("library.featuredCover")
+  }
+}
+
+/// The pager insets itself for the camera beside it once more and rests half that far from its pages.
+private struct EdgeToEdgePager: UIViewRepresentable {
+  func makeUIView(context: Context) -> Probe { Probe() }
+  func updateUIView(_ view: Probe, context: Context) {}
+
+  final class Probe: UIView {
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      var above = superview
+      while let view = above {
+        // The pager would also frost the picture under the bar.
+        if #available(iOS 26, *), let scroll = view as? UIScrollView { scroll.topEdgeEffect.isHidden = true }
+        if let scroll = view as? UIScrollView, scroll.contentInsetAdjustmentBehavior != .never {
+          scroll.contentInsetAdjustmentBehavior = .never
+          let width = max(1, scroll.bounds.width)
+          scroll.contentOffset.x = max(0, (scroll.contentOffset.x / width).rounded() * width)
+        }
+        if view is UICollectionView { return }
+        above = view.superview
+      }
+    }
   }
 }
 

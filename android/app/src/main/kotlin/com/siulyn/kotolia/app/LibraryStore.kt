@@ -420,8 +420,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
                 work()
                 Diagnostics.event("task.completed")
             } catch (e: Exception) {
-                Diagnostics.event(if (e is CancellationException) "task.cancelled" else "task.failed")
-                throw e
+                // The core reports a stop as a failed call. Whoever stopped it needs no notice about that.
+                val stopped = stopping || e is CancellationException
+                Diagnostics.event(if (stopped) "task.cancelled" else "task.failed")
+                throw if (stopped && e !is CancellationException) CancellationException("Stopped") else e
             } finally {
                 inferring = false
                 translationSession = ""

@@ -49,13 +49,14 @@ internal fun GenerationDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (importFile != null) Text(stringResource(R.string.generate_missing_subtitles))
+                if (importFile != null) Text(stringResource(
+                    if (store.studio.heardNothing) R.string.silent_video_hint else R.string.generate_missing_subtitles))
                 if (online) Text(stringResource(R.string.online_data_hint))
                 if (missing.isNotEmpty()) Text(stringResource(R.string.first_download_size, sizeText(missing.downloadBytes)))
                 if (bilingual && store.cloud.enabled)
                     Text(stringResource(R.string.cloud_destination, store.cloud.profile?.name.orEmpty()),
                         style = MaterialTheme.typography.bodySmall)
-                if (importFile != null) TextButton({ close(); importFile() }, enabled = store.canEditStudio) {
+                if (importFile != null) TextButton({ close(); importFile() }, enabled = store.canEditStudio, contentPadding = PaddingValues(vertical = 8.dp)) {
                     Text(stringResource(R.string.import_srt))
                 }
             }

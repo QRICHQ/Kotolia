@@ -80,7 +80,8 @@ internal fun Stage(
         store.openMedia(if (finished) RowData(item.toString()).put("position", 0L) else item, origin)
     }
     val origins = remember(items) { items.map { CoverOrigin() } }
-    Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
+    val edges = pageEdges()
+    Box(Modifier.bleed(edges).fillMaxWidth().height(height).clipToBounds()) {
         HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].collectionId }, beyondViewportPageCount = 1) { index ->
             val item = items[index]
             Box(Modifier.fillMaxSize().clipToBounds()
@@ -102,8 +103,8 @@ internal fun Stage(
             drawRect(Brush.verticalGradient(0f to shade.copy(.62f), .24f to shade.copy(0f)))
             drawRect(Brush.verticalGradient(.34f to shade.copy(0f), .66f to shade.copy(.72f), .9f to shade))
         })
-        bar()
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 34.dp),
+        Box(Modifier.within(edges)) { bar() }
+        Column(Modifier.align(Alignment.BottomStart).within(edges).fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = if (short) 25.dp else 34.dp),
             verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 14.dp)) {
             Column(Modifier.widthIn(max = 640.dp).graphicsLayer {
                 val shift = pager.currentPageOffsetFraction

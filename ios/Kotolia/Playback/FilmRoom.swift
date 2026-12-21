@@ -18,37 +18,7 @@ struct FilmRoom: Equatable {
 }
 
 private struct FilmRoomKey: EnvironmentKey { static let defaultValue = FilmRoom() }
-private struct OutsideSchemeKey: EnvironmentKey { static let defaultValue: ColorScheme? = nil }
-
-private struct RoomTint: ViewModifier {
-  let dialogs: Bool
-  @Environment(\.filmRoom) private var room
-  @Environment(\.outsideScheme) private var outside
-  func body(content: Content) -> some View {
-    content.tint(!dialogs ? room.accent : outside == nil ? Palette.accent : Color(hex: outside == .dark ? 0x8CCBFF : 0x0F5CB0))
-  }
-}
-
-/// Dialogs drawn by the app take the same side as the system's.
-struct OutsideScheme: ViewModifier {
-  @Environment(\.outsideScheme) private var outside
-  @Environment(\.colorScheme) private var scheme
-  func body(content: Content) -> some View { content.environment(\.colorScheme, outside ?? scheme).dialogsOutside() }
-}
-
-extension View {
-  /// System dialogs follow the app around the room, where the film's pale light would be hard to read.
-  /// Put this after them, and `inRoom` before them for the view they belong to.
-  func dialogsOutside() -> some View { modifier(RoomTint(dialogs: true)) }
-  func inRoom() -> some View { modifier(RoomTint(dialogs: false)) }
-}
-
 extension EnvironmentValues {
-  /// The appearance of the app around the film, set only while one is open.
-  var outsideScheme: ColorScheme? {
-    get { self[OutsideSchemeKey.self] }
-    set { self[OutsideSchemeKey.self] = newValue }
-  }
   var filmRoom: FilmRoom {
     get { self[FilmRoomKey.self] }
     set { self[FilmRoomKey.self] = newValue }

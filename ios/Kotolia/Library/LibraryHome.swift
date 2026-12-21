@@ -18,11 +18,14 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
   let choices: [ScopeChoice]
   let actions: LibraryActions
   @Binding var pinned: Bool
+  /// The film in front has a page of its own beside the shelf.
+  @Binding var facing: Bool
   @ViewBuilder let folderMenu: () -> FolderMenu
   @ViewBuilder let welcome: () -> Welcome
   @EnvironmentObject private var store: LibraryStore
   @EnvironmentObject private var remote: RemoteShelves
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.horizontalSizeClass) private var widthClass
   @AppStorage("librarySort") private var sort = LibrarySort.added
   @State private var selection: String?
   @State private var tone = Ambient()
@@ -43,38 +46,27 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
       let whole: CGFloat = proxy.size.height + top + proxy.safeAreaInsets.bottom
       let wide: CGFloat = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
       let limit: CGFloat = max(320, min(wide * 1.44, 760))
-      let stage = CGSize(width: wide, height: min(max(whole * 0.66, 320), limit))
-      ScrollViewReader { reader in
-        ScrollView {
-          LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-            if featured != nil {
-              Stage(contents: staged, selection: $selection, tone: tone, size: stage, actions: actions).id(folder)
-                .padding(.top, -top).padding(.leading, -proxy.safeAreaInsets.leading).padding(.trailing, -proxy.safeAreaInsets.trailing)
-            } else { welcome() }
-            // The chips stop reporting once they are pinned, so the line above them tells when they arrive.
-            Color.clear.frame(height: 1).id("shelf")
-              .onGeometryChange(for: Bool.self) {
-                $0.frame(in: .global).minY <= proxy.frame(in: .global).minY + 4
-              } action: { reached in
-                withAnimation(.easeOut(duration: 0.18)) { pinned = reached }
-              }
-            Section {
-              shelf.padding(.top, 6)
-                .frame(maxWidth: .infinity, minHeight: folder == "all" ? 0 : proxy.size.height - 64, alignment: .top)
-            } header: {
-              if showsScopes { ScopeChips(choices: choices, current: chosen, choose: actions.choose, connect: actions.connect)
-                .background {
-                  AmbientPage(tone: tone).padding(.top, -top - 1).padding(.horizontal, -60).opacity(pinned ? 1 : 0)
-                }
-              }
-            }
-          }.padding(.bottom, 24)
+      // On its side a phone shows the picture and the whole row of sources, clear of the tab bar.
+      let low = whole < 480 && !typeSize.isAccessibilitySize
+      let tall = low ? min(max(whole - proxy.safeAreaInsets.bottom - 54, 240), 320) : min(max(whole * 0.66, 320), limit)
+      let crease = proxy.crease
+      let bend = (crease?.height ?? 0) / 2
+      if featured != nil, let spread = proxy.spread(widthClass) {
+        FacingPages(spread: spread, height: proxy.size.height, edges: proxy.safeAreaInsets, tone: tone) { stage($0, $1, true) } page: {
+          titles(proxy, side: true) { EmptyView() }
+        }.onAppear { facing = true }.onDisappear { facing = false }
+      } else {
+        titles(proxy, bend: bend) {
+          if featured != nil {
+            let size = CGSize(width: wide, height: crease.map { top + $0.midY + RisingPage.corner } ?? tall)
+            stage(size, EdgeInsets(top: 0, leading: proxy.safeAreaInsets.leading, bottom: bend, trailing: proxy.safeAreaInsets.trailing), false)
+              .padding(.top, -top).padding(.leading, -proxy.safeAreaInsets.leading).padding(.trailing, -proxy.safeAreaInsets.trailing)
+          } else { welcome() }
         }
-        // Scrolled past the stage, the new source begins right under the chips.
-        .onChange(of: folder) { _ in if featured != nil, pinned { reader.scrollTo("shelf", anchor: .top) } }
       }
-      .modifier(PlainTopEdge())
     }
+    // A keyboard belongs to the sheet above. The page behind it stays where it is.
+    .ignoresSafeArea(.keyboard)
     .background(AmbientPage(tone: tone).ignoresSafeArea())
     .task(id: (featured.map { staged.cover(for: $0).identifier + staged.cover(for: $0).s("poster") } ?? "") + String(store.coverRevision)) {
       let next: Ambient?
@@ -82,6 +74,48 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
       else { next = nil }
       if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.45)) { tone = next ?? Ambient() } }
     }
+  }
+
+  private func stage(_ size: CGSize, _ edges: EdgeInsets, _ facing: Bool) -> some View {
+    Stage(contents: staged, selection: $selection, tone: tone, size: size, edges: edges, facing: facing, actions: actions).id(folder)
+      // Coming back from a film puts that film in front, whatever was looked at before.
+      .onChange(of: staged.featured.first?.collectionID) { _ in withAnimation(.smooth(duration: 0.35)) { selection = nil } }
+  }
+
+  /// The sources and all they hold, below whatever leads the page.
+  private func titles<Lead: View>(_ proxy: GeometryProxy, side: Bool = false, bend: CGFloat = 0, @ViewBuilder lead: () -> Lead) -> some View {
+    let top = proxy.safeAreaInsets.top
+    let lead = lead()
+    return ScrollViewReader { reader in
+      ScrollView {
+        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+          lead
+          // The chips stop reporting once they are pinned, so the line above them tells when they arrive.
+          Color.clear.frame(height: 1 + bend).id("shelf")
+            .onGeometryChange(for: Bool.self) {
+              $0.frame(in: .global).minY <= proxy.frame(in: .global).minY + 4
+            } action: { reached in
+              withAnimation(.easeOut(duration: 0.18)) { pinned = reached }
+            }
+          Section {
+            shelf.padding(.top, 6)
+              .frame(maxWidth: .infinity, minHeight: folder == "all" ? 0 : proxy.size.height - 64, alignment: .top)
+          } header: {
+            if showsScopes { ScopeChips(choices: choices, current: chosen, choose: actions.choose, connect: actions.connect)
+              .background {
+                AmbientPage(tone: tone)
+                  .clipShape(UnevenRoundedRectangle(topLeadingRadius: side ? RisingPage.corner : 0, style: .continuous))
+                  .padding(.top, side ? -top : -top - 1).padding(.leading, side ? 0 : -80).padding(.trailing, -80)
+                  .opacity(pinned ? 1 : 0)
+              }
+            }
+          }
+        }.padding(.bottom, 24)
+      }
+      // Scrolled past the stage, the new source begins right under the chips.
+      .onChange(of: folder) { _ in if featured != nil, pinned || side { reader.scrollTo("shelf", anchor: .top) } }
+    }
+    .modifier(PlainTopEdge())
   }
 
   @ViewBuilder private var shelf: some View {
@@ -145,13 +179,6 @@ struct LibraryHome<Welcome: View, FolderMenu: View>: View {
   }
 }
 
-/// The pinned chips paint the bar themselves, so the picture reaches the top of the screen untouched.
-private struct PlainTopEdge: ViewModifier {
-  func body(content: Content) -> some View {
-    if #available(iOS 26, *) { content.scrollEdgeEffectHidden(for: .top) } else { content }
-  }
-}
-
 private struct ScopeChips: View {
   let choices: [ScopeChoice]
   let current: String
@@ -178,7 +205,7 @@ private struct ScopeChips: View {
       .onChange(of: current) { value in
         withAnimation(still ? nil : .easeOut(duration: 0.25)) { reader.scrollTo(value) }
       }
-    }.frame(height: 58)
+    }.frame(height: 58).modifier(ClearOfBars())
   }
 
   private func chip(_ choice: ScopeChoice) -> some View {

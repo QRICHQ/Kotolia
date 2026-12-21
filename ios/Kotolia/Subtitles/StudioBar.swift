@@ -132,10 +132,10 @@ struct StudioBar: View {
     } else if store.captionActive {
       HStack(spacing: 12) {
         ListeningBars()
-        CaptionProgressView(time: time)
+        CaptionProgressView()
         Spacer(minLength: 0)
         // Lines already translated are kept, so this one only takes a rest.
-        StopCaptions(title: store.generating ? "Stop" : "Pause").disabled(store.stopping).buttonStyle(.bordered).accessibilityIdentifier("subtitles.stop")
+        StopCaptions(title: store.captionsCanRest ? "Pause" : "Stop").disabled(store.stopping).buttonStyle(.bordered).accessibilityIdentifier("subtitles.stop")
       }.statusCard()
     } else if store.cloudRetryCount > 0 && !empty {
       HStack {
@@ -262,7 +262,7 @@ struct StudioBar: View {
           .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
       }
       beginning
-    }.padding(.horizontal, 16).padding(.top, 6).inRoom()
+    }.padding(.horizontal, 16).padding(.top, 6)
       .confirmationDialog("Retranslate all?", isPresented: $confirmAll, titleVisibility: .visible) {
         Button("Keep my edits") { start(true, intent: .all(preserveEdits: true)) }
         Button("Translate edited lines too") { start(true, intent: .all(preserveEdits: false)) }
@@ -305,7 +305,6 @@ struct StudioBar: View {
         Button("Delete", role: .destructive) { store.update("deleteRun", ["run": studio.s("run")]) }
         Button("Cancel", role: .cancel) {}
       }
-      .dialogsOutside()
       .actionDialog(isPresented: $adjusting, title: AppLanguage.text("Subtitle timing"),
                     confirm: AppLanguage.text("Apply"), action: {
         store.update("offset", ["run": studio.s("run"), "offset": offset])

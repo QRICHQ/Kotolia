@@ -29,6 +29,7 @@ import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.library.updateCover
 import com.siulyn.kotolia.models.autoTranslateCurrent
+import com.siulyn.kotolia.library.withoutVideoExtension
 import com.siulyn.kotolia.shared.sizeText
 import com.siulyn.kotolia.subtitles.GenerationDialog
 import com.siulyn.kotolia.subtitles.SubtitlePanel
@@ -121,7 +122,7 @@ private fun Playback(store: LibraryStore, media: RowData, options: PlayerOptions
             .padding(horizontal = if (fullscreen) 0.dp else 12.dp)) {
             if (!fullscreen) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ store.close() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
-                Text(media.s("title"), Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium,
+                Text(media.s("title").withoutVideoExtension(), Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 PlayerFavorite(store, media)

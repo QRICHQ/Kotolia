@@ -413,7 +413,6 @@
     <string name="marking_speakers">音声の重なりを検出中…</string>
     <string name="separating_speech">重なった音声を分離中…</string>
     <string name="video_coverage">処理済み %1$s / %2$s</string>
-    <string name="generated_until">現在の区間は %1$s まで生成済み</string>
     <string name="seek_to_line">この行から再生</string>
     <string name="line_by_line">字幕</string>
     <string name="cue_actions">%1$s の字幕操作</string>
@@ -736,4 +735,5 @@
     <string name="search_server_empty">一致する作品はありません</string>
     <string name="search_server_partial">このサーバーは内容が多いため、一部だけを検索しました。語句を足すと絞り込めます。</string>
     <string name="search_show_all">%1$d 件をすべて表示</string>
+    <string name="listening_and_translating">聞き取りながら翻訳中</string>
 </resources>

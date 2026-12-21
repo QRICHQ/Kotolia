@@ -69,16 +69,17 @@ internal fun ShowPage(store: LibraryStore, show: RemoteShow, close: () -> Unit) 
         local[item.s("Source")]?.let { store.openMedia(it) }
             ?: store.openRemote(item.namedEpisode(show.row.s("Title")), RemoteMedia.cachedPoster(show.server, item.s("Poster")))
     }
+    val edges = pageEdges()
     BoxWithConstraints(Modifier.fillMaxSize().background(page)) {
         val height = (maxHeight * .58f).coerceIn(300.dp, 620.dp)
-        val columns = (maxWidth / 380.dp).toInt().coerceIn(1, 3)
+        val columns = ((maxWidth - edges.width) / 380.dp).toInt().coerceIn(1, 3)
         val density = LocalDensity.current
         val barAt = with(density) { (height - status - 76.dp).roundToPx() }
         val covered by remember(barAt) { derivedStateOf { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset < barAt } }
         val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(bottom = LocalDockInset.current + 24.dp)) {
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(start = edges.start, end = edges.end, bottom = LocalDockInset.current + 24.dp)) {
             item("hero", span = whole) {
-                Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
+                Box(Modifier.bleed(edges).fillMaxWidth().height(height).clipToBounds()) {
                     Box(Modifier.matchParentSize().graphicsLayer {
                         translationY = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset * .4f else 0f
                     }) {
@@ -88,7 +89,7 @@ internal fun ShowPage(store: LibraryStore, show: RemoteShow, close: () -> Unit) 
                     }
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to shade.copy(.5f), .22f to shade.copy(0f),
                         .36f to shade.copy(0f), .68f to shade.copy(.78f), .92f to shade)))
-                    ShowTitle(show, next, watched, ::play, Modifier.align(Alignment.BottomStart).graphicsLayer {
+                    ShowTitle(show, next, watched, ::play, Modifier.align(Alignment.BottomStart).within(edges).graphicsLayer {
                         // The words leave before they reach the status bar.
                         val gone = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset / (size.height * .75f) else 1f
                         alpha = (1f - gone).coerceIn(0f, 1f)

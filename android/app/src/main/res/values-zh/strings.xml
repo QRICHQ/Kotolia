@@ -413,7 +413,6 @@
     <string name="marking_speakers">正在检测重叠语音</string>
     <string name="separating_speech">正在分离重叠语音…</string>
     <string name="video_coverage">已覆盖 %1$s / %2$s</string>
-    <string name="generated_until">当前片段已生成到 %1$s</string>
     <string name="seek_to_line">从这一句播放</string>
     <string name="line_by_line">逐句</string>
     <string name="cue_actions">%1$s 字幕操作</string>
@@ -736,4 +735,5 @@
     <string name="search_server_empty">这里没有匹配的内容</string>
     <string name="search_server_partial">这台服务器内容较多，只搜了一部分。多输入几个字会更准确。</string>
     <string name="search_show_all">显示全部 %1$d 项</string>
+    <string name="listening_and_translating">边听边译</string>
 </resources>

@@ -63,6 +63,12 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
         else -> remember(server, remoteItems, framed, media) { LibraryContents(stageTitles(server, remoteItems, framed, media), "all", "") }
     }
     val pager = key(scope) { rememberPagerState { onStage.featured.size } }
+    // Coming back from a film puts that film in front, whatever was looked at before.
+    val front = onStage.featured.firstOrNull()?.collectionId
+    var shown by remember(scope) { mutableStateOf(front) }
+    LaunchedEffect(pager, front) {
+        if (front != shown) { shown = front; pager.scrollToPage(0) }
+    }
     val choices = buildList {
         add(CollectionChoice("all", stringResource(R.string.all_videos), Icons.Rounded.VideoLibrary))
         if (shelves.isNotEmpty()) add(CollectionChoice(deviceScope, stringResource(R.string.source_device), Icons.Rounded.PhoneAndroid))

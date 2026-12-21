@@ -19,6 +19,7 @@ import com.siulyn.kotolia.downloads.downloadVideo
 import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuDivider
 import com.siulyn.kotolia.shared.PopMenuItem
 import com.siulyn.kotolia.shared.SoftAlert
 
@@ -59,37 +60,41 @@ internal fun StudioMenu(
                     enabled = session?.finalizing != true && session?.completed != true,
                 )
             }
-            val actions = buildList {
-                if (rows.isNotEmpty()) {
-                    add(R.string.subtitle_display)
-                    add(R.string.adjust_timing)
-                    add(R.string.switch_version)
-                    add(R.string.export_subtitles)
-                }
-                else if (store.sourceTracks.isNotEmpty() || view.list("runs").isNotEmpty()) add(R.string.switch_version)
-                add(R.string.import_srt)
-                add(R.string.add_a_line)
-                if (rows.isNotEmpty()) {
-                    add(R.string.create_subtitles)
-                    if (store.supportsTranslation) add(R.string.retranslate_all)
-                    if (view.s("translation").isNotEmpty()) add(R.string.clear_translation)
-                }
+            val written = rows.isNotEmpty()
+            // Looks first, then the translation, then the text itself, and leaving with a copy last.
+            val groups = listOf(
+                buildList { if (written) add(R.string.subtitle_display) },
+                buildList {
+                    if (written && store.supportsTranslation) add(R.string.retranslate_all)
+                    if (written && view.s("translation").isNotEmpty()) add(R.string.clear_translation)
+                },
+                buildList {
+                    add(R.string.import_srt)
+                    add(R.string.add_a_line)
+                    if (written) add(R.string.create_subtitles)
+                    if (written || store.sourceTracks.isNotEmpty() || view.list("runs").isNotEmpty()) add(R.string.switch_version)
+                    if (written) add(R.string.adjust_timing)
+                },
+                buildList { if (written) add(R.string.export_subtitles) },
+            ).filter { it.isNotEmpty() }
+            groups.forEachIndexed { index, actions ->
+                if (index > 0 || online) PopMenuDivider()
+                for (item in actions) PopMenuItem(
+                    text = {
+                        Text(stringResource(if (item == R.string.create_subtitles) R.string.fresh_audio else item), color = if (item == R.string.clear_translation && store.canEditStudio)
+                            MaterialTheme.colorScheme.error else LocalContentColor.current)
+                    },
+                    enabled = store.canEditStudio || item == R.string.subtitle_display || item == R.string.export_subtitles,
+                    onClick = {
+                        open = false
+                        when (item) {
+                            R.string.import_srt -> files.load()
+                            R.string.add_a_line -> add()
+                            else -> sheet = item
+                        }
+                    },
+                )
             }
-            for (item in actions) PopMenuItem(
-                text = {
-                    Text(stringResource(if (item == R.string.create_subtitles) R.string.fresh_audio else item), color = if (item == R.string.clear_translation && store.canEditStudio)
-                        MaterialTheme.colorScheme.error else LocalContentColor.current)
-                },
-                enabled = store.canEditStudio || item == R.string.subtitle_display || item == R.string.export_subtitles,
-                onClick = {
-                    open = false
-                    when (item) {
-                        R.string.import_srt -> files.load()
-                        R.string.add_a_line -> add()
-                        else -> sheet = item
-                    }
-                },
-            )
         }
     }
     when (sheet) {
