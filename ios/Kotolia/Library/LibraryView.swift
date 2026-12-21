@@ -13,6 +13,7 @@ struct LibraryView: View {
   let openBrowser: () -> Void
   @EnvironmentObject private var store: LibraryStore
   @State private var picking = false
+  @State private var network = false
   @State private var removing: Record?
   @State private var editingFolder = false
   @State private var folderID = ""
@@ -77,6 +78,7 @@ struct LibraryView: View {
       }
     }
     .modifier(LibrarySearchPresentation(isPresented: $searching, wide: widthClass == .regular))
+    .sheet(isPresented: $network) { NetworkLibrary() }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.movie, .video]) { result in
       do { store.importVideo(try result.get()) } catch { store.note = AppLanguage.text("Unable to open the selected file") }
     }
@@ -152,6 +154,7 @@ struct LibraryView: View {
         Menu {
           Button { picking = true } label: { Label("Import video", systemImage: "film") }
             .accessibilityIdentifier("library.import")
+          Button { network = true } label: { Label("Network storage (NAS)", systemImage: "externaldrive.connected.to.line.below") }
           Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
             .accessibilityIdentifier("library.newSeries")
           Button { editFolder() } label: { Label("New folder", systemImage: "folder.badge.plus") }

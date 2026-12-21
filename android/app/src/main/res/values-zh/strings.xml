@@ -675,4 +675,10 @@
     <string name="download_limit_reached">已达下载并发上限</string>
     <string name="brightness">亮度</string>
     <string name="volume">音量</string>
+    <string name="network_storage">网络存储（NAS）</string>
+    <string name="network_storage_hint">在“文件”中选择 SMB 或 WebDAV 文件夹。使用群晖或威联通时，请先启用相应的文件提供程序。</string>
+    <string name="network_storage_pick">选择网络文件夹</string>
+    <string name="network_storage_empty">此文件夹中没有视频</string>
+    <string name="network_storage_failed">无法打开文件夹，请检查连接或重新选择。</string>
+    <string name="network_storage_up">上一级文件夹</string>
 </resources>

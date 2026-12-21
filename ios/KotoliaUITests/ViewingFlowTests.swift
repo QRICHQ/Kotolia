@@ -32,6 +32,15 @@ final class ViewingFlowTests: XCTestCase {
     add(shot)
   }
 
+  func testNetworkFolderPickerEntry() {
+    start(language: "en")
+    tap(item("library.add"))
+    tap(app.buttons["Network storage (NAS)"].firstMatch)
+    XCTAssertTrue(app.buttons["Choose network folder"].firstMatch.waitForExistence(timeout: 5))
+    tap(app.buttons["Close"].firstMatch)
+    XCTAssertTrue(item("library.add").waitForExistence(timeout: 5))
+  }
+
   func testEmptyLibraryWithFolders() {
     start(language: "en")
     let open = item("library.openVideo")

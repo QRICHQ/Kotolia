@@ -675,4 +675,10 @@
     <string name="download_limit_reached">同時ダウンロード数の上限に達しました</string>
     <string name="brightness">明るさ</string>
     <string name="volume">音量</string>
+    <string name="network_storage">ネットワークストレージ（NAS）</string>
+    <string name="network_storage_hint">「ファイル」で SMB または WebDAV フォルダを選択します。Synology や QNAP はファイルプロバイダを先に有効にしてください。</string>
+    <string name="network_storage_pick">ネットワークフォルダを選択</string>
+    <string name="network_storage_empty">このフォルダには動画がありません</string>
+    <string name="network_storage_failed">フォルダを開けません。接続を確認するか、もう一度選択してください。</string>
+    <string name="network_storage_up">親フォルダ</string>
 </resources>

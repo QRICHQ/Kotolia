@@ -46,6 +46,8 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     val media = remember(store.state) { store.media }
     val folders = remember(store.state) { store.state.list("folders") }
     val series = remember(store.state) { store.state.list("series") }
+    var network by rememberSaveable { mutableStateOf(false) }
+    if (network) NetworkLibrary(store) { network = false }
     var adding by remember { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     val folder = store.libraryFolder
@@ -107,6 +109,8 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
                     DropdownMenu(adding, { adding = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.import_video)) }, { adding = false; open() },
                             leadingIcon = { Icon(Icons.Rounded.VideoFile, null) })
+                        DropdownMenuItem({ Text(stringResource(R.string.network_storage)) }, { adding = false; network = true },
+                            leadingIcon = { Icon(Icons.Rounded.Dns, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.series_new)) }, { adding = false; creating = true },
                             leadingIcon = { Icon(Icons.Rounded.VideoLibrary, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { adding = false; editId = "" },

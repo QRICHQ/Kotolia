@@ -676,4 +676,10 @@
     <string name="download_limit_reached">Download limit reached</string>
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>
+    <string name="network_storage">Network storage (NAS)</string>
+    <string name="network_storage_hint">Choose an SMB or WebDAV folder in Files. For Synology or QNAP, enable the file provider first.</string>
+    <string name="network_storage_pick">Choose network folder</string>
+    <string name="network_storage_empty">No videos in this folder</string>
+    <string name="network_storage_failed">Cannot open this folder. Check the connection or select it again.</string>
+    <string name="network_storage_up">Parent folder</string>
 </resources>
