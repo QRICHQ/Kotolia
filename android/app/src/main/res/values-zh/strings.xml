@@ -673,4 +673,6 @@
     <string name="video_limit">同时下载的视频数</string>
     <string name="segment_limit">每个视频的 HLS 分片并发数</string>
     <string name="download_limit_reached">已达下载并发上限</string>
+    <string name="brightness">亮度</string>
+    <string name="volume">音量</string>
 </resources>

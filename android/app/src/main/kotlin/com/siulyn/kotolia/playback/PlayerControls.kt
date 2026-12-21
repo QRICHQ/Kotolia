@@ -31,8 +31,8 @@ internal fun PlayerControls(
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         BoxWithConstraints(Modifier.fillMaxSize().testTag("player.controls")) {
             val full = options.fullscreen
-            val showTime = maxWidth >= 314.dp
-            val showSpeed = maxWidth >= 268.dp
+            val showSpeed = maxWidth >= 340.dp
+            val showSkip = maxWidth >= 480.dp
             val small = maxWidth < 440.dp
             val canRotate = full && options.rotationAvailable && maxWidth >= 200.dp
             val roomForCaptions = maxWidth >= if (canRotate) 248.dp else 200.dp
@@ -107,19 +107,19 @@ internal fun PlayerControls(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!small && playing && session.seekable) IconButton({ seek(session.position - 10000) }) {
+                if (showSkip && session.seekable) IconButton({ seek(session.position - 10000) }) {
                     Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
                 }
                 IconButton(togglePlay, Modifier.testTag("player.play")) {
                     Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(30.dp))
                 }
-                if (!small && playing && session.seekable) IconButton({ seek(session.position + 10000) }) {
+                if (showSkip && session.seekable) IconButton({ seek(session.position + 10000) }) {
                     Icon(Icons.Rounded.Forward10, stringResource(R.string.forward_10_seconds))
                 }
                 PlaybackTimeline(
                     position = session.position, duration = session.player.duration.coerceAtLeast(0L),
-                    seekable = session.seekable, durationVisible = roomForSound && showTime,
+                    seekable = session.seekable, durationVisible = true,
                     seek = seek, sliding = sliding,
                     buffered = { span ->
                         span(if (session.online) session.position else 0L, session.bufferedEnd)

@@ -75,6 +75,8 @@ struct PlayerSurface: View {
     PlaybackSpeed.hold(storedHoldSpeed)
   }
   @State private var held = false
+  @State private var volume: Float = 1
+  @State private var adjustment: String?
   @State private var pinching = false
   private var accelerating: Bool { held && playing }
   @State private var drag: Double?
@@ -276,7 +278,7 @@ struct PlayerSurface: View {
   private var gestures: some View {
     PlayerGestures(time: time, duration: length, swipe: swipe, voiceOver: voiceOver,
                    fullscreen: fullscreen, aspect: pictureAspect, pinching: pinching, zoom: options.zoom,
-                   offset: $options.pan, preview: $preview, held: $held) {
+                   offset: $options.pan, preview: $preview, held: $held, volume: $volume, adjustment: $adjustment) {
       controls.toggle()
     } doubleTap: { fraction in
       if fraction < 0.35 { jump(-10000) }
@@ -338,7 +340,12 @@ struct PlayerSurface: View {
                       adjusting: $options.adjustingBox)
         }
       }
-      if let preview {
+      if let adjustment {
+        Text(adjustment).font(.subheadline.bold()).monospacedDigit()
+          .padding(.horizontal, 14).padding(.vertical, 7)
+          .background(.black.opacity(0.68), in: Capsule()).padding(.top, 12)
+          .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
+      } else if let preview {
         SeekCard(preview: preview, item: player.currentItem)
           .id(player.currentItem)
           .allowsHitTesting(false).accessibilityIdentifier("player.seekPreview")
@@ -396,6 +403,10 @@ struct PlayerSurface: View {
     .onChange(of: accelerating) { active in
       guard playing else { return }
       fast.play(active ? holdSpeed : speed, store: store)
+    }
+    .onChange(of: volume) { value in
+      player.volume = value
+      fast.queue?.volume = value
     }
     .onChange(of: speed) { speed in
       player.defaultRate = Float(speed)

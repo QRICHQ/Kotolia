@@ -9,6 +9,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import android.media.AudioManager
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -72,6 +75,16 @@ internal fun PlayerGestures(
     toggleControls: () -> Unit, togglePlay: () -> Unit, seek: (Long) -> Unit,
 ) {
     if (!enabled) return
+    val activity = LocalActivity.current
+    val window = activity?.window
+    val audio = remember(activity) { activity?.getSystemService(AudioManager::class.java) }
+    DisposableEffect(window, options.fullscreen) {
+        val initial = window?.attributes?.screenBrightness
+        onDispose {
+            if (window != null && initial != null && window.attributes.screenBrightness != initial)
+                window.attributes = window.attributes.apply { screenBrightness = initial }
+        }
+    }
     val isPlaying by rememberUpdatedState(playing)
     val isHolding by rememberUpdatedState(holding)
     val jump by rememberUpdatedState(seek)
@@ -104,8 +117,12 @@ internal fun PlayerGestures(
                     val start = player.currentPosition
                     val duration = player.duration
                     val pan = options.fullscreen && options.zoom > 1f
-                    if (!pan && (!swipe || !player.isCurrentMediaItemSeekable || duration <= 0L ||
+                    val canSeek = swipe && player.isCurrentMediaItemSeekable && duration > 0L
+                    if (!pan && ((!canSeek && !options.fullscreen) ||
                         down.position.x !in edge..(size.width - edge))) return@awaitEachGesture
+                    val light = down.position.x < size.width / 2f
+                    var baseline: Float? = null
+                    var maxVolume = 1
                     var moving = false
                     var target: SeekPreview? = null
                     try {
@@ -125,6 +142,29 @@ internal fun PlayerGestures(
                                 options.movePicture(player, size, Offset.Zero, movement, 1f)
                                 continue
                             }
+                            if (target == null && options.fullscreen && window != null && audio != null &&
+                                (baseline != null || abs(delta.y) > abs(delta.x) * 1.25f && abs(delta.y) > viewConfiguration.touchSlop)) {
+                                change.consume()
+                                if (baseline == null) {
+                                    maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                    baseline = if (light) window.attributes.screenBrightness.takeIf { it >= 0f }
+                                        ?: (Settings.System.getInt(window.context.contentResolver,
+                                            Settings.System.SCREEN_BRIGHTNESS, 128) / 255f)
+                                    else audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVolume
+                                }
+                                val level = (baseline - delta.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                if (light) window.attributes = window.attributes.apply { screenBrightness = level.coerceAtLeast(.01f) }
+                                else if (!audio.isVolumeFixed) {
+                                    val desired = (level * maxVolume + .5f).toInt()
+                                    if (desired != audio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
+                                        try { audio.setStreamVolume(AudioManager.STREAM_MUSIC, desired, 0) }
+                                        catch (_: SecurityException) { break }
+                                    }
+                                }
+                                options.adjustment = light to level
+                                continue
+                            }
+                            if (!canSeek) break
                             if (target == null) {
                                 if (delta.getDistance() < viewConfiguration.touchSlop) continue
                                 if (abs(delta.x) <= abs(delta.y) * 1.25f) break
@@ -135,6 +175,7 @@ internal fun PlayerGestures(
                             showPreview(target)
                         }
                     } finally {
+                        options.adjustment = null
                         if (target != null) showPreview(null)
                     }
                 }

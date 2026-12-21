@@ -674,4 +674,6 @@
     <string name="video_limit">Simultaneous downloads</string>
     <string name="segment_limit">HLS segments per video</string>
     <string name="download_limit_reached">Download limit reached</string>
+    <string name="brightness">Brightness</string>
+    <string name="volume">Volume</string>
 </resources>

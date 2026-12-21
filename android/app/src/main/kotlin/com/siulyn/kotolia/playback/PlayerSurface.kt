@@ -48,7 +48,7 @@ internal fun PlayerSurface(
     var sliding by remember { mutableStateOf(false) }
     val rate = if (holding && playing) options.holdSpeed else options.speed
     val available = !options.drawer && !options.adjusting
-    val visible = available && controls && !pinching && !holding && preview == null
+    val visible = options.adjustment == null && available && controls && !pinching && !holding && preview == null
 
     fun interact() { controls = true; interaction++ }
     fun seek(ms: Long) {
@@ -112,6 +112,13 @@ internal fun PlayerSurface(
             ::togglePlay, ::seek, ::interact) { sliding = it }
         if (available && options.fullscreen) {
             ZoomFeedback((options.zoom * 100).roundToInt(), pinching, Modifier.align(Alignment.TopCenter))
+        }
+        options.adjustment?.let { (light, level) ->
+            val label = stringResource(if (light) R.string.brightness else R.string.volume)
+            Text("$label  " + (level * 100).roundToInt() + "%",
+                Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                    .background(Color.Black.copy(.7f), RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
+                color = Color.White, style = MaterialTheme.typography.labelLarge)
         }
         val target = preview
         Box(Modifier.align(Alignment.Center).offset(y = (-14).dp).graphicsLayer {
