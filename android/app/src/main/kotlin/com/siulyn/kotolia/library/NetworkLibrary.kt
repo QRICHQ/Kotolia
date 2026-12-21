@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import kotlinx.coroutines.*
+import com.siulyn.kotolia.shared.SoftSheet
 
 private data class NetworkEntry(val uri: Uri, val title: String, val folder: Boolean)
 
@@ -70,7 +71,7 @@ internal fun ProviderFolder(store: LibraryStore, close: () -> Unit) {
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }
-    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SoftSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)) {
             item {
                 Text(stringResource(R.string.network_storage), style = MaterialTheme.typography.titleLarge)

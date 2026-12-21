@@ -27,6 +27,7 @@ type request struct {
 	Op, ID, Source, Handle string
 	Offset                 int64
 	Start                  int
+	Large                  bool
 	Server                 server
 }
 type entry struct {
@@ -136,7 +137,7 @@ func run(q request, buf []byte) (reply, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
 	defer cancel()
 	if q.Op == "poster" {
-		return poster(ctx, s, q.ID, buf)
+		return poster(ctx, s, q.ID, q.Large, buf)
 	}
 	var rev string
 	if q.Op == "open" {

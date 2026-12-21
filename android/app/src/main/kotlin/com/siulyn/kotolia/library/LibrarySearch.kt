@@ -23,10 +23,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.shared.FullDialog
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
@@ -54,9 +53,7 @@ internal fun LibrarySearch(store: LibraryStore, media: List<RowData>, close: () 
     fun commit() {
         if (query.isNotBlank()) update(recent.recordQuery(query))
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
-    )) {
+    FullDialog(close) {
         val focus = remember { FocusRequester() }
         val manager = LocalFocusManager.current
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

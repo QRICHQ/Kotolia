@@ -35,7 +35,7 @@ final class ViewingFlowTests: XCTestCase {
   func testNetworkFolderPickerEntry() {
     start(language: "en")
     tap(item("library.add"))
-    tap(app.buttons["Media servers & NAS"].firstMatch)
+    tap(app.buttons["Connect a server"].firstMatch)
     XCTAssertTrue(app.buttons["Choose network folder"].firstMatch.waitForExistence(timeout: 5))
     tap(app.buttons["Close"].firstMatch)
     XCTAssertTrue(item("library.add").waitForExistence(timeout: 5))
@@ -54,7 +54,7 @@ final class ViewingFlowTests: XCTestCase {
     save("library-empty-zh")
     tap(addButton)
     save("library-add-zh")
-    tap(app.buttons["媒体服务器与 NAS"].firstMatch)
+    tap(app.buttons["连接服务器"].firstMatch)
     for kind in ["smb", "webdav", "sftp", "nfs", "jellyfin", "emby", "plex", "dlna"] {
       XCTAssertTrue(item("server." + kind).exists)
     }
@@ -68,19 +68,49 @@ final class ViewingFlowTests: XCTestCase {
     let address = try await page.start(movie: Data(base64Encoded: movie))
     start(language: "en", dark: true)
     tap(item("library.add"))
-    tap(app.buttons["Media servers & NAS"].firstMatch)
+    tap(app.buttons["Connect a server"].firstMatch)
     save("server-picker")
     tap(item("server.webdav"))
     let field = item("server.address")
     tap(field)
     field.typeText(address)
     tap(item("server.connect"))
-    let server = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "WebDAV")).firstMatch
-    XCTAssertTrue(app.staticTexts["My servers"].firstMatch.waitForExistence(timeout: 10))
-    tap(server)
-    tap(app.buttons["Sample.mp4"].firstMatch)
+    // A new connection opens in the library, already showing what is on it.
+    let film = app.buttons["Sample.mp4"].firstMatch
+    XCTAssertTrue(film.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["WebDAV"].firstMatch.isSelected)
+    // Connecting is offered here. Managing connections belongs to Settings.
+    XCTAssertFalse(item("library.connect").exists)
+    XCTAssertFalse(app.buttons["My servers"].exists)
+    save("server-folder")
+    tap(film)
     XCTAssertTrue(item("player.playPause").waitForExistence(timeout: 10))
     XCTAssertTrue(app.staticTexts["01:00"].firstMatch.waitForExistence(timeout: 10))
+  }
+
+  func testServersAreManagedInSettings() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start()
+    start(language: "en")
+    tap(app.tabBars.buttons["Settings"].firstMatch)
+    tap(item("settings.servers"))
+    tap(item("servers.add"))
+    tap(item("server.webdav"))
+    let field = item("server.address")
+    tap(field)
+    field.typeText(address)
+    tap(item("server.connect"))
+    XCTAssertTrue(app.buttons["Sample.mp4"].firstMatch.waitForExistence(timeout: 10))
+    tap(app.tabBars.buttons["Settings"].firstMatch)
+    XCTAssertTrue(item("servers.open").waitForExistence(timeout: 5))
+    save("server-list")
+    tap(item("servers.options"))
+    tap(app.buttons["Remove server"].firstMatch)
+    tap(app.alerts.buttons["Remove server"].firstMatch)
+    XCTAssertTrue(item("servers.open").waitForNonExistence(timeout: 5))
+    tap(app.tabBars.buttons["Library"].firstMatch)
+    XCTAssertTrue(item("library.connectServer").waitForExistence(timeout: 5))
   }
 
   func testServerFilmDetails() async throws {
@@ -90,15 +120,15 @@ final class ViewingFlowTests: XCTestCase {
     let address = try await page.start(movie: Data(base64Encoded: movie))
     start(language: "en")
     tap(item("library.add"))
-    tap(app.buttons["Media servers & NAS"].firstMatch)
+    tap(app.buttons["Connect a server"].firstMatch)
     tap(item("server.jellyfin"))
     let field = item("server.address")
     tap(field)
     field.typeText(address)
     tap(item("server.connect"))
-    XCTAssertTrue(app.staticTexts["My servers"].firstMatch.waitForExistence(timeout: 10))
-    tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Jellyfin")).firstMatch)
+    XCTAssertTrue(app.buttons["Cinema"].firstMatch.waitForExistence(timeout: 10))
     tap(app.buttons["Cinema"].firstMatch)
+    XCTAssertTrue(item("server.parent").waitForExistence(timeout: 5))
     tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Northern Light")).firstMatch)
     XCTAssertTrue(app.staticTexts["A journey across the Arctic."].firstMatch.waitForExistence(timeout: 5))
     XCTAssertTrue(item("server.poster").waitForExistence(timeout: 5))
@@ -118,41 +148,41 @@ final class ViewingFlowTests: XCTestCase {
     tap(field)
     field.typeText("Test")
     tap(app.alerts.buttons["Save"].firstMatch)
-    let all = item("library.filter.all")
-    XCTAssertTrue(all.waitForExistence(timeout: 5))
+    let folder = app.buttons["Test"].firstMatch
+    XCTAssertTrue(folder.waitForExistence(timeout: 5))
     XCTAssertTrue(open.isHittable)
     XCTAssertFalse(item("library.search").exists)
     XCTAssertEqual(open.frame.midX, app.frame.midX, accuracy: 4)
-    XCTAssertGreaterThan(open.frame.midY, app.frame.midY)
+    XCTAssertTrue(item("library.connectServer").isHittable)
+    XCTAssertTrue(item("library.openLink").isHittable)
     save("library-empty-with-folder")
-    for filter in [item("library.filter.favorites"), item("library.filter.unfiled"), app.buttons["Test"].firstMatch] {
+    for filter in [item("library.filter.favorites"), item("library.filter.unfiled"), folder] {
       tap(filter)
-      let showAll = item("library.showAll")
-      XCTAssertTrue(showAll.waitForExistence(timeout: 5))
-      XCTAssertEqual(showAll.frame.midX, app.frame.midX, accuracy: 4)
-      tap(showAll)
-      XCTAssertTrue(open.waitForExistence(timeout: 5))
+      XCTAssertTrue(item("library.showAll").waitForExistence(timeout: 5))
+      XCTAssertTrue(filter.isSelected)
     }
+    app.swipeUp()
+    tap(item("library.showAll"))
+    XCTAssertTrue(item("library.filter.all").isSelected)
   }
 
-  func testLibrarySpotlightAndCatalog() async throws {
+  func testLibraryScopesAndSort() async throws {
     start(language: "en", movie: try await TestMovie.make())
     let cover = item("library.featuredCover")
     XCTAssertTrue(cover.waitForExistence(timeout: 8))
     XCTAssertFalse(app.sliders.firstMatch.exists)
-    XCTAssertFalse(app.buttons["Play"].firstMatch.exists)
+    XCTAssertTrue(item("library.resume").isHittable)
     XCTAssertTrue(item("library.shelfCover").exists)
+    save("library")
     tap(item("library.sort"))
     tap(app.buttons["By title"].firstMatch)
-    tap(item("library.scope"))
-    tap(app.buttons["Favorites"].firstMatch)
-    XCTAssertTrue(app.staticTexts["No favorites yet"].waitForExistence(timeout: 5))
-    tap(app.buttons["View all videos"].firstMatch)
-    XCTAssertTrue(item("library.shelfCover").waitForExistence(timeout: 5))
-    tap(item("library.catalog"))
     tap(item("library.filter.favorites"))
-    XCTAssertTrue(item("library.showAll").waitForExistence(timeout: 5))
-    tap(item("library.home"))
+    XCTAssertTrue(app.staticTexts["No favorites yet"].waitForExistence(timeout: 5))
+    save("library-favorites")
+    tap(item("library.showAll"))
+    XCTAssertTrue(item("library.shelfCover").waitForExistence(timeout: 5))
+    app.swipeDown()
+    app.swipeDown()
     tap(cover)
     XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
   }
@@ -208,7 +238,7 @@ final class ViewingFlowTests: XCTestCase {
 
   func testExploreAddress() {
     start(language: "en", dark: true)
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: 5))
     save("explore-en")
@@ -270,7 +300,9 @@ final class ViewingFlowTests: XCTestCase {
 
   func testPlaybackHistoryList() {
     start(language: "en")
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
+    tap(item("explore.menu"))
+    save("browser-start-menu")
     tap(app.buttons["Playback history"].firstMatch)
     XCTAssertTrue(app.staticTexts["No playback history"].firstMatch.waitForExistence(timeout: 5))
     save("playback-history")
@@ -311,7 +343,7 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en")
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     tap(field)
     field.typeText(address + "\n")
@@ -326,10 +358,9 @@ final class ViewingFlowTests: XCTestCase {
     tap(app.buttons["Done"].firstMatch)
     tap(item("browser.more"))
     tap(app.buttons["Downloads"].firstMatch)
-    for label in ["Simultaneous downloads", "HLS segments per video"] {
-      let control = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
-      XCTAssertTrue(control.waitForExistence(timeout: 5))
-    }
+    XCTAssertTrue(app.navigationBars["Downloads"].waitForExistence(timeout: 5))
+    // Limits belong to Settings. This page only lists downloads.
+    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Simultaneous downloads")).firstMatch.exists)
     tap(app.buttons["Done"].firstMatch)
     XCTAssertTrue(action.waitForExistence(timeout: 6))
     tap(action)
@@ -357,7 +388,7 @@ final class ViewingFlowTests: XCTestCase {
     start(language: "en")
     tap(app.buttons["Settings"].firstMatch)
     tap(item("settings.browser"))
-    XCTAssertTrue(app.switches["Show tabs in Explore"].firstMatch.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.switches["Show tabs in the start page menu"].firstMatch.waitForExistence(timeout: 6))
     tap(item("settings.engine"))
     XCTAssertTrue(app.buttons["Yandex"].firstMatch.waitForExistence(timeout: 6))
     XCTAssertTrue(app.buttons["DuckDuckGo"].firstMatch.exists)
@@ -380,7 +411,7 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en")
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     tap(field)
     field.typeText(address + "\n")
@@ -404,8 +435,8 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en")
-    for destination in ["", "Explore", "Settings", "Library"] {
-      tap(app.buttons["Explore"].firstMatch)
+    for destination in ["", "Browser", "Settings", "Library"] {
+      tap(app.buttons["Browser"].firstMatch)
       let field = app.textFields["browser.address"].firstMatch
       tap(field)
       field.typeText(address + "\n")
@@ -418,7 +449,7 @@ final class ViewingFlowTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 6))
       } else {
         tap(item("browser.more"))
-        if destination == "Explore" {
+        if destination == "Browser" {
           XCTAssertFalse(app.buttons["New tab"].firstMatch.exists)
           for label in ["Find on page", "Share page", "Copy link", "Reload"] {
             let action = app.buttons[label].firstMatch
@@ -434,7 +465,7 @@ final class ViewingFlowTests: XCTestCase {
         let tab = app.tabBars.buttons[destination].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 6))
         XCTAssertTrue(tab.isSelected)
-        if destination == "Explore" { XCTAssertTrue(field.waitForExistence(timeout: 6)) }
+        if destination == "Browser" { XCTAssertTrue(field.waitForExistence(timeout: 6)) }
       }
     }
   }
@@ -445,12 +476,12 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(find.waitForExistence(timeout: 5))
     let ads = app.buttons["Ad Blocking"].firstMatch
     if capture { save("menu-before-scroll") }
-    // Scroll inside the menu, leaving the web page at its original position.
-    find.swipeUp()
+    // A short screen scrolls inside the menu, leaving the web page at its original position.
+    if !ads.isHittable { find.swipeUp() }
     let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: ads)
     wait(for: [visible], timeout: 5)
     XCTAssertTrue(app.buttons["Kotolia Player"].firstMatch.isHittable)
-    if capture { save("menu-after-scroll") }
+    if capture { save("menu-ready") }
     ads.tap()
   }
 
@@ -480,7 +511,7 @@ final class ViewingFlowTests: XCTestCase {
     // Keep the reference element fully visible after the horizontal pan.
     let address = try await page.start(centerMarker: true)
     start(language: "en", arguments: ["-inlinePlayer", "YES"])
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     tap(field)
     field.typeText(address + "\n")
@@ -509,7 +540,7 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en", arguments: ["-fullscreenDirection", "system", "-inlinePlayer", "YES"])
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     tap(field)
     field.typeText(address + "\n")
@@ -524,7 +555,7 @@ final class ViewingFlowTests: XCTestCase {
     defer { page.stop() }
     let address = try await page.start()
     start(language: "en")
-    tap(app.buttons["Explore"].firstMatch)
+    tap(app.buttons["Browser"].firstMatch)
     let field = app.textFields["browser.address"].firstMatch
     tap(field)
     field.typeText(address + "\n")
@@ -548,8 +579,14 @@ final class ViewingFlowTests: XCTestCase {
     save("browser-small")
     web.swipeDown()
     XCTAssertTrue(item("browser.edit").waitForExistence(timeout: 6))
-    tap(item("browser.close"))
+    // Nothing precedes this page, so back leads to the start page.
+    tap(item("browser.back"))
     XCTAssertTrue(field.waitForExistence(timeout: 6))
+    tap(item("explore.menu"))
+    XCTAssertTrue(item("explore.tabs").waitForExistence(timeout: 5))
+    tap(app.buttons["Recent pages"].firstMatch)
+    XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 5))
+    save("recent-pages")
   }
 
   private func openProvider() {

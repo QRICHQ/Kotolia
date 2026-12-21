@@ -5,45 +5,30 @@ private func amount(_ bytes: Int) -> String { bytes == 0 ? "0 B" : sizeLabel(byt
 struct DownloadsView: View {
   @EnvironmentObject var store: LibraryStore
   @State private var adding: Record?
-  @AppStorage("videoLimit") private var videoLimit = 1
-  @AppStorage("segmentLimit") private var segmentLimit = 3
-
-  private var limits: some View {
-    Section {
-      Picker("Simultaneous downloads", selection: $videoLimit) {
-        ForEach(1...3, id: \.self) { Text(String($0)) }
-      }
-      Picker("HLS segments per video", selection: $segmentLimit) {
-        ForEach(1...6, id: \.self) { Text(String($0)) }
-      }
-    }
-  }
 
   var body: some View {
     let tasks = store.state.list("tasks")
     let finished = store.media.filter { $0.s("kind") == "downloaded" }
     AdaptivePanes {
-      List {
-        limits
+      PageList {
         if tasks.isEmpty && finished.isEmpty { emptyDownloads }
         if !tasks.isEmpty { downloadTasks(tasks) }
         if !finished.isEmpty { downloadedVideos(finished) }
       }
     } primary: {
-      List {
-        limits
+      PageList {
         if tasks.isEmpty { emptyDownloads }
         else { downloadTasks(tasks) }
       }
     } secondary: {
-      List { downloadedVideos(finished) }
+      PageList { downloadedVideos(finished) }
     }.navigationTitle(AppLanguage.text("Downloads")).navigationBarTitleDisplayMode(.inline)
     .seriesPicker(video: $adding)
   }
 
   private var emptyDownloads: some View {
-    Text("Tap Download in the player or the browser’s video list.")
-      .font(.subheadline).foregroundStyle(.secondary)
+    EmptyState(icon: "arrow.down.circle", title: "No downloads yet",
+               hint: "Tap Download in the player or the browser’s video list.")
   }
 
   private func downloadTasks(_ tasks: [Record]) -> some View {

@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import sqlite3
 import shutil
 from pathlib import Path
@@ -657,7 +658,8 @@ def run(root, real=False):
     check_bookmark_tree(root, call)
     for op in ['visit','visit','bookmark']:
         call(op,url='https://example.org',title='Example')
-    assert len(call('state')['history'])==1
+    visit, = call('state')['history']
+    assert 0 <= time.time() - visit['visited'] < 60
     call('clearHistory')
     assert not call('state')['history'] and call('state')['bookmarks']
     bookmark, = call('state')['bookmarks']

@@ -5,11 +5,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.stringResource
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun rememberStopCaptions(store: LibraryStore): () -> Unit {
     var prompt by remember(store.id, store.generating, store.captionActive) { mutableStateOf(false) }
-    if (prompt) AlertDialog(onDismissRequest = { prompt = false },
+    if (prompt) SoftAlert(onDismissRequest = { prompt = false },
         title = { Text(stringResource(R.string.stop_generation)) },
         confirmButton = {
             TextButton({ prompt = false; store.cancel() }) { Text(stringResource(R.string.stop)) }

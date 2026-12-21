@@ -16,6 +16,7 @@ struct KotoliaApp: App {
   }
   @Environment(\.scenePhase) private var scene
   @StateObject private var store = LibraryStore()
+  @StateObject private var remote = RemoteShelves()
   @AppStorage(AppLanguage.key) private var appLanguage = AppLanguage.system
   @AppStorage("theme") private var theme = "system"
   @State private var tab = 1
@@ -33,11 +34,11 @@ struct KotoliaApp: App {
           }, path: $explorePath).id(ObjectIdentifier(page))
         } else if playback == nil || store.openingCover != nil {
           TabView(selection: $tab) {
-            ExploreView(path: $explorePath).tabItem { Label("Explore", systemImage: "globe") }.tag(0)
+            ExploreView(path: $explorePath).tabItem { Label("Browser", systemImage: "globe") }.tag(0)
             LibraryView(folder: $libraryFolder,
                         openBrowser: { tab = 0 })
               .tabItem { Label("Library", systemImage: "play.rectangle.fill") }.tag(1)
-            SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(2)
+            SettingsView(openServer: { libraryFolder = $0; tab = 1 }).tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(2)
           }.id(appLanguage)
             .allowsHitTesting(playback == nil)
             .accessibilityHidden(playback != nil)
@@ -57,7 +58,7 @@ struct KotoliaApp: App {
           }
         }
       }
-      .environmentObject(store)
+      .environmentObject(store).environmentObject(remote)
       .onChange(of: scene) { phase in
         if phase == .active { Diagnostics.event("app.foreground") }
         if phase == .background { Diagnostics.event("app.background") }
@@ -68,7 +69,7 @@ struct KotoliaApp: App {
         store.launch { _ = try await Core.call("releaseTranslation") }
       }
       .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
-      .tint(.blue)
+      .tint(Palette.accent)
       #if DEBUG
         .onAppear {
           if ProcessInfo.processInfo.arguments.contains("-fixture-stream") {

@@ -11,6 +11,8 @@ struct SeriesDetail: View {
   @State private var detaching: Record?
   @State private var removing: Record?
   @State private var dissolving = false
+  @State private var tone = Ambient()
+  @State private var covered = false
 
   private enum Sheet: Identifiable {
     case edit(Record), episode(Record), batch, order([Record])
@@ -28,32 +30,50 @@ struct SeriesDetail: View {
     store.state.list("series").first { $0.identifier == seriesID }
   }
 
-  var body: some View {
-    let items = store.media.filter { $0.collectionID == seriesID }
-      .sorted { $0.n("episode") < $1.n("episode") }
-    List {
-      if items.isEmpty {
-        VStack(spacing: 14) {
-          Image(systemName: "rectangle.stack").font(.largeTitle).foregroundStyle(.secondary)
-          Text("No episodes yet").font(.headline)
-          Button { sheet = .batch } label: {
-            HStack(spacing: 6) {
-              Image(systemName: "plus").accessibilityHidden(true)
-              Text("Add videos")
-            }
-          }
-          .buttonStyle(.borderedProminent)
-          .controlSize(.large)
-          .accessibilityIdentifier("series.emptyAddVideos")
+  private var items: [Record] {
+    store.media.filter { $0.collectionID == seriesID }.sorted { $0.n("episode") < $1.n("episode") }
+  }
+
+  private var page: some View {
+    GeometryReader { proxy in
+      let top = proxy.safeAreaInsets.top
+      let wide: CGFloat = proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing
+      let limit: CGFloat = max(280, min(wide * 1.1, 560))
+      let height: CGFloat = min(max((proxy.size.height + top) * 0.46, 280), limit)
+      ScrollView {
+        VStack(spacing: 0) {
+          SeriesStage(title: series?.s("title") ?? "", id: seriesID, items: items, coverID: series?.s("coverId") ?? "",
+                      tone: tone, size: CGSize(width: wide, height: height)) { store.openMedia($0) }
+            .padding(.top, -top).padding(.leading, -proxy.safeAreaInsets.leading).padding(.trailing, -proxy.safeAreaInsets.trailing)
+          LazyVStack(spacing: 4) {
+            if items.isEmpty { empty } else { ForEach(items, id: \.identifier) { episodeRow($0) } }
+          }.padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 760)
+            .tint(Palette.accent)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 36).listRowBackground(Color.clear)
-      } else {
-        ForEach(items, id: \.identifier) { item in
-          episodeRow(item)
+        .background(alignment: .top) {
+          GeometryReader { Color.clear.preference(key: ScrollTop.self, value: $0.frame(in: .global).minY) }
         }
       }
+      .onPreferenceChange(ScrollTop.self) { y in
+        let edge: CGFloat = top * 2 - height + 40
+        let next = y < edge
+        if next != covered { withAnimation(.easeOut(duration: 0.2)) { covered = next } }
+      }
     }
-    .navigationTitle(series?.s("title") ?? AppLanguage.text("Series"))
+    .background(AmbientPage(tone: tone).ignoresSafeArea())
+    .task(id: (items.first?.identifier ?? "") + (series?.s("coverId") ?? "") + String(store.coverRevision)) {
+      guard let cover = items.first(where: { $0.identifier == series?.s("coverId") }) ?? items.first,
+            let next = await VideoCover.tone(cover, revision: store.coverRevision) else { return }
+      withAnimation(.easeInOut(duration: 0.4)) { tone = next }
+    }
+    .toolbarBackground(covered ? .automatic : .hidden, for: .navigationBar)
+    .tint(covered ? Palette.accent : .white)
+    .toolbarColorScheme(covered ? nil : .dark, for: .navigationBar)
+  }
+
+  var body: some View {
+    page
+    .navigationTitle(covered ? series?.s("title") ?? AppLanguage.text("Series") : "")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if let series {
@@ -110,6 +130,20 @@ struct SeriesDetail: View {
       }
     }
     .seriesWriteStatus(write)
+  }
+
+  private var empty: some View {
+    VStack(spacing: 14) {
+      Text("No episodes yet").font(.headline)
+      Button { sheet = .batch } label: {
+        HStack(spacing: 6) {
+          Image(systemName: "plus").accessibilityHidden(true)
+          Text("Add videos")
+        }
+      }
+      .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+      .accessibilityIdentifier("series.emptyAddVideos")
+    }.frame(maxWidth: .infinity).padding(.vertical, 36)
   }
 
   private func favorite(_ series: Record) -> some View {
@@ -170,6 +204,11 @@ struct SeriesDetail: View {
         Label("Video options", systemImage: "ellipsis")
           .labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
       }.buttonStyle(.borderless).accessibilityIdentifier("series.episodeOptions")
-    }.listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 6))
+    }.padding(.leading, 6).padding(.vertical, 6)
   }
+}
+
+private struct ScrollTop: PreferenceKey {
+  static var defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

@@ -4,10 +4,12 @@ struct PlaybackSettings: View {
   @AppStorage("holdSpeed") private var holdSpeed = 3.0
   @AppStorage("swipeToSeek") private var swipeToSeek = true
   @AppStorage("autoPlayNext") private var autoPlayNext = true
+  @AppStorage("videoLimit") private var videoLimit = 1
+  @AppStorage("segmentLimit") private var segmentLimit = 3
   @AppStorage(ScreenDirection.key) private var direction = ScreenDirection.saved()
 
   var body: some View {
-    Form {
+    PageForm {
       Section {
         let value = PlaybackSpeed.hold(holdSpeed)
         SpeedMenu(rate: value, hold: true, select: { holdSpeed = $0 }) {
@@ -32,8 +34,16 @@ struct PlaybackSettings: View {
         }
         .accessibilityIdentifier("playback.fullscreenDirection")
       }
+      Section("Downloads") {
+        Picker("Simultaneous downloads", selection: $videoLimit) {
+          ForEach(1...3, id: \.self) { Text(String($0)) }
+        }
+        Picker("HLS segments per video", selection: $segmentLimit) {
+          ForEach(1...6, id: \.self) { Text(String($0)) }
+        }
+      }
     }
-    .navigationTitle("Playback")
+    .navigationTitle("Playback and downloads")
     .navigationBarTitleDisplayMode(.inline)
   }
 }

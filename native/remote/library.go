@@ -226,7 +226,13 @@ func (a api) plex(ctx context.Context, q request) (reply, *reader, error) {
 	next := q.Start + len(result.Folders) + len(result.Videos)
 	return reply{"items": items, "next": next, "more": next > q.Start && result.Total > next}, nil, nil
 }
-func poster(ctx context.Context, s server, id string, buf []byte) (reply, error) {
+
+// Shelves need thumbnails. A title that fills the screen asks for a large picture.
+func poster(ctx context.Context, s server, id string, large bool, buf []byte) (reply, error) {
+	width, height := 360, 540
+	if large {
+		width, height = 1080, 1620
+	}
 	a, err := endpoint(s)
 	if err != nil {
 		return nil, err
@@ -241,14 +247,14 @@ func poster(ctx context.Context, s server, id string, buf []byte) (reply, error)
 			return nil, e
 		}
 		u = a.link("Items/" + id + "/Images/Primary")
-		u.RawQuery = "maxWidth=360&quality=80"
+		u.RawQuery = "quality=80&maxWidth=" + strconv.Itoa(width)
 	case "plex":
 		if !strings.HasPrefix(id, "/library/metadata/") || path.Clean(id) != id || strings.ContainsAny(id, "?#") {
 			return nil, invalid
 		}
 		a.plexHeaders()
 		u = a.link("photo/:/transcode")
-		u.RawQuery = url.Values{"url": {id}, "width": {"360"}, "height": {"540"}, "minSize": {"1"}}.Encode()
+		u.RawQuery = url.Values{"url": {id}, "width": {strconv.Itoa(width)}, "height": {strconv.Itoa(height)}, "minSize": {"1"}}.Encode()
 	default:
 		return nil, invalid
 	}

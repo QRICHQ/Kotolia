@@ -1,7 +1,6 @@
 <resources>
     <string name="app_language">アプリの言語</string>
     <string name="follow_system">システムに合わせる</string>
-    <string name="local_video">ローカル動画</string>
     <string name="cancel">キャンセル</string>
     <string name="system">システム</string>
     <string name="invalid_video_reference">動画の参照が無効です</string>
@@ -27,14 +26,12 @@
     <string name="too_many_nested_playlists">プレイリストの階層が深すぎます</string>
     <string name="dark">ダーク</string>
     <string name="light">ライト</string>
-    <string name="explore">ブラウズ</string>
+    <string name="explore">ブラウザ</string>
     <string name="library">ライブラリ</string>
     <string name="settings">設定</string>
     <string name="confirm_copy_video">動画をライブラリにコピーしますか？</string>
     <string name="copy_video_reason">この動画は継続的にアクセスできないか、途中から読み込めません。コピーには追加の空き容量が必要です。</string>
     <string name="copy">コピー</string>
-    <string name="open_video_hint">動画を選ぶと、再生しながら字幕を作成できます。</string>
-    <string name="open_video">動画を開く</string>
     <string name="play_when_downloaded">この動画はダウンロード完了後に再生できます。</string>
     <string name="video_changed">動画が更新されました。もう一度ダウンロードしてください。</string>
     <string name="another_video_is_downloading">別の動画をダウンロード中です</string>
@@ -127,20 +124,15 @@
     <string name="no_favorites_yet">お気に入りはまだありません</string>
     <string name="folder_is_empty">このフォルダは空です</string>
     <string name="video_library">ビデオライブラリ</string>
-    <string name="manage_library">ライブラリを管理</string>
     <string name="library_recently_added">追加日順</string>
     <string name="library_recently_played">最近再生した順</string>
     <string name="library_by_title">タイトル順</string>
-    <string name="filter_library">ライブラリを絞り込む</string>
-    <string name="library_sort">並べ替え</string>
     <string name="view_all_videos">すべての動画を表示</string>
     <string name="no_unfiled_videos">未分類の動画はありません</string>
     <string name="move_to_folder_hint">動画のメニューから「フォルダに移動」を選んでください。</string>
     <string name="no_videos_yet">動画はまだありません</string>
-    <string name="resume_prefix">"続きから再生 · "</string>
     <string name="online_video">オンライン動画</string>
     <string name="downloaded">ダウンロード済み</string>
-    <string name="original_file">元のファイル</string>
     <string name="in_favorites">お気に入りに追加済み</string>
     <string name="more">その他</string>
     <string name="keep_folder_videos">動画は「未分類」に移動します。字幕と再生位置は保持されます。</string>
@@ -228,7 +220,7 @@
     <string name="prompt_byte_count">%1$d / 1024 バイト</string>
     <string name="restore_faithful_translation">忠実な翻訳に戻す</string>
     <string name="translation_prompt_hint">オフラインとオンラインの字幕に適用し、自動保存します。オフまたは空欄で標準の指示を使用します。再翻訳後も以前の版は残ります。</string>
-    <string name="playback">再生設定</string>
+    <string name="playback">再生とダウンロード</string>
     <string name="subtitles_and_translation">字幕と翻訳</string>
     <string name="web_video_scripts">ウェブ動画スクリプト</string>
     <string name="browser">ブラウザ</string>
@@ -335,7 +327,7 @@
     <string name="diagnostics_failed">診断ログを書き出せませんでした</string>
     <string name="appearance_language">外観と言語</string>
     <string name="appearance_summary">テーマと表示言語</string>
-    <string name="playback_summary">ジェスチャ、速度、画面の向き</string>
+    <string name="playback_summary">ジェスチャ、速度、画面の向き、ダウンロード数</string>
     <string name="browser_summary">動画スクリプトと閲覧履歴</string>
     <string name="translation_options">翻訳設定</string>
     <string name="translation_style">翻訳スタイル</string>
@@ -385,9 +377,7 @@
     <string name="recognition_cloud_translation">端末内で音声認識・クラウドで翻訳（%1$s）</string>
     <string name="recognition_only">端末内の音声認識のみ</string>
     <string name="translation_provider">翻訳サービス</string>
-    <string name="continue_watching">続きを見る</string>
     <string name="other_videos">その他の動画</string>
-    <string name="open_link">リンクを開く</string>
     <string name="video_actions">%1$s のその他の操作</string>
     <string name="choose_folder">フォルダを選択</string>
     <string name="remove_stream_detail">ライブラリから動画のリンクと字幕を削除します。</string>
@@ -395,7 +385,6 @@
     <string name="stop_loading">読み込みを停止</string>
     <string name="go_forward">進む</string>
     <string name="reload_page">再読み込み</string>
-    <string name="edit_address">アドレスを編集</string>
     <string name="browser_address_error">ウェブサイトのアドレスまたは動画リンクを入力してください。</string>
     <string name="clear_search">検索をクリア</string>
     <string name="translation_unchanged">訳文に変更はありません。</string>
@@ -633,9 +622,9 @@
     <string name="frame_cover">現在のフレームをカバーに設定</string>
     <string name="cover_saved">カバーを更新しました</string>
     <string name="cover_failed">この画像は使用できません</string>
-    <string name="explore_tabs">探索にタブを表示</string>
-    <string name="hide_shortcut">探索から削除</string>
-    <string name="show_shortcut">探索に表示</string>
+    <string name="explore_tabs">スタートページのメニューにタブを表示</string>
+    <string name="hide_shortcut">スタートページから削除</string>
+    <string name="show_shortcut">スタートページに表示</string>
     <string name="keep_bookmark">ブックマークには残ります。</string>
     <string name="find_on_page">ページ内を検索</string>
     <string name="share_page">ページを共有</string>
@@ -681,7 +670,7 @@
     <string name="network_storage_empty">このフォルダには動画がありません</string>
     <string name="network_storage_failed">フォルダを開けません。接続を確認するか、もう一度選択してください。</string>
     <string name="network_storage_up">親フォルダ</string>
-    <string name="nas_servers">メディアサーバーと NAS</string>
+    <string name="server_add">サーバーに接続</string>
     <string name="nas_saved">マイサーバー</string>
     <string name="nas_files">ファイル共有</string>
     <string name="nas_libraries">メディアライブラリ</string>
@@ -705,9 +694,7 @@
     <string name="nas_trust">信頼して接続</string>
     <string name="nas_search">このフォルダを検索</string>
     <string name="nas_more">さらに読み込む</string>
-    <string name="nas_resume">視聴を続ける</string>
     <string name="nas_retry">再試行</string>
-    <string name="nas_home">ホームシアター</string>
     <string name="nas_intro">サーバーに接続して、ネットワーク上の映画や番組を楽しめます。</string>
     <string name="nas_smb_hint">ホストまたは共有パスを入力します。ゲストの場合はアカウントを空欄にします。</string>
     <string name="nas_nfs_hint">このデバイスから読み取れる NFSv3 のエクスポートパスを入力します。</string>
@@ -715,4 +702,24 @@
     <string name="nas_edit_note">アドレスを変更するには、新しい接続を追加してください。</string>
     <string name="nas_cancel">キャンセル</string>
     <string name="nas_close">閉じる</string>
+    <string name="stage_resume">続きを再生</string>
+    <string name="stage_left">残り %1$s</string>
+    <string name="source_device">この端末</string>
+    <string name="source_server">サーバー</string>
+    <string name="library_connect">NAS に接続</string>
+    <string name="library_hold_hint">カバーを長押しすると、名前の変更、移動、削除ができます</string>
+    <string name="welcome_title">何を見ますか？</string>
+    <string name="welcome_device">端末の動画を開く</string>
+    <string name="welcome_device_hint">再生しながら字幕を付けます</string>
+    <string name="welcome_server">NAS やメディアサーバーに接続</string>
+    <string name="welcome_server_hint">Jellyfin、Plex、WebDAV、SMB など</string>
+    <string name="welcome_web">ウェブの動画を見る</string>
+    <string name="welcome_web_hint">ブラウザでリンクを開きます</string>
+    <plurals name="series_count">
+        <item quantity="other">全%d話</item>
+    </plurals>
+    <string name="no_downloads_yet">ダウンロードはまだありません</string>
+    <string name="film_details">作品情報</string>
+    <string name="nas_reload">再読み込み</string>
+    <string name="server_all_titles">すべての作品</string>
 </resources>

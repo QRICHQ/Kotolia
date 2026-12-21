@@ -74,7 +74,7 @@ private struct LibrarySearch: View {
       .scrollDismissesKeyboard(.interactively)
       .id(term)
     }
-    .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    .background(Palette.background.ignoresSafeArea())
     .onAppear { focused = true }
   }
 
@@ -147,7 +147,7 @@ private struct SearchBackground: ViewModifier {
     if #available(iOS 26, *), !opaque {
       content.glassEffect(.regular, in: Capsule())
     } else {
-      content.background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+      content.background(Palette.surface, in: Capsule())
     }
   }
 }

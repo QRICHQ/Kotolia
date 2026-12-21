@@ -11,6 +11,7 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.subtitles.rememberStopCaptions
+import com.siulyn.kotolia.shared.SoftProgress
 
 /** Mirror ongoing work here, without drawing controls over unrelated screens. */
 @Composable
@@ -41,9 +42,9 @@ private fun TaskRow(label: String, fraction: Float, pause: Boolean, enabled: Boo
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
-            if (fraction > 0) LinearProgressIndicator(
+            if (fraction > 0) SoftProgress(
                 progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            else LinearProgressIndicator(Modifier.fillMaxWidth())
+            else SoftProgress(Modifier.fillMaxWidth())
         }
         TextButton(action, enabled = enabled) {
             Text(stringResource(if (pause) R.string.pause else R.string.stop))

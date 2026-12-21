@@ -13,6 +13,7 @@ import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.Confirm
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun versionName(store: LibraryStore, version: RowData, number: Int): String {
@@ -51,7 +52,7 @@ internal fun VersionDialog(store: LibraryStore, close: () -> Unit) {
         ) { store.studioAction(if (translated) "deleteTranslation" else "deleteRun") }
         return
     }
-    AlertDialog(
+    SoftAlert(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.switch_version)) },
         text = {

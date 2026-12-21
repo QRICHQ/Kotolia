@@ -19,7 +19,7 @@ struct ProviderFolder: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      PageList {
         Section {
           Button("Choose network folder") { picking = true }
           if !path.isEmpty { Button("Parent folder") { path.removeLast() } }

@@ -19,6 +19,9 @@ private fun RowData.matchesTitle(query: String): Boolean {
 
 internal enum class LibrarySort { Added, Played, Title }
 
+/** Downloads count as local. Streams stay with their server or website. */
+internal val RowData.onDevice: Boolean get() = s("kind") != "online_stream"
+
 /** A show occupies one shelf slot. Its most recently watched unfinished episode is the resume target. */
 internal class LibraryContents(media: List<RowData>, folder: String, search: String, series: List<RowData> = emptyList()) {
     val inProgress = mutableListOf<RowData>()
@@ -27,7 +30,6 @@ internal class LibraryContents(media: List<RowData>, folder: String, search: Str
     val episodes: Map<String, List<RowData>>
     val emptySeries: List<RowData>
     val isEmpty get() = videos.isEmpty() && emptySeries.isEmpty()
-    val showGrid get() = inProgress.isEmpty() || videos.size + emptySeries.size > 1
 
     // Show unfinished titles first. The catalog keeps the complete resume list.
     val featured by lazy {
@@ -64,7 +66,7 @@ internal class LibraryContents(media: List<RowData>, folder: String, search: Str
             count("all", item.collectionId)
             count(group, item.collectionId)
             if (favorite) count("favorites", item.collectionId)
-            (folder == "all" || folder == group || folder == "favorites" && favorite) &&
+            (folder == "all" || folder == group || folder == "favorites" && favorite || folder == deviceScope && item.onDevice) &&
                 (query.isEmpty() || item.matchesTitle(query))
         }
         emptySeries = series.filter { item ->

@@ -7,11 +7,12 @@ struct LibraryView: View {
   @State private var creatingSeries = false
   @State private var adding: Record?
   @State private var searching = false
-  @State private var browsing = false
+  @State private var pinned = false
+  @State private var inspecting: RemoteTitle?
   @Environment(\.horizontalSizeClass) private var widthClass
-  @Environment(\.dynamicTypeSize) private var typeSize
   let openBrowser: () -> Void
   @EnvironmentObject private var store: LibraryStore
+  @EnvironmentObject private var remote: RemoteShelves
   @State private var picking = false
   @State private var network = false
   @State private var removing: Record?
@@ -24,19 +25,11 @@ struct LibraryView: View {
 
   private var folders: [Record] { store.state.list("folders") }
   private var series: [Record] { store.state.list("series") }
-  private var hasFilters: Bool { !store.media.isEmpty || !series.isEmpty || !folders.isEmpty }
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
-    let contents = LibraryContents(store.media, folder: folder, search: "", series: series)
-    let home = !store.media.isEmpty
     NavigationStack {
-      libraryPage(contents, home: home)
-        .navigationDestination(isPresented: $browsing) {
-          libraryPage(contents, home: false)
-            .navigationBarBackButtonHidden()
-        }
-        .onChange(of: home) { if !$0 { browsing = false } }
+      libraryPage
         .navigationDestination(isPresented: Binding(
           get: { selected != nil }, set: { if !$0 { selected = nil } }
         )) {
@@ -46,8 +39,16 @@ struct LibraryView: View {
           if let selected, !available.contains(selected) { self.selected = nil }
         }
     }
+    .onAppear { remote.refresh() }
+    .onReceive(remote.$shelves) { shelves in
+      // A removed server cannot stay selected. Wait for the first listing before deciding.
+      if folder.hasPrefix(LibraryScope.server), remote.listed, !shelves.contains(where: { $0.server.scope == folder }) {
+        folder = "all"
+      }
+    }
+    .sheet(item: $inspecting) { MovieInformation(title: $0) }
     .newSeriesDialog(isPresented: $creatingSeries, folder: folder) { id in
-      if folder == "favorites" { folder = "all" }
+      if !folders.contains(where: { $0.identifier == folder }) { folder = "all" }
       selected = id
     }
     .seriesPicker(video: $adding)
@@ -78,7 +79,7 @@ struct LibraryView: View {
       }
     }
     .modifier(LibrarySearchPresentation(isPresented: $searching, wide: widthClass == .regular))
-    .sheet(isPresented: $network) { NetworkLibrary() }
+    .sheet(isPresented: $network) { AddServer { folder = $0 } }
     .fileImporter(isPresented: $picking, allowedContentTypes: [.movie, .video]) { result in
       do { store.importVideo(try result.get()) } catch { store.note = AppLanguage.text("Unable to open the selected file") }
     }
@@ -109,63 +110,50 @@ struct LibraryView: View {
     }
   }
 
-  private var libraryHeading: some View {
-    Text("Library").font(.title.bold()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
-      .lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
-      .accessibilityIdentifier("library.heading")
+  private var choices: [ScopeChoice] {
+    var rows = [ScopeChoice(id: "all", title: AppLanguage.text("All videos"))]
+    if !remote.shelves.isEmpty { rows.append(ScopeChoice(id: LibraryScope.device, title: AppLanguage.text("source_device"), icon: "iphone")) }
+    rows += remote.shelves.map { ScopeChoice(id: $0.server.scope, title: $0.server.name, icon: $0.server.symbol) }
+    rows.append(ScopeChoice(id: "favorites", title: AppLanguage.text("Favorites"), icon: "star.fill"))
+    rows += folders.map { ScopeChoice(id: $0.identifier, title: $0.s("title"), icon: "folder.fill") }
+    if !folders.isEmpty { rows.append(ScopeChoice(id: "", title: AppLanguage.text("Unfiled"), icon: "tray.fill")) }
+    return rows
   }
 
-  @ViewBuilder private var libraryTitle: some View {
-    if store.media.isEmpty { libraryHeading } else { brand }
-  }
-
-  private var brand: some View {
-    HStack(spacing: 4) {
-      KotoliaLogo(height: 36)
-      Text(verbatim: "Kotolia").font(.title3.bold()).dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }.fixedSize().accessibilityLabel("Library")
-  }
-
-  private func libraryPage(_ contents: LibraryContents, home: Bool) -> some View {
-    AdaptivePanes {
-      videoList(contents, filters: hasFilters, home: home)
-    } primary: {
-      folderList(contents.counts)
-    } secondary: {
-      videoList(contents, filters: false, home: home)
+  private var actions: LibraryActions {
+    LibraryActions(choose: { folder = $0 }, connect: { network = true }, episodes: { selected = $0 },
+                   add: { adding = $0 }, move: { moving = $0 }, remove: { removing = $0 }) { server, item in
+      if server.isCatalog { inspecting = RemoteTitle(server: server, item: item) } else { store.openRemote(item) }
     }
-    .navigationTitle(home || store.media.isEmpty ? "" : "Library")
-    .navigationBarTitleDisplayMode(.inline)
-    // Let the grouped background extend behind the navigation controls on both pages.
+  }
+
+  private var libraryPage: some View {
+    let all = LibraryContents(store.media, folder: "all", search: "", series: series)
+    let onStage = !all.featured.isEmpty && !pinned
+    return AdaptivePanes(sidebar: false) {
+      home(all)
+    } primary: {
+      folderList(all.counts).tint(Palette.accent)
+    } secondary: {
+      home(all)
+    }
+    .navigationTitle("").navigationBarTitleDisplayMode(.inline)
     .toolbarBackground(.hidden, for: .navigationBar)
     .toolbar {
-      if home || store.media.isEmpty {
-        if #available(iOS 26, *) {
-          ToolbarItem(placement: .navigationBarLeading) { libraryTitle }
-            .sharedBackgroundVisibility(.hidden)
-        } else {
-          ToolbarItem(placement: .navigationBarLeading) { libraryTitle }
-        }
+      if #available(iOS 26, *) {
+        ToolbarItem(placement: .navigationBarLeading) { title(onStage) }.sharedBackgroundVisibility(.hidden)
       } else {
-        ToolbarItem(placement: .navigationBarLeading) {
-          Button { folder = "all"; browsing = false } label: {
-            Label("Back", systemImage: "chevron.backward")
-          }.accessibilityIdentifier("library.home")
-        }
+        ToolbarItem(placement: .navigationBarLeading) { title(onStage) }
       }
       ToolbarItemGroup(placement: .navigationBarTrailing) {
         if !store.media.isEmpty {
           Button { searching = true } label: { Label("Search videos", systemImage: "magnifyingglass") }
             .accessibilityIdentifier("library.search")
         }
-        if home {
-          Button { browsing = true } label: { Label("Manage library", systemImage: "folder") }
-            .accessibilityIdentifier("library.catalog")
-        }
         Menu {
           Button { picking = true } label: { Label("Import video", systemImage: "film") }
             .accessibilityIdentifier("library.import")
-          Button { network = true } label: { Label("Media servers & NAS", systemImage: "server.rack") }
+          Button { network = true } label: { Label("Connect a server", systemImage: "server.rack") }
             .accessibilityIdentifier("library.servers")
           Button { creatingSeries = true } label: { Label("New series", systemImage: "rectangle.stack.badge.plus") }
             .accessibilityIdentifier("library.newSeries")
@@ -175,6 +163,36 @@ struct LibraryView: View {
         }.accessibilityIdentifier("library.add")
       }
     }
+    // White status and bar icons sit on the picture until the shelf covers it.
+    .tint(onStage ? .white : Palette.accent)
+    .toolbarColorScheme(onStage ? .dark : nil, for: .navigationBar)
+  }
+
+  @ViewBuilder private func title(_ onStage: Bool) -> some View {
+    if onStage {
+      HStack(spacing: 5) {
+        KotoliaLogo(height: 38)
+        Text(verbatim: "Kotolia").font(.title3.bold()).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 6)
+      }.dynamicTypeSize(...DynamicTypeSize.xLarge).fixedSize().accessibilityElement(children: .ignore)
+        .accessibilityLabel("Library").accessibilityIdentifier("library.heading")
+    } else {
+      Text("Library").font(.title.bold()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader).accessibilityIdentifier("library.heading")
+    }
+  }
+
+  private func home(_ all: LibraryContents) -> some View {
+    LibraryHome(contents: all,
+                grid: folder == "all" ? all : LibraryContents(store.media, folder: folder, search: "", series: series),
+                folder: folder, choices: choices, actions: actions, pinned: $pinned) {
+      if let current = folders.first(where: { $0.identifier == folder }) {
+        FolderOptions(rename: { editFolder(current) }, remove: { deletingFolder = true })
+      }
+    } welcome: {
+      if remote.shelves.isEmpty && all.isEmpty {
+        LibraryWelcome(open: { picking = true }, connect: { network = true }, browse: openBrowser)
+      }
+    }.tint(Palette.accent)
   }
 
   private func editFolder(_ item: Record? = nil, filing: String? = nil) {
@@ -184,116 +202,11 @@ struct LibraryView: View {
     editingFolder = true
   }
 
-  @ViewBuilder private func videoList(_ contents: LibraryContents, filters: Bool, home: Bool) -> some View {
-    if home {
-      let all = folder == "all" ? contents : LibraryContents(store.media, folder: "all", search: "", series: series)
-      LibrarySpotlight(contents: all, folder: $folder, folders: folders, grid: contents,
-                       episodes: { selected = $0 }) { item, style in
-        card(item, all, style: style)
-      }
-    } else if #available(iOS 26, *) {
-      // The fixed filter row separates the grid from the navigation bar.
-      catalog(contents, filters: filters).scrollEdgeEffectHidden(for: .top)
-    } else {
-      catalog(contents, filters: filters)
-    }
-  }
-
-  private func catalog(_ contents: LibraryContents, filters: Bool) -> some View {
-    GeometryReader { proxy in
-      VStack(spacing: 0) {
-        if filters {
-          FolderFilter(selection: $folder, folders: folders,
-                       rename: { editFolder($0) }, remove: { deletingFolder = true })
-        }
-        if !contents.isEmpty {
-          videoGrid(contents, width: proxy.size.width)
-        } else if folder == "all" || !hasFilters {
-          welcome
-        } else {
-          emptySelection
-        }
-      }
-    }
-  }
-
-  private func videoGrid(_ contents: LibraryContents, width: CGFloat) -> some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
-        if !contents.inProgress.isEmpty {
-          Text("Continue watching").font(.title3.bold()).padding(.horizontal, 16)
-          ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 12) {
-              ForEach(contents.inProgress, id: \.collectionID) { item in
-                card(item, contents, style: .resume)
-                  .frame(width: min(352, max(1, width - 32) * (contents.inProgress.count == 1 ? 1 : 0.8)))
-              }
-            }.padding(.horizontal, 16)
-          }
-        }
-        if contents.showGrid {
-          if !contents.inProgress.isEmpty {
-            Text("All videos").font(.title3.bold()).padding(.horizontal, 16)
-          }
-          let columns = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 148),
-                                  spacing: 12, alignment: .top)]
-          LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(contents.emptySeries, id: \.identifier) { show in
-              EmptySeriesCard(show: show) { selected = show.identifier }
-            }
-            ForEach(contents.videos, id: \.collectionID) { item in
-              card(item, contents, style: .grid)
-            }
-          }.padding(.horizontal, 16)
-        }
-      }.padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .id(folder)
-  }
-
-  private func card(_ item: Record, _ contents: LibraryContents, style: LibraryVideoRow.Style) -> some View {
-    LibraryVideoRow(item: item, cover: contents.cover(for: item),
-                    count: contents.episodes[item.collectionID]?.count ?? 1, style: style,
-                    episodes: { selected = item.collectionID }, add: { adding = item },
-                    move: { moving = item }, remove: { removing = item })
-  }
-
-  private var emptySelection: some View {
-    let favorites = folder == "favorites"
-    let icon = favorites ? "star" : (folder.isEmpty ? "tray" : "folder")
-    let title: LocalizedStringKey = favorites ? "No favorites yet" :
-      (folder.isEmpty ? "No unfiled videos" : "This folder is empty")
-    return GeometryReader { frame in
-      ScrollView {
-        VStack(spacing: 12) {
-          if frame.size.height >= 280 {
-            Image(systemName: icon).font(.system(size: 38, weight: .medium))
-              .foregroundStyle(.tint).frame(width: 80, height: 80)
-              .background(Color.accentColor.opacity(0.1), in: Circle())
-              .accessibilityHidden(true).padding(.bottom, 6)
-          }
-          Text(title).font(.title2.bold())
-          if !folder.isEmpty {
-            let hint: LocalizedStringKey = favorites ? "Tap the star on a cover to save a video or series." :
-              "Use the video menu to move videos here."
-            Text(hint).foregroundStyle(.secondary)
-          }
-          Button("View all videos") { folder = "all" }
-            .controlSize(.large).buttonStyle(.bordered).buttonBorderShape(.capsule)
-            .padding(.top, 8).accessibilityIdentifier("library.showAll")
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 380).padding(20)
-        .frame(maxWidth: .infinity, minHeight: frame.size.height)
-      }.scrollBounceBehavior(.basedOnSize)
-    }
-  }
-
   private func folderList(_ counts: [String: Int]) -> some View {
-    List {
+    PageList {
       Section {
         folderRow("all", AppLanguage.text("All videos"), "play.rectangle", counts)
+        ForEach(remote.shelves) { folderRow($0.server.scope, $0.server.name, $0.server.symbol, counts) }
         folderRow("favorites", AppLanguage.text("Favorites"), "star", counts)
         folderRow("", AppLanguage.text("Unfiled"), "tray", counts)
       }
@@ -315,7 +228,7 @@ struct LibraryView: View {
           Label(title, systemImage: icon).foregroundStyle(.primary, Color.accentColor)
             .lineLimit(2)
           Spacer()
-          Text(String(counts[id, default: 0])).monospacedDigit().foregroundStyle(.secondary)
+          if let count = counts[id] { Text(String(count)).monospacedDigit().foregroundStyle(.secondary) }
           if folder == id { Image(systemName: "checkmark").foregroundStyle(.tint) }
         }
         .frame(minHeight: 44).contentShape(Rectangle())
@@ -325,36 +238,5 @@ struct LibraryView: View {
         FolderOptions(rename: { editFolder(item) }, remove: { deletingFolder = true })
       }
     }
-  }
-
-  private var welcome: some View {
-    ViewThatFits(in: .vertical) {
-      welcomeContent(logoHeight: 116)
-      welcomeContent(logoHeight: 72)
-      ScrollView { welcomeContent(logoHeight: 0) }
-    }.frame(maxWidth: .infinity, maxHeight: .infinity)
-  }
-
-  private func welcomeContent(logoHeight: CGFloat) -> some View {
-    VStack(spacing: 12) {
-      if logoHeight > 0 {
-        KotoliaLogo(height: logoHeight).padding(.bottom, 6)
-      }
-      Text("No videos yet").font(.title2.bold())
-      Text("Open a video to create bilingual subtitles").foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      Button { picking = true } label: {
-        Label("Open video", systemImage: "folder").font(.headline)
-          .frame(minWidth: 160, minHeight: 26)
-      }
-      .controlSize(.large).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-      .padding(.top, 12).accessibilityIdentifier("library.openVideo")
-      Button(action: openBrowser) {
-        Label("Open a link", systemImage: "globe").frame(minHeight: 44)
-      }.accessibilityIdentifier("library.openLink")
-    }
-    .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
-    .padding(20)
   }
 }

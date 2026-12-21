@@ -70,7 +70,7 @@ J Command::state() {
                 ) SELECT * FROM tree ORDER BY path COLLATE NOCASE,id)")},
             {"bookmarks", sql("SELECT b.*,coalesce(m.folder_id,'') AS folder FROM browser_bookmarks b "
                               "LEFT JOIN bookmark_membership m ON m.bookmark_id=b.id ORDER BY b.rowid DESC")},
-            {"history", sql("SELECT url,title FROM browser_history ORDER BY id DESC LIMIT 100")},
+            {"history", sql("SELECT url,title,visited_at AS visited FROM browser_history ORDER BY id DESC LIMIT 100")},
             {"tasks", tasks}};
 }
 

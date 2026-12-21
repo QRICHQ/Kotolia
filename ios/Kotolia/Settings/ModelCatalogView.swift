@@ -4,7 +4,7 @@ struct ModelLicensesView: View {
   @EnvironmentObject private var store: LibraryStore
 
   var body: some View {
-    List {
+    PageList {
       let notices = store.models.flatMap { $0.list("notices") }
       ForEach(notices.indices, id: \.self) { index in
         let notice = notices[index]
@@ -49,7 +49,7 @@ struct ModelCatalogView: View {
   }
 
   var body: some View {
-    List {
+    PageList {
       if let download = store.packDownload {
         Section { SubtitleDownloadStatus(download: download) }
       }

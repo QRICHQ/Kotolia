@@ -22,10 +22,14 @@ import com.siulyn.kotolia.library.VideoMenu
 import com.siulyn.kotolia.library.displayTitle
 import com.siulyn.kotolia.library.isEpisode
 import com.siulyn.kotolia.shared.Confirm
+import com.siulyn.kotolia.shared.EmptyState
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.sizeText
 import java.io.File
 import java.util.UUID
+import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuItem
+import com.siulyn.kotolia.shared.SoftProgress
 
 private fun amount(bytes: Long) = when {
     bytes >= 1_000_000 -> sizeText(bytes)
@@ -39,23 +43,8 @@ internal fun Downloads(store: LibraryStore) {
     val finished = store.media.filter { it.s("kind") == "downloaded" }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Group {
-                Column(Modifier.padding(horizontal = 14.dp)) {
-                    DownloadLimit(R.string.video_limit, store.videoLimit, 3) {
-                        store.videoLimit = it
-                        store.prefs.edit().putInt("videoLimit", it).apply()
-                    }
-                    DownloadLimit(R.string.segment_limit, store.segmentLimit, 6) {
-                        store.segmentLimit = it
-                        store.prefs.edit().putInt("segmentLimit", it).apply()
-                    }
-                }
-            }
-        }
         if (tasks.isEmpty() && finished.isEmpty()) item {
-            Text(stringResource(R.string.no_downloads),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            EmptyState(Icons.Rounded.DownloadForOffline, stringResource(R.string.no_downloads_yet), stringResource(R.string.no_downloads))
         }
         items(tasks, key = { it.s("id") }) { DownloadRow(store, it) }
         if (finished.isNotEmpty()) item {
@@ -123,7 +112,7 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
                 Text(summary + if (detail.isNotEmpty()) " · $detail" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (percent != null) LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth().height(3.dp))
+                if (percent != null) SoftProgress({ percent / 100f }, Modifier.fillMaxWidth().height(3.dp))
             }
             if (active == null) {
                 TextButton({ store.downloadVideo(task.s("url"), task.s("title"), key = key) },
@@ -132,8 +121,8 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
                 var options by remember { mutableStateOf(false) }
                 Box {
                     IconButton({ options = true }) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.download_options)) }
-                    DropdownMenu(options, { options = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.remove_download), color = MaterialTheme.colorScheme.error) },
+                    PopMenu(options, { options = false }) {
+                        PopMenuItem({ Text(stringResource(R.string.remove_download), color = MaterialTheme.colorScheme.error) },
                             { options = false; removing = true })
                     }
                 }
@@ -147,26 +136,6 @@ private fun DownloadRow(store: LibraryStore, task: RowData) {
             File(store.root, "incoming").listFiles()?.filter { it.name == key || it.name.startsWith("$key.") }
                 ?.forEach { it.deleteRecursively() }
             store.change("task", "id" to key, "url" to task.s("url"), "status" to "canceled")
-        }
-    }
-}
-
-@Composable
-private fun DownloadLimit(label: Int, value: Int, max: Int, change: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f))
-        Box {
-            TextButton({ open = true }) {
-                Text(value.toString())
-                Icon(Icons.Rounded.ArrowDropDown, null)
-            }
-            DropdownMenu(open, { open = false }) {
-                for (number in 1..max) DropdownMenuItem({ Text(number.toString()) }, {
-                    change(number)
-                    open = false
-                })
-            }
         }
     }
 }

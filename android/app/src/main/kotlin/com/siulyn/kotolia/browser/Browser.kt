@@ -33,6 +33,7 @@ import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import com.siulyn.kotolia.shared.SoftAlert
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
@@ -52,7 +53,6 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     var title by remember(page) { mutableStateOf("") }
     var compact by remember(page) { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
-    var back by remember { mutableStateOf(false) }
     var forward by remember { mutableStateOf(false) }
     var showVideo by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf<View?>(null) }
@@ -79,7 +79,6 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         compact = false
     }
     fun updateHistory(view: WebView) {
-        back = view.canGoBack()
         forward = view.canGoForward()
     }
     val adHosts = remember(context) {
@@ -274,8 +273,8 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             if (expanded) WebOrientation(media)
         }
         if (!expanded) BrowserChrome(
-            Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height },
-            url, compact, progress, saved, back, forward, media.found,
+            store, Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height },
+            url, compact, progress, saved, forward, media.found,
             history = { recent = true },
             find = { web.showFindDialog(null, true) },
             share = {
@@ -300,7 +299,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
                 web.settings.setSupportMultipleWindows(blockAds)
                 media.scan(web)
             },
-            expand = ::expand, close = { tabs.select(null) }, back = ::goBack, forward = web::goForward,
+            expand = ::expand, back = ::goBack, forward = web::goForward,
             bookmark = {
                 if (!saved && folders.isNotEmpty()) saving = obj("url" to url, "title" to title)
                 else store.change("bookmark", "url" to url, "title" to title)
@@ -332,7 +331,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     }
     if (switcher) TabSwitcher(tabs) { switcher = false }
     linkMenu?.let { href ->
-        AlertDialog({ linkMenu = null }, text = {
+        SoftAlert({ linkMenu = null }, text = {
             Column {
                 TextButton({ linkMenu = null; tabs.open(href) }) { Text(stringResource(R.string.open_tab)) }
                 TextButton({ linkMenu = null; tabs.open(href, true) }) { Text(stringResource(R.string.background_tab)) }

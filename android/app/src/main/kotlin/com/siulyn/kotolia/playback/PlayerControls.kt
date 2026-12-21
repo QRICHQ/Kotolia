@@ -86,6 +86,7 @@ internal fun PlayerControls(
                 status, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 48.dp, end = 12.dp),
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            val playSize = if (maxHeight >= 160.dp) 56.dp else 48.dp
             val transportColors = IconButtonDefaults.filledIconButtonColors(Color.Black.copy(.6f), Color.White)
             Row(
                 Modifier.align(Alignment.Center),
@@ -96,7 +97,7 @@ internal fun PlayerControls(
                     Icon(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds))
                 }
                 FilledIconButton(
-                    togglePlay, Modifier.size(if (maxHeight >= 160.dp) 56.dp else 48.dp).testTag("player.play"),
+                    togglePlay, Modifier.size(playSize).testTag("player.play"),
                     colors = transportColors,
                 ) {
                     Icon(

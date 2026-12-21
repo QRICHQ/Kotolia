@@ -20,6 +20,7 @@ import com.siulyn.kotolia.playback.captionLines
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.json.JSONObject
+import com.siulyn.kotolia.shared.SoftAlert
 
 private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: Boolean = false) {
     val source = prompt
@@ -56,7 +57,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     if (media.prompt.isNotEmpty()) {
         val share = media.info.optInt("liveStream") == 1 &&
             android.net.Uri.parse(media.prompt).path.orEmpty().endsWith(".m3u8", ignoreCase = true)
-        AlertDialog(onDismissRequest = { media.prompt = "" },
+        SoftAlert(onDismissRequest = { media.prompt = "" },
             title = { Text(stringResource(R.string.web_generate)) },
             text = { Text(stringResource(if (share) R.string.live_cache_note else R.string.web_generate_note)) },
             confirmButton = {

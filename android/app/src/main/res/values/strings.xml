@@ -1,7 +1,6 @@
 <resources>
     <string name="app_language">App language</string>
     <string name="follow_system">Follow system</string>
-    <string name="local_video">Local video</string>
     <string name="cancel">Cancel</string>
     <string name="system">System</string>
     <string name="invalid_video_reference">Invalid video reference</string>
@@ -27,14 +26,12 @@
     <string name="too_many_nested_playlists">Too many nested playlists</string>
     <string name="dark">Dark</string>
     <string name="light">Light</string>
-    <string name="explore">Explore</string>
+    <string name="explore">Browser</string>
     <string name="library">Library</string>
     <string name="settings">Settings</string>
     <string name="confirm_copy_video">Copy video to library?</string>
     <string name="copy_video_reason">This video can’t be reopened or read at arbitrary positions. A copy will use extra storage.</string>
     <string name="copy">Copy</string>
-    <string name="open_video_hint">Choose a video to play it and create subtitles.</string>
-    <string name="open_video">Open video</string>
     <string name="play_when_downloaded">This video can play once the download finishes.</string>
     <string name="video_changed">The video changed. Download it again.</string>
     <string name="another_video_is_downloading">Another video is downloading</string>
@@ -128,20 +125,15 @@
     <string name="no_favorites_yet">No favorites yet</string>
     <string name="folder_is_empty">This folder is empty</string>
     <string name="video_library">Video library</string>
-    <string name="manage_library">Manage library</string>
     <string name="library_recently_added">Recently added</string>
     <string name="library_recently_played">Recently played</string>
     <string name="library_by_title">By title</string>
-    <string name="filter_library">Filter library</string>
-    <string name="library_sort">Sort by</string>
     <string name="view_all_videos">View all videos</string>
     <string name="no_unfiled_videos">No unfiled videos</string>
     <string name="move_to_folder_hint">Choose Move to folder in a video’s menu.</string>
     <string name="no_videos_yet">No videos yet</string>
-    <string name="resume_prefix">"Resume · "</string>
     <string name="online_video">Online video</string>
     <string name="downloaded">Downloaded</string>
-    <string name="original_file">Original file</string>
     <string name="in_favorites">In favorites</string>
     <string name="more">More</string>
     <string name="keep_folder_videos">Videos move to Unfiled. Subtitles and playback positions are kept.</string>
@@ -229,7 +221,7 @@
     <string name="prompt_byte_count">%1$d / 1024 bytes</string>
     <string name="restore_faithful_translation">Restore faithful translation</string>
     <string name="translation_prompt_hint">Saved automatically for offline and online subtitles. Turn off or leave blank to use the default prompt. Retranslating keeps earlier versions.</string>
-    <string name="playback">Playback</string>
+    <string name="playback">Playback and downloads</string>
     <string name="subtitles_and_translation">Subtitles and translation</string>
     <string name="web_video_scripts">Web video scripts</string>
     <string name="browser">Browser</string>
@@ -336,7 +328,7 @@
     <string name="diagnostics_failed">Could not export diagnostic log</string>
     <string name="appearance_language">Appearance and language</string>
     <string name="appearance_summary">Theme and app language</string>
-    <string name="playback_summary">Gestures, speed and rotation</string>
+    <string name="playback_summary">Gestures, speed, rotation and download limits</string>
     <string name="browser_summary">Video scripts and browsing history</string>
     <string name="translation_options">Translation options</string>
     <string name="translation_style">Translation style</string>
@@ -386,9 +378,7 @@
     <string name="recognition_cloud_translation">On-device recognition · Cloud translation (%1$s)</string>
     <string name="recognition_only">On-device recognition only</string>
     <string name="translation_provider">Translation provider</string>
-    <string name="continue_watching">Continue watching</string>
     <string name="other_videos">Other videos</string>
-    <string name="open_link">Open a link</string>
     <string name="video_actions">More options for %1$s</string>
     <string name="choose_folder">Choose a folder</string>
     <string name="remove_stream_detail">This removes the video link and its subtitles from your library.</string>
@@ -396,7 +386,6 @@
     <string name="stop_loading">Stop loading</string>
     <string name="go_forward">Forward</string>
     <string name="reload_page">Reload</string>
-    <string name="edit_address">Edit address</string>
     <string name="browser_address_error">Enter a website address or a video link.</string>
     <string name="clear_search">Clear search</string>
     <string name="translation_unchanged">The translation hasn’t changed.</string>
@@ -634,9 +623,9 @@
     <string name="frame_cover">Use current frame as cover</string>
     <string name="cover_saved">Cover updated</string>
     <string name="cover_failed">Could not use this image</string>
-    <string name="explore_tabs">Show tabs in Explore</string>
-    <string name="hide_shortcut">Remove from Explore</string>
-    <string name="show_shortcut">Show in Explore</string>
+    <string name="explore_tabs">Show tabs in the start page menu</string>
+    <string name="hide_shortcut">Remove from start page</string>
+    <string name="show_shortcut">Show on start page</string>
     <string name="keep_bookmark">The page will stay in Bookmarks.</string>
     <string name="find_on_page">Find on page</string>
     <string name="share_page">Share page</string>
@@ -682,7 +671,7 @@
     <string name="network_storage_empty">No videos in this folder</string>
     <string name="network_storage_failed">Cannot open this folder. Check the connection or select it again.</string>
     <string name="network_storage_up">Parent folder</string>
-    <string name="nas_servers">Media servers &amp; NAS</string>
+    <string name="server_add">Connect a server</string>
     <string name="nas_saved">My servers</string>
     <string name="nas_files">File shares</string>
     <string name="nas_libraries">Media libraries</string>
@@ -706,9 +695,7 @@
     <string name="nas_trust">Trust and connect</string>
     <string name="nas_search">Search this folder</string>
     <string name="nas_more">Load more</string>
-    <string name="nas_resume">Continue watching</string>
     <string name="nas_retry">Try again</string>
-    <string name="nas_home">Your home cinema</string>
     <string name="nas_intro">Connect a server to browse movies and shows on your network.</string>
     <string name="nas_smb_hint">Enter a host or a share path. Leave the account blank for guest access.</string>
     <string name="nas_nfs_hint">Enter an NFSv3 export path with read access for this device.</string>
@@ -716,4 +703,25 @@
     <string name="nas_edit_note">To change the server address, add a new connection.</string>
     <string name="nas_cancel">Cancel</string>
     <string name="nas_close">Close</string>
+    <string name="stage_resume">Resume</string>
+    <string name="stage_left">%1$s left</string>
+    <string name="source_device">On device</string>
+    <string name="source_server">Server</string>
+    <string name="library_connect">Connect NAS</string>
+    <string name="library_hold_hint">Touch and hold a cover to rename, move or remove it</string>
+    <string name="welcome_title">What would you like to watch?</string>
+    <string name="welcome_device">Open a video on this device</string>
+    <string name="welcome_device_hint">Kotolia adds subtitles as it plays</string>
+    <string name="welcome_server">Connect a NAS or media server</string>
+    <string name="welcome_server_hint">Jellyfin, Plex, WebDAV, SMB and more</string>
+    <string name="welcome_web">Watch a video on a website</string>
+    <string name="welcome_web_hint">Open a link in the browser</string>
+    <plurals name="series_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="no_downloads_yet">No downloads yet</string>
+    <string name="film_details">About this film</string>
+    <string name="nas_reload">Reload</string>
+    <string name="server_all_titles">All titles</string>
 </resources>

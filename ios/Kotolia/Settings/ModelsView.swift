@@ -37,7 +37,7 @@ struct ModelsView: View {
   }
 
   var body: some View {
-    List {
+    PageList {
       if store.models.isEmpty {
         ProgressView()
       } else {
@@ -90,7 +90,7 @@ private struct TranslationModelsView: View {
   @State private var services: [SavedCloudModel] = []
 
   var body: some View {
-    List {
+    PageList {
       if let download = store.packDownload {
         Section { SubtitleDownloadStatus(download: download) }
       }

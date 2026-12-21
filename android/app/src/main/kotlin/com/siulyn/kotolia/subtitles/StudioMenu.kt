@@ -18,6 +18,9 @@ import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.downloadVideo
 import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.Confirm
+import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuItem
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun StudioMenu(
@@ -33,16 +36,16 @@ internal fun StudioMenu(
         IconButton({ open = true }, Modifier.testTag("subtitle.menu")) {
             Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.subtitle_actions))
         }
-        DropdownMenu(open, { open = false }) {
+        PopMenu(open, { open = false }) {
             if (online && store.media.none { it.s("id") == store.id }) {
-                DropdownMenuItem({ Text(stringResource(R.string.save_media)) }, {
+                PopMenuItem({ Text(stringResource(R.string.save_media)) }, {
                     open = false
                     store.change("saveMedia", "id" to store.id)
                 })
             }
             if (online) {
                 val session = store.saving?.takeIf { it.source == media.s("url") }
-                DropdownMenuItem(
+                PopMenuItem(
                     { Text(when {
                         session == null -> stringResource(R.string.download)
                         session.completed -> stringResource(R.string.saved_to_library)
@@ -56,11 +59,11 @@ internal fun StudioMenu(
                     enabled = session?.finalizing != true && session?.completed != true,
                 )
             }
-            if (store.pictureCues.isNotEmpty()) DropdownMenuItem(
+            if (store.pictureCues.isNotEmpty()) PopMenuItem(
                 { Text(stringResource(R.string.show_text_tracks)) }, { open = false; store.pictureCues = emptyList() })
             store.sourceTracks.forEachIndexed { index, track ->
                 val label = if (track.optInt("picture") == 1) R.string.bitmap_track else R.string.video_track
-                DropdownMenuItem({
+                PopMenuItem({
                     Text(listOf(stringResource(label), track.s("language"), (index + 1).toString())
                         .filter { it.isNotEmpty() }.joinToString(" · "))
                 }, { open = false; store.chooseTrack(track) }, enabled = store.canEditStudio)
@@ -80,7 +83,7 @@ internal fun StudioMenu(
                     if (view.s("translation").isNotEmpty()) add(R.string.clear_translation)
                 }
             }
-            for (item in actions) DropdownMenuItem(
+            for (item in actions) PopMenuItem(
                 text = {
                     Text(stringResource(if (item == R.string.create_subtitles) R.string.fresh_audio else item), color = if (item == R.string.clear_translation && store.canEditStudio)
                         MaterialTheme.colorScheme.error else LocalContentColor.current)
@@ -114,7 +117,7 @@ internal fun StudioMenu(
                 stringResource(R.string.clear), close,
             ) { store.studioAction("clearTranslation") }
         }
-        else -> AlertDialog(
+        else -> SoftAlert(
             onDismissRequest = close,
             title = { Text(stringResource(sheet)) },
             text = {

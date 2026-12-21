@@ -26,7 +26,7 @@ internal class MediaServer(
         "User" to user, "Secret" to secret, "Pin" to pin)
 }
 
-internal class MediaAccounts(store: LibraryStore) {
+internal class MediaAccounts(private val store: LibraryStore) {
     private val vault = CredentialVault("kotolia-media-servers-v1")
     private val prefs = store.app.getSharedPreferences("media-servers", 0)
     private fun decode(id: String): MediaServer {
@@ -39,7 +39,10 @@ internal class MediaAccounts(store: LibraryStore) {
         val encoded = vault.encrypt(server.id, server.payload().toString())
         check(prefs.edit().putString(server.id, encoded).commit())
     }
-    suspend fun remove(id: String) = withContext(Dispatchers.IO) { check(prefs.edit().remove(id).commit()) }
+    suspend fun remove(id: String) = withContext(Dispatchers.IO) {
+        check(prefs.edit().remove(id).commit())
+        RemoteStills.forget(store, id)
+    }
 }
 
 internal class ServerFailure(val code: String, val pin: String = "") : Exception()
@@ -66,16 +69,35 @@ internal object RemoteMedia {
     suspend fun list(server: MediaServer, id: String = "", start: Int = 0) = withContext(Dispatchers.IO) {
         call(obj("Op" to "list", "Server" to server.payload(), "ID" to id, "Start" to start))
     }
+    /** A file held open on its server. Every read blocks, so keep it off the main thread. */
+    class OpenFile(private val handle: String, val length: Long) : AutoCloseable {
+        fun read(offset: Long, into: ByteArray) {
+            if (call(obj("Op" to "read", "Handle" to handle, "Offset" to offset), into).getInt("count") != into.size) throw ServerFailure("failed")
+        }
+        override fun close() { runCatching { call(obj("Op" to "close", "Handle" to handle)) } }
+    }
+    fun openFile(server: MediaServer, source: String) =
+        call(obj("Op" to "open", "Server" to server.payload(), "Source" to source)).let { OpenFile(it.getString("handle"), it.getLong("length")) }
     @OptIn(ExperimentalCoroutinesApi::class)
     private val artworkIO = Dispatchers.IO.limitedParallelism(3)
-    suspend fun poster(server: MediaServer, id: String) = withContext(artworkIO) {
+    private val posters = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
+    }
+    fun cachedPoster(server: MediaServer, id: String): android.graphics.Bitmap? = posters.get(server.id + id)
+    suspend fun poster(server: MediaServer, id: String) = cachedPoster(server, id)
+        ?: readPoster(server, id)?.also { posters.put(server.id + id, it) }
+
+    /** Sharp enough to fill the stage. Callers keep it, because a few would push every shelf poster out of memory. */
+    suspend fun largePoster(server: MediaServer, id: String) = readPoster(server, id, large = true)
+
+    private suspend fun readPoster(server: MediaServer, id: String, large: Boolean = false) = withContext(artworkIO) {
         val bytes = ByteArray(1 shl 20)
-        val size = call(obj("Op" to "poster", "Server" to server.payload(), "ID" to id), bytes).getInt("count")
+        val size = call(obj("Op" to "poster", "Server" to server.payload(), "ID" to id, "Large" to large), bytes).getInt("count")
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, size, bounds)
         if (bounds.outWidth !in 1..2048 || bounds.outHeight !in 1..2048) return@withContext null
         bounds.inJustDecodeBounds = false
-        while (maxOf(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize.coerceAtLeast(1) > 640)
+        while (maxOf(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize.coerceAtLeast(1) > if (large) 2048 else 640)
             bounds.inSampleSize = bounds.inSampleSize.coerceAtLeast(1) * 2
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, size, bounds)
     }

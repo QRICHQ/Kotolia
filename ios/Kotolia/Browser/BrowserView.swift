@@ -111,7 +111,7 @@ struct BrowserView: View {
           .padding(.top, vertical ? 0 : max(0, division.maxY))
       }
     }
-    .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    .background(Palette.background.ignoresSafeArea())
     .statusBarHidden(page.info.n("expanded") == 1)
     .persistentSystemOverlays(page.info.n("expanded") == 1 ? .hidden : .automatic)
     .onAppear { page.start(store) }

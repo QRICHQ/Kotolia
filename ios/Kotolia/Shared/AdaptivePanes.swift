@@ -12,6 +12,8 @@ extension GeometryProxy {
 /// The parent keeps its navigation stack, search and selection when the display changes.
 struct AdaptivePanes<Compact: View, Primary: View, Secondary: View>: View {
   @Environment(\.horizontalSizeClass) private var widthClass
+  /// A page led by a full-width picture stays whole on a wide screen and splits only around a fold.
+  var sidebar = true
   @ViewBuilder let compact: () -> Compact
   @ViewBuilder let primary: () -> Primary
   @ViewBuilder let secondary: () -> Secondary
@@ -26,7 +28,7 @@ struct AdaptivePanes<Compact: View, Primary: View, Secondary: View>: View {
           secondary().padding(sideBySide ? .leading : .top, 8)
         }
         .arrangementViewStyle(.split)
-      } else if widthClass == .regular && geometry.size.width > geometry.size.height {
+      } else if sidebar && widthClass == .regular && geometry.size.width > geometry.size.height {
         HStack(spacing: 16) {
           primary().frame(width: geometry.size.width * 0.42)
           secondary().frame(maxWidth: .infinity)
@@ -37,6 +39,6 @@ struct AdaptivePanes<Compact: View, Primary: View, Secondary: View>: View {
     }
     // Paint the entire surface behind both panes, including the space that
     // the system reserves for the fold. Only foreground content is split.
-    .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    .background(Palette.background.ignoresSafeArea())
   }
 }

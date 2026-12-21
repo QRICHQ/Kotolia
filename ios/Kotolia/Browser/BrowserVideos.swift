@@ -25,7 +25,7 @@ struct BrowserVideos: View {
 
   var body: some View {
     NavigationStack {
-      List {
+      PageList {
         if page.info.n("blocked") == 1 {
           Text("Protected video can only play on this page.").foregroundStyle(.secondary)
         } else if activeSource != nil || canCapture {
@@ -79,7 +79,7 @@ struct BrowserVideos: View {
   }
 
   private var resources: some View {
-    List {
+    PageList {
       if !subtitles.isEmpty {
         Section("Web subtitles") {
           ForEach(subtitles, id: \.urlKey) { track in

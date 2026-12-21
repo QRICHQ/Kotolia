@@ -39,6 +39,9 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.json.JSONTokener
+import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuItem
+import com.siulyn.kotolia.shared.SoftSheet
 
 @Composable
 internal fun WebVideoDialog(
@@ -59,7 +62,7 @@ internal fun WebVideoDialog(
     val other = media.links.filter { it != source && metadata[it]?.optBoolean("primary") == true }
     var expanded by remember { mutableStateOf(false) }
     var section by remember { mutableIntStateOf(R.string.web_video) }
-    ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background,
+    SoftSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (section != R.string.web_video) IconButton({ section = R.string.web_video }) {
@@ -185,9 +188,9 @@ private fun VideoCard(
                                 Text(quality(selected))
                                 Icon(Icons.Rounded.ArrowDropDown, null)
                             }
-                            DropdownMenu(menu, { menu = false }) {
+                            PopMenu(menu, { menu = false }) {
                                 for (link in listOf(source) + choices) {
-                                    DropdownMenuItem({ Text(quality(link)) }, { selection = link; menu = false })
+                                    PopMenuItem({ Text(quality(link)) }, { selection = link; menu = false })
                                 }
                             }
                         }

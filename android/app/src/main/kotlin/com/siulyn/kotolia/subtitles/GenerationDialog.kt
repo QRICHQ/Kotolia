@@ -13,6 +13,7 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.*
 import com.siulyn.kotolia.shared.sizeText
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun GenerationDialog(
@@ -36,7 +37,7 @@ internal fun GenerationDialog(
         LaunchedEffect(Unit) { start() }
         return
     }
-    AlertDialog(
+    SoftAlert(
         onDismissRequest = close,
         title = {
             Text(stringResource(when {

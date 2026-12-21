@@ -12,7 +12,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.shared.SoftField
 import kotlinx.coroutines.*
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun ServerEditor(initial: MediaServer, existing: Boolean, accounts: MediaAccounts, saved: (List<MediaServer>) -> Unit) {
@@ -43,10 +45,8 @@ internal fun ServerEditor(initial: MediaServer, existing: Boolean, accounts: Med
         }
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
-            label = { Text(stringResource(R.string.nas_name)) }, placeholder = { Text(kind.label) })
-        OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth().testTag("server.address"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SoftField(address, { address = it }, Modifier.fillMaxWidth().testTag("server.address"),
             singleLine = true, enabled = !busy && !existing, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             label = { Text(stringResource(R.string.nas_address)) }, placeholder = { Text(kind.example) })
         val hint = when {
@@ -57,13 +57,14 @@ internal fun ServerEditor(initial: MediaServer, existing: Boolean, accounts: Med
         }
         if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
         if (kind != ServerKind.NFS && kind != ServerKind.DLNA) {
-            if (kind != ServerKind.PLEX) OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth(), singleLine = true,
-                enabled = !busy, label = { Text(stringResource(R.string.nas_user)) })
-            OutlinedTextField(secret, { secret = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+            if (kind != ServerKind.PLEX) SoftField(user, { user = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy, label = { Text(stringResource(R.string.nas_user)) })
+            SoftField(secret, { secret = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                 label = { Text(stringResource(if (kind == ServerKind.PLEX) R.string.nas_token else R.string.nas_password)) },
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             if (address.startsWith("http://", true)) Text(stringResource(R.string.nas_http_hint), style = MaterialTheme.typography.bodySmall)
         }
+        SoftField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+            label = { Text(stringResource(R.string.nas_name)) }, placeholder = { Text(kind.label) })
         if (failure != 0) Text(stringResource(failure), color = MaterialTheme.colorScheme.error)
         Button({ connect(initial.pin) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("server.connect"),
             enabled = !busy && address.isNotBlank()) {
@@ -71,7 +72,7 @@ internal fun ServerEditor(initial: MediaServer, existing: Boolean, accounts: Med
             else Text(stringResource(R.string.nas_connect))
         }
     }
-    if (fingerprint.isNotEmpty()) AlertDialog({ fingerprint = "" }, title = { Text("SFTP") },
+    if (fingerprint.isNotEmpty()) SoftAlert({ fingerprint = "" }, title = { Text("SFTP") },
         text = { Text(stringResource(R.string.nas_pin) + "\n\n" + fingerprint) },
         confirmButton = { TextButton({ connect(fingerprint) }) { Text(stringResource(R.string.nas_trust)) } },
         dismissButton = { TextButton({ fingerprint = "" }) { Text(stringResource(R.string.nas_cancel)) } })

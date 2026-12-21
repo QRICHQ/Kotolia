@@ -164,6 +164,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }.also { if (it != prefs.getString("theme", "system")) prefs.edit().putString("theme", it).apply() })
     var tab by mutableIntStateOf(1)
     var libraryFolder by mutableStateOf("all")
+    internal val remote = com.siulyn.kotolia.library.RemoteShelves(this)
     var seriesArtwork by mutableStateOf(emptySet<String>())
     internal var checkedSeriesArtwork = false
     var coverRevision by mutableIntStateOf(0)

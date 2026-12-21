@@ -25,6 +25,8 @@ import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.clock
 import kotlinx.coroutines.launch
+import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuItem
 
 @Composable
 internal fun CueRow(
@@ -67,7 +69,7 @@ internal fun CueRow(
                 IconButton({ show(true) }, Modifier.testTag("subtitle.cueMenu")) {
                     Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.cue_actions, "$time $speaker ${source.take(32)}"))
                 }
-                DropdownMenu(menu, { show(false) }) {
+                PopMenu(menu, { show(false) }) {
                     val entries = buildList {
                         add(R.string.edit_subtitle)
                         add(R.string.copy_source)
@@ -80,7 +82,7 @@ internal fun CueRow(
                     for (item in entries) {
                         val copy = item == R.string.copy_source || item == R.string.copy_translation
                         val label = stringResource(item)
-                        DropdownMenuItem(
+                        PopMenuItem(
                             text = { Text(label) },
                             enabled = copy || store.canEditStudio,
                             onClick = {

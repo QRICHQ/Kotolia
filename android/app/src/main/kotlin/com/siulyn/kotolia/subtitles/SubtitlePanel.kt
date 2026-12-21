@@ -34,6 +34,7 @@ import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Motion
 import com.siulyn.kotolia.shared.clock
+import com.siulyn.kotolia.shared.SoftField
 
 @Composable
 internal fun SubtitlePanel(
@@ -122,7 +123,7 @@ internal fun SubtitlePanel(
         AnimatedVisibility(searching && rows.isNotEmpty(),
             enter = expandVertically(tween(Motion.Emphasis), expandFrom = Alignment.Top) + fadeIn(),
             exit = shrinkVertically(tween(Motion.Emphasis), shrinkTowards = Alignment.Top) + fadeOut()) {
-            OutlinedTextField(
+            SoftField(
                 query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.search_subtitles)) },
                 singleLine = true, shape = RoundedCornerShape(20.dp),

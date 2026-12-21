@@ -35,6 +35,7 @@ import com.siulyn.kotolia.subtitles.GenerationDialog
 import com.siulyn.kotolia.subtitles.SubtitlePanel
 import com.siulyn.kotolia.subtitles.captionStatus
 import com.siulyn.kotolia.subtitles.rememberStudioFiles
+import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: PlayerOptions) {
@@ -159,7 +160,7 @@ internal fun PlaybackScreen(store: LibraryStore, media: RowData, options: Player
 @Composable
 internal fun SubtitleOffer(store: LibraryStore) {
     val size = sizeText(store.autoOffer.sumOf { it.optLong("size") })
-    AlertDialog(
+    SoftAlert(
         onDismissRequest = { store.resolveOffer(false) },
         title = { Text(stringResource(R.string.download_offline_subtitle_models)) },
         text = {

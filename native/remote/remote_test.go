@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -102,6 +103,7 @@ func TestWebDAV(t *testing.T) {
 func TestMediaLibraries(t *testing.T) {
 	for _, kind := range []string{"emby", "jellyfin", "plex"} {
 		t.Run(kind, func(t *testing.T) {
+			var width atomic.Value
 			h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/Users/AuthenticateByName" {
 					var body map[string]string
@@ -128,6 +130,7 @@ func TestMediaLibraries(t *testing.T) {
 				case "/library/parts/2/3/file.mp4", "/Videos/item/stream":
 					serveVideo(w, r)
 				case "/Items/item/Images/Primary", "/photo/:/transcode":
+					width.Store(r.URL.Query().Get("maxWidth") + r.URL.Query().Get("width"))
 					w.Header().Set("Content-Type", "image/jpeg")
 					io.WriteString(w, "fake")
 				default:
@@ -150,8 +153,13 @@ func TestMediaLibraries(t *testing.T) {
 				t.Fatal(e)
 			}
 			id := result["items"].([]entry)[0].Poster
-			if _, e = poster(context.Background(), s, id, make([]byte, 32)); e != nil {
-				t.Fatal(e)
+			for want, large := range map[string]bool{"360": false, "1080": true} {
+				if _, e = poster(context.Background(), s, id, large, make([]byte, 32)); e != nil {
+					t.Fatal(e)
+				}
+				if got := width.Load(); got != want {
+					t.Fatalf("poster width %v, want %s", got, want)
+				}
 			}
 		})
 	}

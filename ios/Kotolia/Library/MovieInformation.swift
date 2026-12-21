@@ -1,56 +1,84 @@
 import SwiftUI
 
-struct MovieInformation: View {
-  @EnvironmentObject private var store: LibraryStore
-  @State private var poster: UIImage?
+struct RemoteTitle: Identifiable {
   let server: MediaServer
   let item: Record
-  let close: () -> Void
+  var id: String { server.id + item.remoteID }
+}
+
+/// The poster lights the sheet. Play sits next to it, above the synopsis.
+struct MovieInformation: View {
+  @EnvironmentObject private var store: LibraryStore
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var poster: UIImage?
+  let title: RemoteTitle
+
+  private var item: Record { title.item }
 
   var body: some View {
     let existing = store.media.first { $0.s("url") == item.s("Source") }
+      ?? store.playableMedia.first { $0.s("url") == item.s("Source") }
     let position = existing?.n("position") ?? 0
     let duration = existing?.n("duration") ?? 0
+    let resumes = position > 0 && position < duration
     ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        ZStack {
-          Color(uiColor: .secondarySystemBackground)
-          if let poster {
-            GeometryReader { proxy in
-              Image(uiImage: poster).resizable().scaledToFill()
-                .frame(width: proxy.size.width, height: proxy.size.height).clipped().blur(radius: 32)
-                .overlay(Color.black.opacity(0.28))
+      VStack(alignment: .leading, spacing: 20) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+          : AnyLayout(HStackLayout(alignment: .bottom, spacing: 18))
+        layout {
+          Color.clear.frame(width: 150, height: 225)
+            .overlay {
+              if let poster {
+                Image(uiImage: poster).resizable().scaledToFill()
+                  .accessibilityLabel(Text(item.s("Title"))).accessibilityIdentifier("server.poster")
+              } else { TitleCover(title: item.s("Title")) }
             }
-            Image(uiImage: poster).resizable().scaledToFit().frame(height: 258)
-              .accessibilityLabel(Text(item.s("Title"))).accessibilityIdentifier("server.poster")
-              .clipShape(RoundedRectangle(cornerRadius: 12)).shadow(color: .black.opacity(0.32), radius: 15, y: 8)
-          } else { Image(systemName: "film").font(.largeTitle).foregroundStyle(.secondary) }
-        }.frame(height: poster == nil ? 120 : 310).clipShape(RoundedRectangle(cornerRadius: 22))
-        VStack(alignment: .leading, spacing: 6) {
-          Text(item.s("Title")).font(.title.bold())
-          if !item.s("Detail").isEmpty { Text(item.s("Detail")).font(.subheadline).foregroundStyle(.secondary) }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: .black.opacity(0.3), radius: 16, y: 8)
+          VStack(alignment: .leading, spacing: 6) {
+            Text(item.s("Title")).font(.title.bold()).accessibilityAddTraits(.isHeader)
+            if !item.s("Detail").isEmpty { Text(item.s("Detail")).font(.subheadline).foregroundStyle(.secondary) }
+            Label(title.server.name, systemImage: title.server.symbol).font(.footnote).foregroundStyle(.secondary)
+          }
         }
-        if position > 0 && duration > position {
-          ProgressView(value: Double(position), total: Double(duration))
-          Text(timeLabel(position) + " / " + timeLabel(duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        if resumes {
+          VStack(alignment: .leading, spacing: 6) {
+            ProgressView(value: Double(position), total: Double(duration)).tint(Palette.coral)
+            Text(String(format: AppLanguage.text("%@ left"), timeLabel(duration - position)))
+              .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+          }
         }
-        HStack {
-          Button { close(); store.openRemote(item, poster: poster) } label: {
-            Label(position > 0 && position < duration ? "Continue watching" : "Play", systemImage: "play.fill")
-              .frame(maxWidth: .infinity)
+        HStack(spacing: 12) {
+          Button { dismiss(); store.openRemote(item, poster: poster) } label: {
+            Label(resumes ? "stage_resume" : "Play", systemImage: "play.fill").font(.headline)
+              .frame(maxWidth: .infinity, minHeight: 34)
           }.buttonStyle(.borderedProminent)
           if existing?.s("kind") != "downloaded" {
-            Button { close(); store.openRemote(item, poster: poster, download: true) } label: {
-              Label("Download", systemImage: "arrow.down.circle").labelStyle(.iconOnly)
+            Button { dismiss(); store.openRemote(item, poster: poster, download: true) } label: {
+              Label("Download", systemImage: "arrow.down.to.line").labelStyle(.iconOnly).font(.headline)
+                .frame(minWidth: 28, minHeight: 34)
             }.buttonStyle(.bordered)
           }
-        }.controlSize(.large)
-        if !item.s("Overview").isEmpty { Text(item.s("Overview")).font(.body).lineSpacing(4) }
-      }.padding().frame(maxWidth: 650)
+        }.controlSize(.large).buttonBorderShape(.capsule)
+        if !item.s("Overview").isEmpty { Text(item.s("Overview")).font(.body).lineSpacing(5) }
+      }
+      .padding(.horizontal, 22).padding(.top, 84).padding(.bottom, 28).frame(maxWidth: 650)
+      .frame(maxWidth: .infinity)
     }
-    .navigationTitle(server.name).navigationBarTitleDisplayMode(.inline)
+    .background(alignment: .top) {
+      if let poster {
+        Color.clear.frame(height: 340).overlay { Image(uiImage: poster).resizable().scaledToFill().blur(radius: 36) }
+          .clipped().opacity(0.6)
+          .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+          .allowsHitTesting(false).transition(.opacity).accessibilityHidden(true)
+      }
+    }
+    .background(Palette.background.ignoresSafeArea())
+    .presentationDetents([.fraction(0.72), .large]).presentationDragIndicator(.visible)
     .task(id: item.s("Poster")) {
-      if !item.s("Poster").isEmpty { poster = try? await RemoteMedia.poster(server, item.s("Poster")) }
+      let image = await PosterCache.image(title.server, item.s("Poster"))
+      withAnimation(.easeOut(duration: 0.3)) { poster = image }
     }
   }
 }

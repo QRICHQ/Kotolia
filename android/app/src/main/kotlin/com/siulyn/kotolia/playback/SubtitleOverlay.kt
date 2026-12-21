@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.shared.Motion
+import com.siulyn.kotolia.shared.PopMenu
+import com.siulyn.kotolia.shared.PopMenuItem
 
 @Composable
 internal fun SubtitleOverlay(options: PlayerOptions, captions: List<String>, controls: Boolean, status: Boolean) {
@@ -152,14 +154,14 @@ private fun AdjustSubtitleControls(options: PlayerOptions) {
                 IconButton({ expanded = true }, Modifier.testTag("subtitle.nudge")) {
                     Icon(Icons.Rounded.Tune, stringResource(R.string.adjust_box_steps), tint = Color.White)
                 }
-                DropdownMenu(expanded, { expanded = false }) {
+                PopMenu(expanded, { expanded = false }) {
                     val box = options.box
                     for ((label, next) in listOf(
                         R.string.move_up to box.moved(0f, -.05f), R.string.move_down to box.moved(0f, .05f),
                         R.string.move_left to box.moved(-.05f, 0f), R.string.move_right to box.moved(.05f, 0f),
                         R.string.wider to box.resized(.05f, 0f), R.string.narrower to box.resized(-.05f, 0f),
                         R.string.taller to box.resized(0f, .05f), R.string.shorter to box.resized(0f, -.05f),
-                    )) DropdownMenuItem(
+                    )) PopMenuItem(
                         text = { Text(stringResource(label)) },
                         onClick = { options.box = next.constrained(0f, 0f); options.saveBox() },
                     )

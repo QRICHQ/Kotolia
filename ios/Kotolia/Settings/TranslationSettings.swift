@@ -20,7 +20,7 @@ struct TranslationSettings: View {
   @AppStorage("subtitleMode") private var display = "bilingual"
 
   var body: some View {
-    Form {
+    PageForm {
       Section {
         Toggle("Translate foreign subtitles", isOn: Binding(
           get: { autoTranslate && display != "original" }, set: { autoTranslate = $0 }
@@ -79,7 +79,7 @@ private struct SubtitleDisplaySettings: View {
   }
 
   var body: some View {
-    Form {
+    PageForm {
       Section {
         Text(sample)
           .font(.system(size: font)).lineSpacing(4)
@@ -118,7 +118,7 @@ struct TranslationOptions: View {
   @FocusState private var editing: Bool
 
   var body: some View {
-    Form {
+    PageForm {
       Section {
         Picker("Translation style", selection: $style) {
           Text("Natural").tag("natural")

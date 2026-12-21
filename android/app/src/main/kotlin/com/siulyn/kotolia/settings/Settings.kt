@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.downloads.Downloads
+import com.siulyn.kotolia.library.ServerList
+import com.siulyn.kotolia.library.scope
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.LocalDockInset
 import com.siulyn.kotolia.shared.PageHeader
@@ -44,6 +46,7 @@ internal enum class SettingsPage(
     Transfers(R.string.downloads, Icons.Rounded.DownloadForOffline),
     About(R.string.app_about, Icons.Rounded.Info),
     Browser(R.string.browser, Icons.Rounded.Language),
+    Servers(R.string.nas_saved, Icons.Rounded.Dns),
     Display(R.string.subtitle_display, Icons.Rounded.FormatSize, Subtitles),
     Translation(R.string.translation_options, Icons.Rounded.Translate, Subtitles),
     Translators(R.string.translation_models, Icons.Rounded.Translate, Models),
@@ -123,6 +126,10 @@ private fun SettingsDetail(
     when (page) {
         SettingsPage.Transfers -> Downloads(store)
         SettingsPage.About -> AboutSettings(store)
+        SettingsPage.Servers -> ServerList(store) {
+            store.libraryFolder = it.scope
+            store.tab = 1
+        }
         SettingsPage.Appearance -> AppearanceSettings(store)
         SettingsPage.Playback -> PlaybackSettings(store)
         SettingsPage.Subtitles -> SubtitleSettings(store, open)
@@ -142,6 +149,7 @@ private fun SettingsDetail(
 
 @Composable
 private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (SettingsPage) -> Unit) {
+    LaunchedEffect(Unit) { store.remote.refresh() }
     SettingsColumn(bottom = LocalDockInset.current) {
         PageHeader(stringResource(R.string.settings))
         ActiveTasks(store)
@@ -156,6 +164,9 @@ private fun SettingsHome(store: LibraryStore, selected: SettingsPage?, open: (Se
             SettingsLink(SettingsPage.Models, resourcesSummary(store), selected, open)
             SettingsDivider()
             SettingsLink(SettingsPage.Browser, stringResource(R.string.browser_summary), selected, open)
+            SettingsDivider()
+            val servers = store.remote.shelves.joinToString { it.server.name }
+            SettingsLink(SettingsPage.Servers, servers.ifEmpty { stringResource(R.string.welcome_server_hint) }, selected, open)
             SettingsDivider()
             val transferSummary = if (store.transfers.any { !it.completed })
                 stringResource(R.string.download_speed_prefix) + store.transfers.first { !it.completed }.percent + "%"

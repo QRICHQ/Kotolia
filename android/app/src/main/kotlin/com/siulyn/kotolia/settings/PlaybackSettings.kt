@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -51,5 +52,20 @@ internal fun PlaybackSettings(store: LibraryStore) {
             HoldSpeedPreference(store)
             SettingsFootnote(stringResource(R.string.hold_speed_hint))
         }
+        Text(stringResource(R.string.downloads), Modifier.padding(start = 4.dp, top = 6.dp), style = MaterialTheme.typography.titleMedium)
+        Group {
+            DownloadLimit(R.string.video_limit, store.videoLimit, 3) {
+                store.videoLimit = it
+                store.prefs.edit { putInt("videoLimit", it) }
+            }
+            DownloadLimit(R.string.segment_limit, store.segmentLimit, 6) {
+                store.segmentLimit = it
+                store.prefs.edit { putInt("segmentLimit", it) }
+            }
+        }
     }
 }
+
+@Composable
+private fun DownloadLimit(@StringRes label: Int, value: Int, max: Int, change: (Int) -> Unit) =
+    ChoiceRow(stringResource(label), (1..max).associate { it.toString() to it.toString() }, value.toString()) { change(it.toInt()) }
