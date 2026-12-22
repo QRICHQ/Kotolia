@@ -2,20 +2,22 @@ import XCTest
 @testable import Kotolia
 
 final class PlaybackCaptionsTests: XCTestCase {
-  func testDelayedFastPlaybackAndRealSeeks() {
-    XCTAssertFalse(CaptionScheduling.isSeek(from: 29400, to: 32400, elapsedMs: 1000))
-    XCTAssertTrue(CaptionScheduling.isSeek(from: 29400, to: 42400, elapsedMs: 200))
-    XCTAssertTrue(CaptionScheduling.isSeek(from: 32400, to: 29400, elapsedMs: 100))
-    XCTAssertFalse(CaptionScheduling.isSeek(from: 32400, to: 32100, elapsedMs: 100))
-  }
-
-  func testWindowsFollowThePlayheadBeforeBackfill() {
-    let windows: [Record] = [["anchor": 0, "end": 15000], ["anchor": 30000, "end": 45000],
-                             ["anchor": 45000, "end": 60000]]
-    XCTAssertEqual(CaptionScheduling.next(windows, at: 17000), 1)
-    XCTAssertEqual(CaptionScheduling.next(windows, at: 44999), 1)
-    XCTAssertEqual(CaptionScheduling.next(windows, at: 45000), 2)
-    XCTAssertEqual(CaptionScheduling.next(windows, at: 60000), 0)
+  func testSharedPlaybackContract() throws {
+    let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "caption-scheduling", withExtension: "json"))
+    let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? Record)
+    for sample in cases.list("seeks") {
+      XCTAssertEqual(CaptionScheduling.isSeek(from: sample.n("from"), to: sample.n("to"),
+                                              elapsedMs: sample.n("elapsed")), sample.n("seek") == 1)
+    }
+    let windows = cases.list("windows")
+    for sample in cases.list("choices") {
+      XCTAssertEqual(CaptionScheduling.next(windows, at: sample.n("position")), sample.n("index"))
+    }
+    for sample in cases.list("progress") {
+      let heard = try XCTUnwrap(sample["completed"] as? [Int])
+      let coverage = WindowCoverage(windows: windows, completed: Set(heard))
+      XCTAssertEqual(coverage.heard(in: sample.list("rows")), sample.n("heard"))
+    }
   }
 
   func testCaptionRecoveryDoesNotRetryExplicitCancellationOrBadMedia() {

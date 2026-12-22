@@ -1,6 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.core.obj
+import com.siulyn.kotolia.core.list
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -8,20 +9,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackCaptionsTest {
-    @Test fun delayedFastPlaybackAndRealSeeks() {
-        assertFalse(isCaptionSeek(29400, 32400, 1000))
-        assertTrue(isCaptionSeek(29400, 42400, 200))
-        assertTrue(isCaptionSeek(32400, 29400, 100))
-        assertFalse(isCaptionSeek(32400, 32100, 100))
-    }
-
-    @Test fun windowsFollowThePlayheadBeforeBackfill() {
-        val windows = listOf(obj("anchor" to 0, "end" to 15000), obj("anchor" to 30000, "end" to 45000),
-            obj("anchor" to 45000, "end" to 60000))
-        assertEquals(1, nextCaptionWindow(windows, 17000))
-        assertEquals(1, nextCaptionWindow(windows, 44999))
-        assertEquals(2, nextCaptionWindow(windows, 45000))
-        assertEquals(0, nextCaptionWindow(windows, 60000))
+    @Test fun sharedPlaybackContract() {
+        val input = requireNotNull(javaClass.getResourceAsStream("/caption-scheduling.json"))
+        val cases = JSONObject(input.bufferedReader().use { it.readText() })
+        for (sample in cases.list("seeks")) {
+            assertEquals(sample.getBoolean("seek"),
+                isCaptionSeek(sample.getLong("from"), sample.getLong("to"), sample.getLong("elapsed")))
+        }
+        val windows = cases.list("windows")
+        for (sample in cases.list("choices"))
+            assertEquals(sample.getInt("index"), nextCaptionWindow(windows, sample.getLong("position")))
+        for (sample in cases.list("progress")) {
+            val anchors = sample.getJSONArray("completed")
+            val heard = (0 until anchors.length()).map { anchors.getLong(it) }
+            val coverage = WindowCoverage.from(windows.filter { it.getLong("anchor") in heard }, 60000, windows)
+            assertEquals(sample.getLong("heard"), coverage.heardMs(sample.list("rows")))
+        }
     }
 
     @Test fun captionRecoveryDoesNotRetryExplicitCancellationOrBadMedia() {

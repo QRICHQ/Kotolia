@@ -65,7 +65,10 @@ targets:
   KotoliaTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [KotoliaTests]
+    sources:
+      - KotoliaTests
+      - path: ../native/tests/contracts/caption-scheduling.json
+        buildPhase: resources
     dependencies:
       - target: Kotolia
     settings:
