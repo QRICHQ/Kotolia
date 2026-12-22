@@ -8373,6 +8373,29 @@
         }
       }
     },
+    "This video supports up to 2×.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video supports up to 2×."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此视频最高支持 2 倍速"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この動画は最大2倍速まで対応しています。"
+          }
+        }
+      }
+    },
     "This video can only be streamed": {
       "extractionState": "manual",
       "localizations": {

@@ -22,7 +22,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       Bundle.main.url(forResource: name, withExtension: "js")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     }
-    guard let engine = script("hls.light.min"), let setup = script("fast-hls") else { return nil }
+    guard let engine = script("hls.min"), let setup = script("fast-hls") else { return nil }
     // Lazy CommonJS module. Leave the site's own Hls constructor untouched.
     return setup + "(() => {const module={exports:{}}, exports=module.exports;\n" +
       engine + "\nreturn module.exports;})"
@@ -285,6 +285,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     var args: Record = ["apple": true, "blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
                         "fastLabel": AppLanguage.text("Fast-forwarding"),
                         "playLabel": AppLanguage.text("Playing"),
+                        "limitLabel": AppLanguage.text("This video supports up to 2×."),
                         "holdSpeed": PlaybackSpeed.hold(UserDefaults.standard.double(forKey: "holdSpeed"))]
     if action.isEmpty && UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
       let saved = store?.media.contains {
@@ -316,6 +317,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           let result = try? await web.evaluateJavaScript(scanner + "(" + String(decoding: json, as: UTF8.self) + "," + inlinePlayer + ")") as? Record,
           generation == epoch else { return }
     if result.n("rateError") == 1 { store?.note = AppLanguage.text("This player doesn’t support that speed.") }
+    if action == "speed" && result.n("rateLimited") == 1 { store?.note = AppLanguage.text("This video supports up to 2×.") }
     guard action.isEmpty else { return }
     if store?.browser === self, !suspended {
       store?.playbackTraffic.update(result.n("needsBuffer") == 1)
@@ -417,7 +419,10 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     let args = String(decoding: input, as: UTF8.self)
     web.evaluateJavaScript("document[Symbol.for('kotolia.inline')]?.configure(...\(args))") { [weak self] result, _ in
       guard let self, self.generation == epoch else { return }
-      if action == "speed" && result as? Bool != true {
+      if action == "speed" && result as? String == "limited" {
+        self.configure(id: id, action: "close")
+        self.store?.note = AppLanguage.text("This video supports up to 2×.")
+      } else if action == "speed" && result as? Bool != true {
         self.configure(id: id, action: "close")
         self.store?.note = AppLanguage.text("This player doesn’t support that speed.")
       }

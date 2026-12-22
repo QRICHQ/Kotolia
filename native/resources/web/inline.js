@@ -57,7 +57,7 @@
     collapse();
     controller.abort();
     release();
-    if (ui.apple) document[Symbol.for("kotolia.hls")]?.stop(video);
+    if (ui.apple) document[Symbol.for("kotolia.hls")]?.release(video);
     clearTimeout(tapTimer);
     clearTimeout(timeout);
     node.remove();
@@ -241,7 +241,8 @@
       assigned = result.source;
       video.src = assigned;
     }
-    video.play().catch(fallback);
+    // A new source interrupts a pending play request. That is not a format the WebView cannot play.
+    video.play().catch(error=>{ if (error?.name!=="AbortError") fallback(); });
   }
   // Keep the site's media element in place. Moving it to another document
   // or requesting native video fullscreen would discard custom controls.
@@ -505,6 +506,7 @@
     } else if ((action==="speed" || action==="hold") && Number.isFinite(value) && value>=.1 && value<=30) {
       if (action==="hold") holdRate=value;
       else if (!setSpeed(video,value)) return false;
+      else if (rateLimited()) { sync(); return "limited"; }
     } else if (action==="track" && !active && Number.isInteger(value) && value>=-1 && value<tracks().length) {
       tracks().forEach((t,i)=>t.mode=i===value?"showing":"disabled");
     } else if (result.source && ((action==="save" && onDemand() && !savedVideo) ||
@@ -570,7 +572,9 @@
     if (holding!=null) boost.textContent=boostLabel();
     syncCaptions();
   }
+  function rateLimited() { return !!ui.apple && !!document[Symbol.for("kotolia.hls")]?.limited?.(video); }
   function boostLabel() {
+    if (rateLimited()) return labels.limit;
     const value=speed(video);
     return value+"×  "+(value>1?labels.fast:labels.play);
   }

@@ -1,5 +1,5 @@
 // Evaluated in the active top-level document. No native object is exposed.
-(({ui, apple = false, host, blockAds = false, script, action, rate, holdSpeed = 3, fastLabel = "Fast-forwarding", playLabel = "Playing"}, inline) => {
+(({ui, apple = false, host, blockAds = false, script, action, rate, holdSpeed = 3, fastLabel = "Fast-forwarding", playLabel = "Playing", limitLabel = "This video supports up to 2×."}, inline) => {
   // Only hide explicitly labelled ad containers. Removing the stylesheet
   // restores the page without reloading it or overwriting inline styles.
   const overlays = ".ad-popup,.ads-popup,.popup-ad,.ad-modal,.ad-overlay,.advertisement-overlay," +
@@ -71,12 +71,17 @@
     const pending = fastHLS?.current?.(el);
     return pending?.loading ? {currentTime:pending.start, duration:pending.duration} : el;
   }
-  const currentRate = el => el?.__kotoliaStep?.speed ?? el?.playbackRate ?? 1;
+  function currentRate(el) {
+    // While a faster engine gets ready the picture runs at the closest speed it has.
+    const next = fastHLS?.current?.(el);
+    return el?.__kotoliaStep?.speed ?? (next?.warming && next.rate > 2 ? next.rate : el?.playbackRate) ?? 1;
+  }
   function setRate(el, speed) {
     if (!validRate(speed)) return false;
     if (fastHLS && !blocked) {
       try { if (fastHLS.set(el, speed)) return true; } catch (_) {}
     }
+    if (fastHLS?.limit?.(el, speed)) return true;
     const old = el.__kotoliaStep;
     if (old) {
       clearInterval(old.timer);
@@ -133,7 +138,7 @@
         if (!setRate(target, validRate(holdSpeed) ? holdSpeed : 3)) return reset();
         const applied = currentRate(target);
         badge = document.createElement("span");
-        badge.textContent = applied + "×  " + (applied > 1 ? fastLabel : playLabel);
+        badge.textContent = fastHLS?.limited?.(target) ? limitLabel : applied + "×  " + (applied > 1 ? fastLabel : playLabel);
         const rect = target.getBoundingClientRect();
         badge.style.cssText = `position:fixed;top:calc(max(${rect.top}px,env(safe-area-inset-top)) + 12px);left:${rect.left + rect.width / 2}px;transform:translateX(-50%);` + "font:700 15px system-ui;white-space:pre;border-radius:20px;padding:7px 14px;background:#000000ad;color:white;pointer-events:none;z-index:2147483647";
         document.body.appendChild(badge);
@@ -199,7 +204,7 @@
     time: Math.floor((clock(player)?.currentTime || 0) * 1000),
     duration: Number.isFinite(clock(player)?.duration) ? Math.floor(clock(player).duration * 1000) : 0,
     tracks: tracks.length, captions: tracks.some(t => t.mode === "showing"),
-    rate: currentRate(player), rateError, fit: player?.style.objectFit || "contain",
+    rate: currentRate(player), rateError, rateLimited: !!fastHLS?.limited?.(player), fit: player?.style.objectFit || "contain",
     links: [], source: "", error: false
   };
   if (action) return result;
@@ -439,6 +444,6 @@
     }
   }
   try { inline?.(player, result, ui, currentRate, setRate, needsBuffer, clock,
-    {fast:fastLabel, play:playLabel}); } catch (_) {}
+    {fast:fastLabel, play:playLabel, limit:limitLabel}); } catch (_) {}
   return result;
 })
