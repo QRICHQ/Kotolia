@@ -4,7 +4,7 @@
 
 ## [0.1.5] - 2026-12-23
 
-本页列出 0.1.3-beta.2 之后的变化。从 0.1.2 升级还会获得两个测试版的内容，包括网页字幕导入、边播边保存和新版媒体库，详见 [完整更新日志](https://github.com/QRICHQ/Kotolia/blob/main/CHANGELOG.md)。
+本页列出 0.1.3-beta.2 之后的变化。从 0.1.2 升级还会获得两个测试版的内容，包括新版媒体库和统一的播放器操作，详见 [完整更新日志](https://github.com/QRICHQ/Kotolia/blob/main/CHANGELOG.md)。
 
 ### NAS 与媒体服务器
 
