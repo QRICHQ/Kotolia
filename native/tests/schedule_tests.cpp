@@ -4,18 +4,50 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <vector>
 
 namespace {
+using Plan = std::unique_ptr<kt_schedule, decltype(&kt_schedule_destroy)>;
+
 void check(bool ok, const char *description) {
     if (!ok) {
         std::fprintf(stderr, "Caption schedule: %s\n", description);
         std::abort();
     }
 }
+
+void check_independent_tasks() {
+    constexpr int count = 240;
+    constexpr int64_t step = 30000;
+    std::vector<int64_t> pairs;
+    for (int i = 0; i < count; ++i) {
+        pairs.push_back(i * step);
+        pairs.push_back((i + 1) * step);
+    }
+    Plan first(kt_schedule_create(pairs.data(), count), kt_schedule_destroy);
+    Plan second(kt_schedule_create(pairs.data(), count), kt_schedule_destroy);
+    check(first && second, "two independent schedules");
+    // The caller can reuse the input buffer as soon as both schedules have copied it.
+    pairs.assign(pairs.size(), 0);
+    const int64_t cached[] = {0, step, 2 * step, (count - 1) * step};
+    check(kt_schedule_commit(first.get(), 0, false, cached, 4) == count - 4, "first task cache");
+    for (int i = 0; i < count; ++i) {
+        // 137 is coprime to 240. Visit every window once with non-sequential seeks.
+        const int target = (i * 137) % count;
+        auto choice = kt_schedule_pick(second.get(), (target + 1) * step - 1, true);
+        check(choice.index == target, "second task retains original indices");
+        check(kt_schedule_commit(second.get(), target, false, nullptr, 0) == count - i - 1,
+              "second task remaining count");
+    }
+    check(kt_schedule_pick(second.get(), 0, true).index == -1, "finished task stays finished");
+    second.reset();
+    check(kt_schedule_pick(first.get(), 0, false).index == 3, "first task cache survives other task");
+    check(kt_schedule_pick(first.get(), (count - 1) * step, false).index == 3, "cached tail wraps");
+}
 }
 
 void check_schedule(const std::string &path) {
-    using Plan = std::unique_ptr<kt_schedule, decltype(&kt_schedule_destroy)>;
+    check_independent_tasks();
     const int64_t invalid[] = {0, 10, 9, 20};
     check(!kt_schedule_create(nullptr, 0), "empty plan");
     check(!kt_schedule_create(invalid, 2), "overlap");
