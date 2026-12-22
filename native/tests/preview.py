@@ -231,6 +231,22 @@ def run():
                 assert call('previewNext', done=i)['index'] == expected
             assert read(video) == (200, b'shared')
             call('previewClose')
+            # Save can arrive while the first requested piece is still in flight.
+            task, token = str(uuid.uuid4()), str(uuid.uuid4())
+            url = call('previewOpen', plan=plan, onDemand=True)['url']
+            first = pool.submit(read, url.replace('index.m3u8', 'p1.ts'))
+            assert demand() == 1
+            (folder / f'{task}.1').write_bytes(b'in-flight')
+            step = call('previewNext', done=1, save=True, parallel=True, connections=3)
+            assert step['jobs'] == [0, 2] and step['readyCount'] == 1
+            assert first.result() == (200, b'in-flight')
+            assert read(url.replace('index.m3u8', 'captions/p1.ts')) == (200, b'in-flight')
+            for index in (2, 0):
+                (folder / f'{task}.{index}').write_bytes(b'other')
+                step = call('previewNext', done=index, save=True, parallel=True, connections=3)
+                assert not step['jobs']
+            assert step['readyCount'] == 3
+            call('previewClose')
             # A bounded streaming cache may discard old blocks. Promotion must
             # refill only the missing block, never turn a hole into zero audio.
             task, token = str(uuid.uuid4()), str(uuid.uuid4())

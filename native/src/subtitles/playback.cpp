@@ -81,7 +81,7 @@ J CaptionTask::playback() {
         require(type == "online_stream" || (type == "downloaded" && media_source(str(media[0], "source_url"))),
                 "Select online media");
     }
-    work.follow(q);
+    work.follow(q, !str(q, "llm").empty());
     if (q.contains("regenerate")) return regenerate(file);
     auto asr = str(q, "model"), llm = str(q, "llm");
     const auto fingerprint = str(q, "vodKey");
@@ -236,6 +236,7 @@ J CaptionTask::playback() {
         }
     };
     int written = 0;
+    bool deferred = false;
     auto listen = [&](Translator translator) {
         auto persist = [&](const J &row) {
             auto prior =
@@ -269,15 +270,10 @@ J CaptionTask::playback() {
                 uid = prior[0]["id"];
             return std::make_pair(uid, !prior.empty() && prior[0]["translated"] == 1);
         };
-        auto translateRow = [&](const J &row, std::pair<int64_t, bool> saved) {
+        auto translateRow = [&](const J &row, std::pair<int64_t, bool> saved, size_t index) {
             if (translator) {
                 const auto [uid, translated] = saved;
-                if (context > 0) {
-                    history.push_back(row);
-                    options["previous"] = previous_lines(history, history.size() - 1, context);
-                    if (int(history.size()) > context)
-                        history.erase(history.begin());
-                }
+                if (context > 0) options["previous"] = previous_lines(history, index, context);
                 if (translated)
                     return;
                 auto text = str(row, "text");
@@ -292,40 +288,58 @@ J CaptionTask::playback() {
                 job.firstTranslation = true;
             }
         };
-        if (prefetch && !haveAudio) {
-            // Show the first line immediately. Queue only the rest of this
-            // window so translation can overlap the next decoder safely.
-            std::vector<std::pair<J, std::pair<int64_t, bool>>> pending;
+        if (!vod || !translator) {
+            if (!haveAudio)
+                transcribe(root, file, q, job, [&](const J &row) {
+                    auto saved = persist(row);
+                    if (translator) {
+                        history.push_back(row);
+                        translateRow(row, saved, history.size() - 1);
+                        if (int(history.size()) > context) history.erase(history.begin());
+                    }
+                }, source, nullptr);
+            return;
+        }
+
+        // Persist every source line before doing backlog work. Give the first
+        // still-relevant line a fast path while audio is arriving.
+        const auto previous = history.size();
+        if (!haveAudio) {
             bool first = true;
             transcribe(root, file, q, job, [&](const J &row) {
                 auto saved = persist(row);
-                if (first) translateRow(row, saved);
-                else pending.emplace_back(row, saved);
-                first = false;
+                if (!first) return;
+                history.push_back(row);
+                if (!saved.second && row.at("end").get<int64_t>() > job.playhead.load()) {
+                    first = false;
+                    translateRow(row, saved, history.size() - 1);
+                }
             }, source, nullptr);
             job.check();
             sql("INSERT INTO native_vod_windows(run_id,start_ms) VALUES(?,?)", {run, anchor});
             haveAudio = true;
-            launch();
-            for (const auto &[row, saved] : pending) {
-                job.check();
-                translateRow(row, saved);
+        }
+        if (prefetch) launch();
+        auto rows = sql("SELECT u.id,u.start_ms AS start,u.end_ms AS end,u.raw_text AS text,l.lang,"
+                        "t.id IS NOT NULL AS cached FROM transcript_utterances u "
+                        "JOIN native_vod_cues c ON c.utterance_id=u.id "
+                        "LEFT JOIN native_cue_languages l ON l.utterance_id=u.id "
+                        "LEFT JOIN translated_utterances t ON t.utterance_id=u.id AND t.translation_run_id=? "
+                        "WHERE u.run_id=? AND c.anchor=? ORDER BY u.start_ms,u.seq_index", {tr, run, anchor});
+        // Context stays chronological even when dispatch order changes.
+        history.erase(history.begin() + previous, history.end());
+        for (const auto &row : rows) history.push_back(row);
+        TranslationQueue queue(rows);
+        while (queue.size()) {
+            job.check();
+            const auto position = job.playhead.load();
+            const auto i = queue.next(position, 1).front();
+            if (q.value("deferPast", false) && rows[i].at("end").get<int64_t>() <= position) {
+                deferred = true;
+                break;
             }
-        } else if (haveAudio) {
-            if (!translator) return;
-            if (prefetch) launch();
-            auto rows = sql("SELECT u.id,u.start_ms AS start,u.end_ms AS end,u.raw_text AS text,l.lang,"
-                            "t.id IS NOT NULL AS translated FROM transcript_utterances u "
-                            "JOIN native_vod_cues c ON c.utterance_id=u.id "
-                            "LEFT JOIN native_cue_languages l ON l.utterance_id=u.id "
-                            "LEFT JOIN translated_utterances t ON t.utterance_id=u.id AND t.translation_run_id=? "
-                            "WHERE u.run_id=? AND c.anchor=? ORDER BY u.start_ms,u.seq_index", {tr, run, anchor});
-            for (const auto &row : rows) {
-                job.check();
-                translateRow(row, {row.at("id"), row["translated"] == 1});
-            }
-        } else
-            transcribe(root, file, q, job, [&](const J &row) { translateRow(row, persist(row)); }, source, nullptr);
+            translateRow(rows[i], {rows[i].at("id"), false}, previous + i);
+        }
     };
     try {
         if (llm.empty())
@@ -348,7 +362,7 @@ J CaptionTask::playback() {
                 "Voices could not be separated. Mixed subtitles were kept. Check the separation model.",
                 "separation_failed");
         // The next watch request still owns translation and its completion marker.
-        return {{"cached", false}, {"prefetched", true}};
+        return {{"cached", false}, {"prefetched", true}, {"deferred", deferred}};
     }
     if (vod) {
         db.exec("BEGIN IMMEDIATE");
@@ -357,7 +371,7 @@ J CaptionTask::playback() {
         auto count = sql("SELECT count(*) AS n FROM native_vod_windows WHERE run_id=?", {run});
         if (count[0]["n"] < windows) {
             db.exec("COMMIT");
-            return {{"cached", false}, {"translationsWritten", written}};
+            return {{"cached", false}, {"translationsWritten", written}, {"deferred", deferred}};
         }
     } else
         require(seq > 0, "No speech detected", "no_speech");
@@ -369,7 +383,7 @@ J CaptionTask::playback() {
             {tr, tr, run});
     if (vod) {
         db.exec("COMMIT");
-        return {{"cached", false}, {"translationsWritten", written}};
+        return {{"cached", false}, {"translationsWritten", written}, {"deferred", deferred}};
     }
     return db.timeline(id, "", "", target);
 }

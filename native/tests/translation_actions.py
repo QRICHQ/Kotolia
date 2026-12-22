@@ -112,12 +112,23 @@ def exercise(root, models=None):
             assert state["run"] == run and state["translation"] == version
             assert state["translated"] == 1 and state["rows"][0]["translation"] == "你好"
             assert len(state["versions"]) == 1 and len(state["rows"]) == 2
+        # Keep a paid reply in flight across a cached ASR window and offline conversion.
+        batch = call("cloudPlan", **stream, run=run, model="fixture", revision="a" * 64,
+                     selectionGeneration=state["selectionGeneration"])
+        binding = {key: batch[key] for key in ("id", "run", "translation", "session")}
+        assert call("listen", **dict(request, llm="", position=5500))["cached"]
         assert call("add", url=link.replace("old", "new"), **page) == stream
         (root / "media").mkdir(exist_ok=True)
         (root / "media/merged.mp4").write_bytes(b"fixture")
         assert call("add", url="https://cdn.invalid/rotated.m3u8", **page) == stream
         assert call("add", url=link, path="media/merged.mp4", title="Test", preview=True,
                     streamId=stream["id"]) == stream
+        assert call("cloudWrite", **binding, cue=batch["items"][-1]["cue"], text="Fixture reply")["accepted"]
+        assert call("cloudFinish", **binding)["accepted"]
+        saved = call("studio", **stream)
+        assert saved["run"] == run and saved["selectionGeneration"] == state["selectionGeneration"]
+        assert [r["id"] for r in saved["rows"]] == [r["id"] for r in state["rows"]]
+        assert saved["rows"][-1]["translation"] == "Fixture reply"
         assert call("add", url="https://cdn.invalid/other.m3u8?token=next", **page) == stream
         assert call("add", url="https://cdn.invalid/different.m3u8", **dict(page, videoKey="episode-2")) != stream
         plan = call("resumePlan", **stream, run=run, duration=7082474)
