@@ -16929,29 +16929,6 @@
         }
       }
     },
-    "In progress": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In progress"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "进行中"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "進行中"
-          }
-        }
-      }
-    },
     "No downloads yet": {
       "extractionState": "manual",
       "localizations": {

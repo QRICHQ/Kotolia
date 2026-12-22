@@ -26,9 +26,9 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.library.AssignSeries
 import com.siulyn.kotolia.library.CoverOrigin
 import com.siulyn.kotolia.library.VideoCover
-import com.siulyn.kotolia.library.VideoMenu
 import com.siulyn.kotolia.library.WatchedBar
 import com.siulyn.kotolia.library.displayTitle
 import com.siulyn.kotolia.library.isEpisode
@@ -36,7 +36,8 @@ import com.siulyn.kotolia.library.openMedia
 import com.siulyn.kotolia.library.removeMedia
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.EmptyState
-import com.siulyn.kotolia.shared.clock
+import com.siulyn.kotolia.shared.dayLabel
+import com.siulyn.kotolia.shared.localDay
 import com.siulyn.kotolia.shared.pressScale
 import com.siulyn.kotolia.shared.sizeText
 import java.io.File
@@ -54,28 +55,47 @@ private fun amount(bytes: Long) = when {
     else -> "$bytes B"
 }
 
-/** What is on its way first, then the saved films as covers, like everywhere else in the library. */
+/** A transfer sits at the time it began, a saved film at the time it finished. */
+private class DownloadEntry(val record: RowData, val isTask: Boolean) {
+    val id = record.s("id")
+    val time = record.optLong(if (isTask) "created_at" else "downloadedAt")
+}
+
+/** Everything downloaded or on its way, newest first, under the day it belongs to. */
 @Composable
 internal fun Downloads(store: LibraryStore) {
     val tasks = store.state.list("tasks")
     val media = store.media
     val finished = remember(media) { media.filter { it.s("kind") == "downloaded" } }
+    val days = remember(tasks, finished) {
+        (tasks.map { DownloadEntry(it, true) } + finished.map { DownloadEntry(it, false) })
+            .sortedByDescending { it.time }.groupBy { localDay(it.time) }
+    }
+    val space by produceState<SavedSize?>(null, finished) {
+        value = withContext(Dispatchers.IO) {
+            SavedSize(finished.associate { it.s("id") to File(store.root, it.s("path")).length() }, store.root.usableSpace)
+        }
+    }
     var removing by remember { mutableStateOf<RowData?>(null) }
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(300.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-        if (tasks.isEmpty() && finished.isEmpty()) item(span = whole) {
+        if (days.isEmpty()) item(span = whole) {
             EmptyState(Icons.Rounded.DownloadForOffline, stringResource(R.string.no_downloads_yet), stringResource(R.string.no_downloads))
         }
-        if (tasks.isNotEmpty()) item("active", span = whole) { ShelfTitle(R.string.downloads_active, tasks.size) }
-        items(tasks, key = { it.s("id") }, span = { GridItemSpan(maxLineSpan) }) { DownloadRow(store, it, Modifier.animateItem()) }
-        if (finished.isNotEmpty()) {
-            item("saved", span = whole) {
-                ShelfTitle(R.string.downloaded, finished.size, Modifier.padding(top = if (tasks.isEmpty()) 0.dp else 14.dp))
+        if (finished.isNotEmpty()) item("space", span = whole) { SavedSpace(space) }
+        days.forEach { (day, entries) ->
+            item("day-$day", span = whole) {
+                Text(dayLabel(entries.first().time), Modifier.animateItem().padding(top = 12.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge)
             }
-            item("space", span = whole) { SavedSpace(store, finished) }
+            items(entries, key = { it.id }) { entry ->
+                if (entry.isTask) DownloadRow(store, entry.record, Modifier.animateItem())
+                else SavedFilm(store, entry.record, space?.files?.get(entry.id) ?: 0, Modifier.animateItem()) {
+                    removing = entry.record
+                }
+            }
         }
-        items(finished, key = { it.s("id") }) { SavedFilm(store, it, Modifier.animateItem()) { removing = it } }
     }
     removing?.let { video ->
         Confirm(stringResource(R.string.confirm_remove_video), video.s("title") + "\n\n" + stringResource(R.string.remove_copy_detail),
@@ -83,55 +103,68 @@ internal fun Downloads(store: LibraryStore) {
     }
 }
 
+private class SavedSize(val files: Map<String, Long>, val free: Long) {
+    val used = files.values.sum()
+}
+
 /** How much the saved films take up beside what is still free. */
 @Composable
-private fun SavedSpace(store: LibraryStore, films: List<RowData>) {
-    val space by produceState<Pair<Long, Long>?>(null, films) {
-        value = withContext(Dispatchers.IO) { films.sumOf { File(store.root, it.s("path")).length() } to store.root.usableSpace }
-    }
+private fun SavedSpace(space: SavedSize?) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = CircleShape) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Icon(Icons.Rounded.Storage, null, Modifier.size(19.dp), tint = colors.primary)
-            Text(space?.let { sizeText(it.first) } ?: " ", style = MaterialTheme.typography.labelLarge)
-            SoftProgress({ space?.let { (used, free) -> (used.toFloat() / (used + free).coerceAtLeast(1)).coerceAtLeast(.02f) } ?: 0f },
+            Text(space?.let { sizeText(it.used) } ?: " ", style = MaterialTheme.typography.labelLarge)
+            SoftProgress({ space?.let { (it.used.toFloat() / (it.used + it.free).coerceAtLeast(1)).coerceAtLeast(.02f) } ?: 0f },
                 Modifier.weight(1f).height(5.dp))
-            space?.let { Text(stringResource(R.string.space_free, sizeText(it.second)), color = colors.onSurfaceVariant,
+            space?.let { Text(stringResource(R.string.space_free, sizeText(it.free)), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
 
 @Composable
-private fun ShelfTitle(label: Int, count: Int, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Text(stringResource(label), style = MaterialTheme.typography.titleLarge)
-        Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
-@Composable
-private fun SavedFilm(store: LibraryStore, video: RowData, modifier: Modifier, remove: () -> Unit) {
+private fun SavedFilm(store: LibraryStore, video: RowData, size: Long, modifier: Modifier, remove: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     val origin = remember(video.s("id")) { CoverOrigin() }
     val length = video.optLong("duration")
     val watched = if (length > 0) (video.optLong("position").toFloat() / length).coerceIn(0f, 1f) else 0f
-    Column(modifier.fillMaxWidth().pressScale(press)
-        .clickable(press, null, onClickLabel = stringResource(R.string.play)) { store.openMedia(video, origin) }) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
-            VideoCover(store, video, Modifier.matchParentSize(), origin = origin)
-            if (watched > 0f) WatchedBar(watched, Modifier.align(Alignment.BottomCenter).padding(8.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 2.dp)) {
-                Text(video.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+    Surface(modifier.fillMaxWidth().pressScale(press), shape = MaterialTheme.shapes.large) {
+        Row(Modifier.clickable(press, null, onClickLabel = stringResource(R.string.play)) { store.openMedia(video, origin) }
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(112.dp, 70.dp)) {
+                VideoCover(store, video, Modifier.matchParentSize(), origin = origin)
+                if (watched > 0f) WatchedBar(watched, Modifier.align(Alignment.BottomCenter).padding(7.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(video.displayTitle, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall)
                 val detail = listOfNotNull(
                     if (video.isEpisode) stringResource(R.string.library_episode, video.optInt("episode")) else null,
-                    clock(length).takeIf { length > 0 }).joinToString("  ")
-                if (detail.isNotEmpty()) Text(detail, maxLines = 1, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    sizeText(size).takeIf { size > 0 }).joinToString(" · ")
+                if (detail.isNotEmpty()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            VideoMenu(store, video, remove = remove)
+            SavedFilmMenu(store, video, remove)
+        }
+    }
+}
+
+/** Only what belongs to a download. The library has the full set of video actions. */
+@Composable
+private fun SavedFilmMenu(store: LibraryStore, video: RowData, remove: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var assigning by remember { mutableStateOf(false) }
+    if (assigning) AssignSeries(store, video, video.isEpisode) { assigning = false }
+    Box {
+        IconButton({ menu = true }) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.video_actions, video.displayTitle)) }
+        PopMenu(menu, { menu = false }) {
+            PopMenuItem({ Text(stringResource(if (video.isEpisode) R.string.series_renumber else R.string.series_add)) },
+                { menu = false; assigning = true },
+                leadingIcon = { Icon(if (video.isEpisode) Icons.Rounded.Edit else Icons.Rounded.VideoLibrary, null) })
+            PopMenuItem({ Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) },
+                { menu = false; remove() },
+                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) })
         }
     }
 }

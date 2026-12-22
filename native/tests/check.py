@@ -367,6 +367,29 @@ def check_manual_series(root, call):
     print('Series migration, manual edits, cover fallback, ordering, rollback and detach passed')
 
 
+def check_download_time(root, call):
+    # The finish time belongs to the download, not to an earlier viewing or a later one.
+    url = 'https://example.org/finish-time.mp4'
+    key = call('add', url=url, title='Finish time')['id']
+    def film():
+        return next(m for m in call('state')['media'] if m['id'] == key)
+    assert film()['downloadedAt'] == 0
+    with sqlite3.connect(Path(root)/'kotolia.sqlite') as db:
+        db.execute('UPDATE media_assets SET created_at=100 WHERE id=?', (key,))
+    began = int(time.time())
+    (Path(root)/'media').mkdir()
+    (Path(root)/'media/finish-time.mp4').write_bytes(b'finish time')
+    assert call('add', url=url, title='Finish time', path='media/finish-time.mp4', preview=True)['id'] == key
+    assert began <= film()['downloadedAt'] <= time.time()
+    with sqlite3.connect(Path(root)/'kotolia.sqlite') as db:
+        db.execute('UPDATE native_downloads SET finished=200 WHERE media_id=?', (key,))
+    call('position', id=key, position=1, duration=2)
+    assert film()['downloadedAt'] == 200
+    call('delete', id=key)
+    (Path(root)/'media').rmdir()
+    print('Download finish time passed')
+
+
 def check_download_resume(models, sample, llm):
     # A new CLI process for every request simulates leaving the player.
     with tempfile.TemporaryDirectory() as temp:
@@ -440,6 +463,7 @@ def run(root, real=False):
     call('clearPlayback')
     assert not next(m for m in call('state')['media'] if m['id'] == key)['playedOrder']
     call('delete', id=key)
+    check_download_time(root, call)
     cn = call('state', preferCN=True)
     assert cn['modelPacks'] == state['modelPacks']
     for model, domestic in zip(state['models'], cn['models']):

@@ -14,25 +14,19 @@ import com.siulyn.kotolia.subtitles.rememberStopCaptions
 import com.siulyn.kotolia.shared.SoftProgress
 
 /** Mirror ongoing work here, without drawing controls over unrelated screens. */
+/** Subtitle and model work. Video downloads have their own page. */
 @Composable
 internal fun ActiveTasks(store: LibraryStore) {
-    val videos = store.transfers.filterNot { it.completed }
-    if (store.busy.isEmpty() && videos.isEmpty()) return
+    if (store.busy.isEmpty()) return
     Group {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.task_progress), style = MaterialTheme.typography.titleMedium)
-            if (store.busy.isNotEmpty()) {
-                val pack = store.packDownload?.takeUnless { it.paused }
-                val label = if (store.stopping) stringResource(R.string.stopping_task)
-                else if (pack != null && !pack.verifying)
-                    stringResource(R.string.model_progress, (pack.fraction * 100).toInt()) else store.busy
-                TaskRow(label, pack?.fraction?.toFloat() ?: store.progress, pack != null,
-                    !store.stopping && pack?.verifying != true, rememberStopCaptions(store))
-            }
-            for (video in videos) {
-                TaskRow(stringResource(R.string.video_progress, video.percent),
-                    video.percent / 100f, true, !video.finalizing) { video.worker?.cancel() }
-            }
+            val pack = store.packDownload?.takeUnless { it.paused }
+            val label = if (store.stopping) stringResource(R.string.stopping_task)
+            else if (pack != null && !pack.verifying)
+                stringResource(R.string.model_progress, (pack.fraction * 100).toInt()) else store.busy
+            TaskRow(label, pack?.fraction?.toFloat() ?: store.progress, pack != null,
+                !store.stopping && pack?.verifying != true, rememberStopCaptions(store))
         }
     }
 }

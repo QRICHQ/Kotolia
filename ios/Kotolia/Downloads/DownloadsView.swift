@@ -2,39 +2,61 @@ import SwiftUI
 
 private func amount(_ bytes: Int) -> String { bytes == 0 ? "0 B" : sizeLabel(bytes) }
 
-/// What is on its way first, then the saved films as covers, like everywhere else in the library.
+/// One line in the timeline: a transfer sits at the time it began, a saved film at the time it finished.
+private struct DownloadEntry: Identifiable {
+  let record: Record
+  let isTask: Bool
+  var id: String { record.identifier }
+  var date: Date { Date(timeIntervalSince1970: Double(record.n(isTask ? "created_at" : "downloadedAt"))) }
+}
+
+/// Everything downloaded or on its way, newest first, under the day it belongs to.
 struct DownloadsView: View {
   @EnvironmentObject var store: LibraryStore
+  @Environment(\.locale) private var locale
   @State private var adding: Record?
   @State private var removing: Record?
+  @State private var sizes: [String: Int] = [:]
+  @State private var free: Int?
+  /// Moves on at midnight so that "Today" stays true.
+  @State private var today = Date()
 
   var body: some View {
-    let tasks = store.state.list("tasks")
     let finished = store.media.filter { $0.s("kind") == "downloaded" }
+    let entries = store.state.list("tasks").map { DownloadEntry(record: $0, isTask: true) }
+      + finished.map { DownloadEntry(record: $0, isTask: false) }
+    let days = Dictionary(grouping: entries) { Calendar.current.startOfDay(for: $0.date) }
     ScrollView {
-      VStack(alignment: .leading, spacing: 28) {
-        if tasks.isEmpty && finished.isEmpty {
+      LazyVStack(alignment: .leading, spacing: 24) {
+        if entries.isEmpty {
           EmptyState(icon: "arrow.down.circle", title: "No downloads yet",
                      hint: "Tap Download in the player or the browser’s video list.")
         }
-        if !tasks.isEmpty {
+        if !finished.isEmpty { SavedSpace(used: sizes.values.reduce(0, +), free: free) }
+        ForEach(days.keys.sorted(by: >), id: \.self) { day in
           VStack(alignment: .leading, spacing: 12) {
-            ShelfTitle(title: "In progress", count: tasks.count)
-            ForEach(tasks, id: \.identifier) { DownloadRow(task: $0) }
-          }
-        }
-        if !finished.isEmpty {
-          VStack(alignment: .leading, spacing: 14) {
-            ShelfTitle(title: "Downloaded", count: finished.count)
-            SavedSpace(films: finished)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)], spacing: 18) {
-              ForEach(finished, id: \.identifier) { film in
-                SavedFilm(item: film, add: { adding = film }, remove: { removing = film })
+            Text(verbatim: dayTitle(day, today: today, locale: locale)).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 10) {
+              ForEach((days[day] ?? []).sorted { $0.date > $1.date }) { entry in
+                if entry.isTask { DownloadRow(task: entry.record) }
+                else {
+                  SavedFilm(item: entry.record, size: sizes[entry.id],
+                            add: { adding = entry.record }, remove: { removing = entry.record })
+                }
               }
             }
           }
         }
       }.padding(.horizontal, 20).padding(.vertical, 10)
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = Date() }
+    .task(id: finished.map(\.identifier)) {
+      let files = finished.map { ($0.identifier, Core.root.appending(path: $0.s("path"))) }
+      (sizes, free) = await Task.detached(priority: .utility) {
+        let sizes = files.map { ($0.0, (try? $0.1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        let volume = try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return (Dictionary(sizes, uniquingKeysWith: { first, _ in first }), Int(volume?.volumeAvailableCapacityForImportantUsage ?? 0))
+      }.value
     }
     .background(Palette.background.ignoresSafeArea())
     .navigationTitle(AppLanguage.text("Downloads")).navigationBarTitleDisplayMode(.inline)
@@ -51,78 +73,62 @@ struct DownloadsView: View {
   }
 }
 
-private struct ShelfTitle: View {
-  let title: LocalizedStringKey
-  let count: Int
-  var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Text(title).font(.title3.bold())
-      Text(String(count)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
-    }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-  }
-}
-
 /// How much the saved films take up beside what is still free.
 private struct SavedSpace: View {
-  let films: [Record]
-  @State private var space: (used: Int, free: Int)?
+  let used: Int
+  let free: Int?
 
   var body: some View {
-    let share = space.map { max(0.02, Double($0.used) / Double(max(1, $0.used + $0.free))) } ?? 0
+    let share = free.map { max(0.02, Double(used) / Double(max(1, used + $0))) } ?? 0
     HStack(spacing: 12) {
-      Label { Text(verbatim: space.map { sizeLabel($0.used) } ?? " ").foregroundStyle(.primary) } icon: {
+      Label { Text(verbatim: free == nil ? " " : sizeLabel(used)).foregroundStyle(.primary) } icon: {
         Image(systemName: "internaldrive").foregroundStyle(Palette.accent)
       }.font(.subheadline.weight(.semibold).monospacedDigit())
       ProgressLine(amount: share)
-      if let space {
-        Text(String(format: AppLanguage.text("%@ free"), sizeLabel(space.free))).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+      if let free {
+        Text(String(format: AppLanguage.text("%@ free"), sizeLabel(free))).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
       }
     }
     .padding(.horizontal, 16).frame(minHeight: 48)
     .background(Palette.surface, in: Capsule())
     .accessibilityElement(children: .combine)
-    .task(id: films.map(\.identifier)) {
-      let files = films.map { Core.root.appending(path: $0.s("path")) }
-      space = await Task.detached(priority: .utility) {
-        let used = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        let volume = try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return (used, Int(volume?.volumeAvailableCapacityForImportantUsage ?? 0))
-      }.value
-    }
   }
 }
 
 private struct SavedFilm: View {
   @EnvironmentObject private var store: LibraryStore
   let item: Record
+  let size: Int?
   let add: () -> Void
   let remove: () -> Void
 
   var body: some View {
     let detail = [item.isEpisode ? String(format: AppLanguage.text("Episode %d"), item.n("episode")) : nil,
-                  item.n("duration") > 0 ? timeLabel(item.n("duration")) : nil].compactMap { $0 }.joined(separator: "  ")
-    VStack(alignment: .leading, spacing: 2) {
+                  size.flatMap { $0 > 0 ? sizeLabel($0) : nil }].compactMap { $0 }.joined(separator: " · ")
+    HStack(spacing: 0) {
       Button { store.openMedia(item) } label: {
-        VideoCover(item: item, expanded: true, aspectRatio: 1.6)
-          .overlay(alignment: .bottom) { if item.watched > 0 { WatchedBar(amount: item.watched).padding(9) } }
-      }.buttonStyle(PressStyle()).accessibilityLabel(item.displayTitle).accessibilityHint("Play")
-      HStack(spacing: 0) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(item.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
-          if !detail.isEmpty { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+        HStack(spacing: 14) {
+          VideoCover(item: item, fills: true).frame(width: 112, height: 70)
+            .overlay(alignment: .bottom) { if item.watched > 0 { WatchedBar(amount: item.watched).padding(7) } }
+          VStack(alignment: .leading, spacing: 5) {
+            Text(item.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(2)
+              .multilineTextAlignment(.leading)
+            if !detail.isEmpty { Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1) }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.contentShape(Rectangle())
+      }.buttonStyle(PressStyle()).accessibilityElement(children: .combine).accessibilityHint("Play")
+      Menu {
+        Button(action: add) {
+          if item.isEpisode { Label("Edit episode", systemImage: "pencil") }
+          else { Label("Add to series", systemImage: "rectangle.stack.badge.plus") }
         }
-        Spacer(minLength: 0)
-        Menu {
-          Button(action: add) {
-            if item.isEpisode { Label("Edit episode", systemImage: "pencil") }
-            else { Label("Add to series", systemImage: "rectangle.stack.badge.plus") }
-          }
-          Button(role: .destructive, action: remove) { Label("Remove", systemImage: "trash") }
-        } label: {
-          Label("Video options", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
-        }.accessibilityIdentifier("downloads.videoOptions")
-      }
+        Button(role: .destructive, action: remove) { Label("Remove", systemImage: "trash") }
+      } label: {
+        Label("Video options", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityIdentifier("downloads.videoOptions")
     }
+    .padding(.leading, 10).padding(.vertical, 10).padding(.trailing, 4)
+    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
   }
 }
 
