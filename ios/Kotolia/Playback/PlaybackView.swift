@@ -39,6 +39,24 @@ struct PlaybackHost: View {
   }
 }
 
+/// During a presentation or rotation the proposed page can be smaller than its insets.
+struct PlaybackPaneLayout {
+  let wide: Bool
+  let picture: CGSize
+  let paneWidth: CGFloat?
+  let paneHeight: CGFloat?
+
+  init(page: CGSize, spread: Spread?, crease: CGRect?) {
+    func extent(_ value: CGFloat) -> CGFloat { value.isFinite ? max(0, value) : 0 }
+    wide = spread != nil || (crease == nil && page.width >= 600 && page.width > page.height)
+    paneWidth = spread.map { extent($0.seam) }
+    paneHeight = crease.map { extent($0.minY) }
+    let width = extent(spread.map { $0.seam - $0.margin - 24 } ?? (wide ? page.width * 0.56 : page.width - 24))
+    let height = extent(wide ? page.height : paneHeight.map { $0 - 8 } ?? page.height * 0.52)
+    picture = CGSize(width: width, height: min(height, width * 9 / 16))
+  }
+}
+
 struct PlaybackView: View {
   let media: Record
   let room: FilmRoom
@@ -174,17 +192,14 @@ struct PlaybackView: View {
     } else {
       // An open screen holds the film on one page and its lines on the other. Bending it only moves the margins.
       let spread = frame.spread(widthClass), crease = frame.crease
-      let page = frame.size
-      let wide = spread != nil || (crease == nil && page.width >= 600 && page.width > page.height)
-      let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-      let width = spread.map { $0.seam - $0.margin - 24 } ?? (wide ? page.width * 0.56 : page.width - 24)
-      let height = min(wide ? page.height : crease.map { $0.minY - 8 } ?? page.height * 0.52, width * 9 / 16)
+      let panes = PlaybackPaneLayout(page: frame.size, spread: spread, crease: crease)
+      let layout = panes.wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
       let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
       layout {
-        picture(divided: divided).clipShape(shape).frame(width: width, height: height)
+        picture(divided: divided).clipShape(shape).frame(width: panes.picture.width, height: panes.picture.height)
           .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
-          .frame(width: spread?.seam, height: crease?.minY)
-          .frame(maxHeight: wide ? .infinity : nil, alignment: spread == nil && page.height > 600 ? .top : .center)
+          .frame(width: panes.paneWidth, height: panes.paneHeight)
+          .frame(maxHeight: panes.wide ? .infinity : nil, alignment: spread == nil && frame.size.height > 600 ? .top : .center)
         subtitles.frame(maxWidth: .infinity, maxHeight: .infinity)
           .padding(.leading, spread?.margin ?? 0).padding(.top, crease?.height ?? 0)
       }
