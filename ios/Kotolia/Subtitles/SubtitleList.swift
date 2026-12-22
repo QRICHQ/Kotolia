@@ -7,6 +7,8 @@ struct SubtitleCursor: Equatable {
   var position: Int?
   var browsing = false
   var searching = false
+  /// The keyboard is open for the search field, so everything else beside the lines makes way.
+  var typing = false
 
   mutating func locate() {
     searching = false
@@ -95,6 +97,10 @@ struct SubtitleList: View {
       }
     }
     .animation(.spring(response: 0.36, dampingFraction: 0.86), value: cursor.searching)
+    .onChange(of: typing) { active in
+      withAnimation(still ? nil : .spring(response: 0.36, dampingFraction: 0.86)) { cursor.typing = active }
+    }
+    .onDisappear { cursor.typing = false }
     .modifier(CueRegeneration(item: $regenerate))
     .alert("Retranslate this line", isPresented: Binding(
       get: { retranslate != nil }, set: { if !$0 { retranslate = nil } }

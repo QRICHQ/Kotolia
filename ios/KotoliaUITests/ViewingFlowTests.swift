@@ -645,8 +645,7 @@ final class ViewingFlowTests: XCTestCase {
     save("provider-options")
   }
 
-  func testMockTranslationResumeAndFinish() async throws {
-    start(language: "en", movie: try await TestMovie.make(), arguments: ["-mockCloud", "-untranslatedMovie"])
+  private func openMockTranslation() {
     openProvider()
     let key = app.secureTextFields["cloud.apiKey"].firstMatch
     tap(key)
@@ -662,6 +661,30 @@ final class ViewingFlowTests: XCTestCase {
     if item("player.playPause").exists { item("player.playPause").tap() }
     tap(item("subtitles.translate"))
     XCTAssertTrue(item("subtitles.progress").waitForExistence(timeout: 6))
+  }
+
+  func testSearchWhileTranslating() async throws {
+    start(language: "en", movie: try await TestMovie.make(), arguments: ["-mockCloud", "-mockCloudSlow", "-untranslatedMovie"])
+    openMockTranslation()
+    tap(item("subtitles.find"))
+    let field = app.textFields["subtitles.search"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    let keyboard = app.keyboards.firstMatch
+    XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+    try await Task.sleep(for: .seconds(1))
+    save("search-while-translating")
+    XCTAssertGreaterThanOrEqual(field.frame.minY, item("player.surface").frame.maxY)
+    XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY)
+    // The progress leaves its room to the field and the lines, and returns afterwards.
+    XCTAssertFalse(item("subtitles.progress").exists)
+    tap(item("subtitles.find"))
+    XCTAssertTrue(item("subtitles.progress").waitForExistence(timeout: 5))
+    save("search-closed")
+  }
+
+  func testMockTranslationResumeAndFinish() async throws {
+    start(language: "en", movie: try await TestMovie.make(), arguments: ["-mockCloud", "-untranslatedMovie"])
+    openMockTranslation()
     save("translation-progress")
     tap(item("subtitles.stop"))
     XCTAssertTrue(item("subtitles.translate").waitForExistence(timeout: 8))

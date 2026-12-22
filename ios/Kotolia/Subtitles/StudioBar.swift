@@ -254,11 +254,7 @@ struct StudioBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       header
-      status
-      if !media.s("preview").isEmpty && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100 {
-        Text(String(format: AppLanguage.text("Video download · %@%%"), String(store.downloadPercent)))
-          .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-      }
+      if !cursor.typing { status }
       beginning
     }.padding(.horizontal, 16).padding(.top, 6)
       .confirmationDialog("Retranslate all?", isPresented: $confirmAll, titleVisibility: .visible) {

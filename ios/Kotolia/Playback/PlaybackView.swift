@@ -148,7 +148,7 @@ struct PlaybackView: View {
   private var subtitles: some View {
     VStack(spacing: 0) {
       if failed { Text("The system player can’t open this video.").foregroundStyle(.red).padding(6) }
-      if !fullscreen || bent { PlaybackEpisodes(media: media) }
+      if (!fullscreen || bent) && !cursor.typing { PlaybackEpisodes(media: media) }
       StudioBar(media: media, time: time, mode: $options.mode, cursor: $cursor) {
         fast.pause()
         edit = EditItem(row: [

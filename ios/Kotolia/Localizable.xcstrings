@@ -11731,29 +11731,6 @@
         }
       }
     },
-    "Video download · %@%%": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video download · %@%%"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "视频下载 · %@%%"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "動画のダウンロード · %@%%"
-          }
-        }
-      }
-    },
     "Retranslate all?": {
       "extractionState": "manual",
       "localizations": {

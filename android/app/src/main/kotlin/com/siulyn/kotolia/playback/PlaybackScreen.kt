@@ -31,6 +31,7 @@ import com.siulyn.kotolia.library.updateCover
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.library.withoutVideoExtension
 import com.siulyn.kotolia.shared.keyboardCrowds
+import com.siulyn.kotolia.shared.keyboardOpen
 import com.siulyn.kotolia.shared.sizeText
 import com.siulyn.kotolia.subtitles.GenerationDialog
 import com.siulyn.kotolia.subtitles.SubtitlePanel
@@ -144,7 +145,7 @@ private fun Playback(store: LibraryStore, media: RowData, options: PlayerOptions
                 )
                 if (!fullscreen) panel.SaveableStateProvider("subtitles") {
                     Column(Modifier.fillMaxSize().padding(start = pane.panelLeft, top = pane.panelTop).imePadding()) {
-                        if (!crowded) PlayerEpisodes(store, media, options)
+                        if (!keyboardOpen()) PlayerEpisodes(store, media, options)
                         SubtitlePanel(store, media, timeline, cursor, options.mode, options::display, session.seekable, session.live,
                             player::pause, { player.seekTo(it); player.play() }, Modifier.weight(1f))
                     }

@@ -409,7 +409,6 @@
     <string name="translated_count">已译 %1$d / %2$d 句</string>
     <string name="translating_count">正在翻译 %1$d / %2$d 句</string>
     <string name="model_progress">正在下载模型 · %1$d%%</string>
-    <string name="video_progress">正在下载视频 · %1$d%%</string>
     <string name="marking_speakers">正在检测重叠语音</string>
     <string name="separating_speech">正在分离重叠语音…</string>
     <string name="video_coverage">已覆盖 %1$s / %2$s</string>

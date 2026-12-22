@@ -39,6 +39,7 @@ import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Motion
 import com.siulyn.kotolia.shared.clock
 import com.siulyn.kotolia.shared.keyboardCrowds
+import com.siulyn.kotolia.shared.keyboardOpen
 import com.siulyn.kotolia.shared.SoftField
 
 @Composable
@@ -126,9 +127,8 @@ internal fun SubtitlePanel(
             }
             StudioMenu(store, media, rows, mode, setMode) { showAction(R.string.edit_subtitle) }
         }
-        if (!tight && media.s("preview").isNotEmpty() && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100)
-            Text(stringResource(R.string.video_progress, store.downloadPercent), style = MaterialTheme.typography.labelMedium)
-        if (!tight) CaptionActions(store, (online && live && !store.studio.optBoolean("needsTranslation")),
+        // The progress makes way for the search field and its matches while the keyboard is open.
+        if (!searching || !keyboardOpen()) CaptionActions(store, (online && live && !store.studio.optBoolean("needsTranslation")),
             translate = !offer && !timeline.dual, ::showAction)
         AnimatedVisibility(searching && rows.isNotEmpty(),
             enter = expandVertically(tween(Motion.Emphasis), expandFrom = Alignment.Top) + fadeIn(),

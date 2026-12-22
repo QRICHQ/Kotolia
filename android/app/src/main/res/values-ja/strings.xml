@@ -409,7 +409,6 @@
     <string name="translated_count">翻訳済み %1$d / %2$d 行</string>
     <string name="translating_count">翻訳中 %1$d / %2$d 行</string>
     <string name="model_progress">モデルをダウンロード中 · %1$d%%</string>
-    <string name="video_progress">動画をダウンロード中 · %1$d%%</string>
     <string name="marking_speakers">音声の重なりを検出中…</string>
     <string name="separating_speech">重なった音声を分離中…</string>
     <string name="video_coverage">処理済み %1$s / %2$s</string>
