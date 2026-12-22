@@ -1,6 +1,7 @@
 // The site retains the media pipeline (including MSE). Only replace the controls.
 // Native actions carry no URL. Consume them on a fresh scan of the same source.
-((video, result, ui, speed, setSpeed, needsBuffer, readClock = el => el) => {
+((video, result, ui, speed, setSpeed, needsBuffer, readClock = el => el,
+  labels = {fast:"Fast-forwarding",play:"Playing"}) => {
   const key = Symbol.for("kotolia.inline");
   const prior = document[key];
   const failed = Symbol.for("kotolia.inline.failed");
@@ -145,14 +146,13 @@
     footer{gap:5px;bottom:2px}
     footer button{padding:0 3px}
     header,footer,time,.timeline{pointer-events:none}
-    section:not(.off) :is(button,input){pointer-events:auto}
-    .timeline input{touch-action:none}
+    section:not(.off) button{pointer-events:auto}
     :host(:not([data-expanded])) .rotation{display:none}
     .rotation:disabled{opacity:.45}
     @container(max-width:300px){.rotation{min-width:32px;padding:0}footer{gap:1px}time{font-size:10px}}
     @container(max-width:245px){footer button:last-child{display:none}footer{gap:0}time{font-size:9px}}
-    .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);
-      background:#0009;border-radius:12px;padding:3px 8px;font:600 12px system-ui;pointer-events:none}
+    .boost{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:pre;
+      background:#000000ad;border-radius:20px;padding:7px 14px;font:700 15px system-ui;pointer-events:none}
     :host([data-expanded]) .boost{top:calc(12px + env(safe-area-inset-top))}
     :host([data-expanded]) :is(header,footer){left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
     .cc svg{transition:transform .16s,opacity .16s}
@@ -388,7 +388,24 @@
     sliding=false;
     if (Number.isFinite(video.duration)) video.currentTime=Number(seek.value);
   });
-  listen(seek,"pointercancel",()=>{sliding=false;sync();});
+  // A swipe near the bottom must not jump to the finger. The rail answers taps
+  // and drags of its thumb, and every other drag stays a relative swipe.
+  function railPoint(x,y) {
+    if (seek.disabled || surface.classList.contains("off")) return null;
+    const box=seek.getBoundingClientRect();
+    if (!box.width || x<box.left || x>box.right || Math.abs(y-box.top-box.height/2)>14) return null;
+    const thumb=ui.apple?26:14, span=Math.max(1,box.width-thumb), total=Number(seek.max);
+    const at=Number(seek.value)/total;
+    return {time:Math.max(0,Math.min(1,(x-box.left-thumb/2)/span))*total,
+      grab:Math.abs(x-box.left-thumb/2-at*span)<=26};
+  }
+  function slideTo(time) {
+    sliding=true;
+    seek.value=String(time);
+    elapsed.textContent=clock(time);
+    drawRanges();
+    reveal();
+  }
   const duration = element(bar,"time");
   const rate = button(bar,ui.rate,()=>{
     const rates=ui.apple?[0.75,1,1.25,1.5,2,3]:[0.75,1,1.25,1.5,2];
@@ -550,8 +567,12 @@
     drawRanges();
     const label=speed(video)+"×";
     if (rate.textContent!==label) rate.textContent=label;
-    if (holding!=null) boost.textContent=label;
+    if (holding!=null) boost.textContent=boostLabel();
     syncCaptions();
+  }
+  function boostLabel() {
+    const value=speed(video);
+    return value+"×  "+(value>1?labels.fast:labels.play);
   }
   function reveal() {
     clearTimeout(timeout);
@@ -641,6 +662,10 @@
     if (drag?.target!=null) {
       endPreview();
       reveal();
+    }
+    if (drag?.slide) {
+      sliding=false;
+      sync();
     }
     drag=null;
     if (holding!=null) {
@@ -745,6 +770,10 @@
         !back.contains(e.target) && !forward.contains(e.target))) return;
     const box=surface.getBoundingClientRect();
     const x=e.clientX-box.left;
+    if (e.target===surface && railPoint(e.clientX,e.clientY)?.grab) {
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,slide:true,source:video.currentSrc};
+      return;
+    }
     const canSeek=ui.swipe!==false && x>24 && x<box.width-24 &&
       Number.isFinite(video.duration) && video.duration>0 && video.seekable.length>0;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,origin:video.currentTime,canSeek,
@@ -756,7 +785,7 @@
       if (!held) return release();
       clearTimeout(timeout);
       surface.classList.add("off");
-      boost.textContent=speed(video)+"×";
+      boost.textContent=boostLabel();
       boost.hidden=false;
     },420);
   });
@@ -764,8 +793,24 @@
     if (transform(e)) return;
     if (!drag || e.pointerId!==drag.id || holding!=null) return;
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if (drag.slide) {
+      if (drag.time==null && Math.abs(dx)<4) return;
+      if (drag.time==null) {
+        held=true;
+        clearTimeout(tapTimer);
+        lastTap=null;
+        surface.setPointerCapture(e.pointerId);
+      }
+      const box=seek.getBoundingClientRect(), thumb=ui.apple?26:14;
+      drag.time=Math.max(0,Math.min(1,(e.clientX-box.left-thumb/2)/Math.max(1,box.width-thumb)))*Number(seek.max);
+      slideTo(drag.time);
+      return;
+    }
     if (drag.target==null) {
       if (Math.hypot(dx,dy)<9) return;
+      // Wait for a clear direction instead of dropping a slightly diagonal swipe.
+      if (drag.canSeek && !(expanded && zoom>1) && Math.abs(dx)<=Math.abs(dy) &&
+          Math.abs(dy)<=Math.abs(dx)*1.3 && Math.hypot(dx,dy)<28) return;
       clearTimeout(holdTimer);
       held=true;
       if (expanded && zoom>1) {
@@ -776,7 +821,7 @@
         resize(false);
         return;
       }
-      if (!drag.canSeek || Math.abs(dx)<=Math.abs(dy)*1.3) return release();
+      if (!drag.canSeek || Math.abs(dx)<=Math.abs(dy)) return release();
       surface.setPointerCapture(e.pointerId);
       clearTimeout(tapTimer);
       lastTap=null;
@@ -799,10 +844,17 @@
     if (finishTouch(e)) return;
     const end=drag;
     release();
+    if (end?.time!=null && e.pointerId===end.id && video.currentSrc===end.source) {
+      if (Number.isFinite(video.duration)) video.currentTime=end.time;
+      reveal();
+      return;
+    }
     if (end?.target!=null && e.pointerId===end.id && video.currentSrc===end.source &&
         video.seekable.length && Number.isFinite(video.duration)) video.currentTime=end.target;
   });
   for (const name of ["pointercancel","pointerleave","lostpointercapture"]) listen(surface,name,e=>{
+    // Moving the capture from a button to the surface also reports a loss, from the button.
+    if (name==="lostpointercapture" && e.target!==surface) return;
     if (!finishTouch(e) && drag?.id===e.pointerId) release();
   });
   listen(window,"blur",resetTouches);
@@ -814,6 +866,15 @@
     e.stopPropagation();
     if (!e.isTrusted || held || e.target!==surface) return;
     if (settingsID) { closeSettings(); return; }
+    const point=railPoint(e.clientX,e.clientY);
+    if (point) {
+      clearTimeout(tapTimer);
+      lastTap=null;
+      if (Number.isFinite(video.duration)) video.currentTime=point.time;
+      seek.value=String(point.time);
+      reveal();
+      return;
+    }
     const x=(e.clientX-surface.getBoundingClientRect().left)/surface.clientWidth;
     if (lastTap!=null && Math.abs(lastTap-x)<.22) {
       clearTimeout(tapTimer);
@@ -839,7 +900,7 @@
       ? Math.round(zoom*100) : 0;
     const scan=changed || opening || !!pending;
     changed=false;
-    return {scan,zoomHint};
+    return {scan,zoomHint,levels:expanded && !settingsID && zoom<=1 && holding==null && drag?.target==null && !drag?.slide?1:0};
   }
   function position() {
     if (!video.isConnected || !node.isConnected || video.parentElement!==node.parentElement || video.mediaKeys) return remove();

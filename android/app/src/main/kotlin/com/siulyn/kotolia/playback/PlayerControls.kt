@@ -100,7 +100,7 @@ internal fun PlayerControls(
                 }
                 FilledIconButton(
                     togglePlay, Modifier.size(playSize).testTag("player.play"),
-                    colors = IconButtonDefaults.filledIconButtonColors(Color.White, Color(0xFF06182E)),
+                    colors = transportColors,
                 ) {
                     AnimatedContent(playing, transitionSpec = {
                         (scaleIn(spring(.6f, 700f), .4f) + fadeIn()).togetherWith(scaleOut(targetScale = .4f) + fadeOut())

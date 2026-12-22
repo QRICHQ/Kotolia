@@ -18,6 +18,9 @@ internal class WebMedia(private val store: LibraryStore) {
     var settings by mutableStateOf<JSONObject?>(null)
         private set
     var rotationAvailable = true
+    /** Whether a vertical drag may change brightness or volume right now, as told by the page. */
+    var adjustable = false
+    var adjustment by mutableStateOf<Pair<Boolean, Float>?>(null)
     val rotation: JSONObject?
         get() = info.optJSONObject("rotation")?.takeIf {
             !blocked && info.optInt("expanded") == 1 && info.optBoolean("inlineControls") && it.s("ticket") == ticket

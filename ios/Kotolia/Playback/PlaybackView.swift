@@ -96,13 +96,14 @@ struct PlaybackView: View {
     }
     return store.timeline.captions(selection.active, mode: options.mode)
   }
-  func seek(_ ms: Int) {
+  /// Lines are found exactly. A jump may land on a nearby frame, which is much faster to show.
+  func seek(_ ms: Int, tolerance: Int = 0) {
     let ms = max(0, duration > 0 ? min(ms, duration) : ms)
     store.playbackPosition(media.identifier, ms)
     let restart = fast.queue != nil || fast.preparing
     fast.stop(sync: false)
     time = ms
-    fast.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000))
+    fast.seek(to: CMTime(value: CMTimeValue(ms), timescale: 1000), tolerance: CMTime(value: CMTimeValue(tolerance), timescale: 1000))
     if restart { fast.play(options.speed, store: store) }
   }
   func save() {
@@ -121,7 +122,7 @@ struct PlaybackView: View {
     return PlayerSurface(fast: fast, time: time, duration: duration,
                          captions: captions, seekable: seekable, divided: divided, bleed: bleed,
                          options: $options, fullscreen: Binding(get: { fullscreen && !divided }, set: { fullscreenChoice = $0 }),
-                         orientation: orientation, seek: seek, hasSubtitles: hasSubtitles,
+                         orientation: orientation, seek: { seek($0, tolerance: 400) }, hasSubtitles: hasSubtitles,
                          back: back, requestCaptions: requestCaptions)
       .zIndex(1)
   }

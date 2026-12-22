@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Tune
 import com.siulyn.kotolia.downloads.Downloads
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.playback.fullscreenPinch
+import com.siulyn.kotolia.playback.levelDrag
+import com.siulyn.kotolia.playback.rememberScreenLevels
+import com.siulyn.kotolia.settings.DownloadSettings
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.diagnostics.Diagnostics
@@ -252,7 +257,10 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         if (expanded || fullscreen != null) com.siulyn.kotolia.playback.ImmersiveSystemBars()
         val layer = media.info.optInt("layerID")
         val pinch = if (expanded && layer > 0 && media.settings == null && fullscreen == null) {
-            Modifier.fullscreenPinch(layer, { active -> if (!active) media.pinch(web, layer) }) { size, focus, delta, scale ->
+            val levels = rememberScreenLevels(layer)
+            DisposableEffect(layer) { onDispose { media.adjustment = null } }
+            Modifier.then(if (levels == null) Modifier
+                else Modifier.levelDrag(levels, { media.adjustable }) { media.adjustment = it }).fullscreenPinch(layer, { active -> if (!active) media.pinch(web, layer) }) { size, focus, delta, scale ->
                 media.pinch(web, layer, scale, focus.x / size.width, focus.y / size.height, delta.x / size.width, delta.y / size.height)
             }
         } else Modifier
@@ -344,14 +352,22 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
         }
     }
     if (downloads) {
-        BackHandler { downloads = false }
+        var options by remember { mutableStateOf(false) }
+        BackHandler { if (options) options = false else downloads = false }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.downloads), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    if (options) IconButton({ options = false }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
+                    }
+                    Text(stringResource(if (options) R.string.download_settings else R.string.downloads), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge)
+                    if (!options) IconButton({ options = true }) {
+                        Icon(Icons.Rounded.Tune, stringResource(R.string.download_settings))
+                    }
                     TextButton({ downloads = false }) { Text(stringResource(R.string.close)) }
                 }
-                Downloads(store)
+                if (options) DownloadSettings(store) else Downloads(store)
             }
         }
     }

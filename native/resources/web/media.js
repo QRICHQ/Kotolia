@@ -133,10 +133,9 @@
         if (!setRate(target, validRate(holdSpeed) ? holdSpeed : 3)) return reset();
         const applied = currentRate(target);
         badge = document.createElement("span");
-        badge.textContent = applied + "×";
-        badge.ariaLabel = badge.textContent + " " + (applied > 1 ? fastLabel : playLabel);
+        badge.textContent = applied + "×  " + (applied > 1 ? fastLabel : playLabel);
         const rect = target.getBoundingClientRect();
-        badge.style.cssText = `position:fixed;top:calc(max(${rect.top}px,env(safe-area-inset-top)) + 12px);left:${rect.left + rect.width / 2}px;transform:translateX(-50%);` + "font:600 12px system-ui;border-radius:12px;padding:3px 8px;background:#0009;color:white;pointer-events:none;z-index:2147483647";
+        badge.style.cssText = `position:fixed;top:calc(max(${rect.top}px,env(safe-area-inset-top)) + 12px);left:${rect.left + rect.width / 2}px;transform:translateX(-50%);` + "font:700 15px system-ui;white-space:pre;border-radius:20px;padding:7px 14px;background:#000000ad;color:white;pointer-events:none;z-index:2147483647";
         document.body.appendChild(badge);
       }, 420);
     }, true);
@@ -439,6 +438,7 @@
       seen.add(label);
     }
   }
-  try { inline?.(player, result, ui, currentRate, setRate, needsBuffer, clock); } catch (_) {}
+  try { inline?.(player, result, ui, currentRate, setRate, needsBuffer, clock,
+    {fast:fastLabel, play:playLabel}); } catch (_) {}
   return result;
 })

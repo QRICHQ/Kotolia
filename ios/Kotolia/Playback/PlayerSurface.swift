@@ -286,7 +286,11 @@ struct PlayerSurface: View {
       let frame = fit < 3 ? bounds : AVMakeRect(
         aspectRatio: fit == 3 ? CGSize(width: 16, height: 9) : CGSize(width: 4, height: 3),
         insideRect: bounds)
-      Picture(player: fast.active, gravity: gravity, onReady: { firstFrame = true })
+      ZStack {
+        Picture(player: player, gravity: gravity, onReady: { firstFrame = true })
+        // Fast clips lie over the stream, so neither switch can show an empty layer.
+        if let queue = fast.queue { Picture(player: queue, gravity: gravity) }
+      }
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(options.zoom)
         .offset(fullscreen ? options.pan : .zero)
@@ -371,16 +375,12 @@ struct PlayerSurface: View {
         }
       }.padding(bleed.padding)
       if let adjustment {
-        Text(adjustment).font(.subheadline.bold()).monospacedDigit()
-          .padding(.horizontal, 14).padding(.vertical, 7)
-          .background(.black.opacity(0.68), in: Capsule()).padding(.top, 12)
+        LevelFeedback(text: adjustment)
           .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
       } else if let preview {
         SeekCard(preview: preview, item: player.currentItem)
           .id(player.currentItem)
           .allowsHitTesting(false).accessibilityIdentifier("player.seekPreview")
-      } else if accelerating && fast.preparing {
-        ProgressView().tint(.white).allowsHitTesting(false)
       } else if accelerating {
         Text(holdSpeed.formatted() + "×  " + (holdSpeed > 1 ? AppLanguage.text("Fast-forwarding") : AppLanguage.text("Playing")))
           .font(.subheadline.bold())
@@ -477,6 +477,16 @@ struct QuickPlaybackSpeed: View {
       Text(rate.formatted() + "×").font(.caption.monospacedDigit().weight(.semibold))
         .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }.accessibilityLabel("Playback speed").accessibilityValue(rate.formatted() + "×")
+  }
+}
+
+/// Brightness and volume read the same in the player and over a web page.
+struct LevelFeedback: View {
+  let text: String
+  var body: some View {
+    Text(text).font(.subheadline.bold()).monospacedDigit().foregroundStyle(.white)
+      .padding(.horizontal, 14).padding(.vertical, 7)
+      .background(.black.opacity(0.68), in: Capsule()).padding(.top, 12).allowsHitTesting(false)
   }
 }
 

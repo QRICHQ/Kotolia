@@ -122,11 +122,7 @@ internal fun PlayerSurface(
             ZoomFeedback((options.zoom * 100).roundToInt(), pinching, Modifier.align(Alignment.TopCenter))
         }
         options.adjustment?.let { (light, level) ->
-            val label = stringResource(if (light) R.string.brightness else R.string.volume)
-            Text("$label  " + (level * 100).roundToInt() + "%",
-                Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                    .background(Color.Black.copy(.7f), RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
-                color = Color.White, style = MaterialTheme.typography.labelLarge)
+            LevelFeedback(light, level, Modifier.align(Alignment.TopCenter))
         }
         if (available && (holding || target != null)) {
             val message = if (target == null) speedLabel(rate) + "  " +
@@ -143,6 +139,16 @@ internal fun PlayerSurface(
             }
         }
     }
+}
+
+/** Brightness and volume read the same in the player and over a web page. */
+@Composable
+internal fun LevelFeedback(light: Boolean, level: Float, modifier: Modifier) {
+    val label = stringResource(if (light) R.string.brightness else R.string.volume)
+    Text("$label  " + (level * 100).roundToInt() + "%",
+        modifier.padding(top = 12.dp)
+            .background(Color.Black.copy(.7f), RoundedCornerShape(24.dp)).padding(horizontal = 14.dp, vertical = 7.dp),
+        color = Color.White, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable

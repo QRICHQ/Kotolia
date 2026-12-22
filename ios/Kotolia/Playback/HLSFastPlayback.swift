@@ -11,6 +11,7 @@ final class HLSFastPlayback: ObservableObject {
   @Published private(set) var preparing = false
   var active: AVPlayer { queue ?? player }
   private var producer: Task<Void, Never>?
+  private var handback: Task<Void, Never>?
   private var starts = [ObjectIdentifier: Int]()
   private var bufferedEnd = 0
   private var rate: Float = 1
@@ -50,10 +51,43 @@ final class HLSFastPlayback: ObservableObject {
       seekGeneration &+= 1
       pendingSeek = nil
     }
+    handback?.cancel()
+    handback = nil
     producer?.cancel()
     producer = nil
     if preparing { preparing = false }
     detach(sync: sync)
+  }
+
+  /// Leave the fast clips without a gap. They go on at the new rate while the stream seeks ahead of them,
+  /// and the stream takes over at the moment the clips reach the same place.
+  private func returnToStream(_ clips: AVQueuePlayer) {
+    clips.defaultRate = rate
+    clips.playImmediately(atRate: rate)
+    guard handback == nil else { return }
+    handback = Task {
+      for lead in [0.6, 1.6] {
+        var target = seconds + lead * Double(rate)
+        if let length = player.currentItem?.duration.seconds, length.isFinite { target = min(target, max(0, length - 0.1)) }
+        let tolerance = CMTime(value: 20, timescale: 1000)
+        _ = await player.seek(to: CMTime(seconds: target, preferredTimescale: 1000),
+                              toleranceBefore: tolerance, toleranceAfter: tolerance)
+        guard !Task.isCancelled else { return }
+        guard queue === clips else { handback = nil; return }
+        if seconds > target && lead < 1 { continue }
+        while queue === clips && clips.rate > 0 && seconds < target - 0.01 {
+          try? await Task.sleep(for: .milliseconds(8))
+          guard !Task.isCancelled else { return }
+        }
+        break
+      }
+      guard queue === clips else { handback = nil; return }
+      player.playImmediately(atRate: rate)
+      handback = nil
+      producer?.cancel()
+      producer = nil
+      detach(sync: false)
+    }
   }
 
   private func detach(sync: Bool) {
@@ -75,11 +109,14 @@ final class HLSFastPlayback: ObservableObject {
           let url = (item.asset as? AVURLAsset)?.url,
           let transfer = [store.streamCache, store.saving].compactMap({ $0 })
             .first(where: { $0.endpoint == url.absoluteString }), let source = transfer.windows else {
+      if let queue, producer != nil { returnToStream(queue); return }
       stop()
       player.playImmediately(atRate: rate)
       return
     }
     if producer != nil {
+      handback?.cancel()
+      handback = nil
       queue?.defaultRate = rate
       queue?.playImmediately(atRate: rate)
       return
@@ -126,7 +163,7 @@ final class HLSFastPlayback: ObservableObject {
         files[key] = nil
         starts[key] = nil
       }
-      if items.count < 2, let window = source.window(at: cursor, duration: queue == nil ? max(3000, Int(rate * 750)) : 20000) {
+      if items.count < 2, let window = source.window(at: cursor, duration: queue == nil ? max(6000, Int(rate * 2500)) : 20000) {
         // Once the transfer finishes, use its complete movie without replacing
         // the playing HLS item. Only temporary clips belong to this producer.
         let file: URL
@@ -157,27 +194,43 @@ final class HLSFastPlayback: ObservableObject {
           }
           guard item.status == .readyToPlay else { throw URLError(.cannotDecodeContentData) }
           try Task.checkCancellation()
-          let now = player.currentTime().seconds
-          guard now.isFinite else { throw URLError(.cannotDecodeContentData) }
-          if now * 1000 >= Double(end) {
-            clips.removeAllItems()
-            cursor = Int(now * 1000)
-            continue
-          }
-          let offset = now - Double(start) / 1000
-          if offset > 0 {
-            guard await clips.seek(to: CMTime(seconds: offset, preferredTimescale: 1000),
+          // Prepare the clip slightly ahead of the picture and switch when the stream arrives there.
+          var target = 0.0
+          for lead in [0.35, 0.9] {
+            let now = player.currentTime().seconds
+            guard now.isFinite else { throw URLError(.cannotDecodeContentData) }
+            target = now + lead * Double(max(1, player.rate))
+            guard target * 1000 < Double(end) else { break }
+            guard await clips.seek(to: CMTime(seconds: max(0, target - Double(start) / 1000), preferredTimescale: 1000),
                                    toleranceBefore: .zero, toleranceAfter: .zero) else {
               throw URLError(.cannotDecodeContentData)
             }
+            try Task.checkCancellation()
+            if clips.status == .readyToPlay { _ = await clips.preroll(atRate: rate) }
+            try Task.checkCancellation()
+            if player.currentTime().seconds <= target { break }
           }
-          try Task.checkCancellation()
+          if target * 1000 >= Double(end) {
+            clips.removeAllItems()
+            cursor = Int(target * 1000)
+            continue
+          }
+          while player.rate > 0 && player.currentTime().seconds < target - 0.01 {
+            try await Task.sleep(for: .milliseconds(8))
+          }
           // The queue may start the next item before the main run loop updates the view.
           clips.volume = player.volume
           clips.isMuted = player.isMuted
+          clips.defaultRate = rate
+          clips.playImmediately(atRate: rate)
           queue = clips
           preparing = false
-          player.pause()
+          // The stream's picture stays until the layer above it has its first frame.
+          player.isMuted = true
+          try? await Task.sleep(for: .milliseconds(150))
+          if queue === clips { player.pause() }
+          player.isMuted = clips.isMuted
+          try Task.checkCancellation()
         }
         clips.defaultRate = rate
         if clips.rate == 0 { clips.playImmediately(atRate: rate) }
