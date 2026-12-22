@@ -231,6 +231,15 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("overlap.default").waitForExistence(timeout: 5))
     XCTAssertFalse(item("subtitles.speakers").exists)
     save("subtitle-settings-ja")
+    // Without the models the setting offers them first and stays off when declined.
+    let split = app.switches["overlap.default"].firstMatch
+    XCTAssertEqual(split.value as? String, "0")
+    split.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 4))
+    save("overlap-models-ja")
+    tap(app.alerts.buttons["キャンセル"].firstMatch)
+    XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 4))
+    XCTAssertEqual(split.value as? String, "0")
     tap(item("subtitles.resources"))
     XCTAssertTrue(item("resources.installed").waitForExistence(timeout: 5))
     save("shortcut-ja")

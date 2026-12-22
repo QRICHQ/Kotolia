@@ -369,6 +369,8 @@
     <string name="task_progress">Task progress</string>
     <string name="default_overlap">Split overlapping voices</string>
     <string name="split_overlap">Show simultaneous lines separately</string>
+    <string name="overlap_download_title">Download voice separation models?</string>
+    <string name="overlap_download_detail">Needs a %1$s download and turns on when it finishes. Videos and audio stay on your device.</string>
     <string name="overlap_hint">When two people speak at once, their words become two subtitles if possible. Applies to subtitles generated from now on.</string>
     <string name="voiceprints_detail">Remove saved voiceprints for all videos? Existing subtitles and labels will stay.</string>
     <string name="voiceprints_removed">Saved voices cleared</string>

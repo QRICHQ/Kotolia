@@ -4877,6 +4877,52 @@
         }
       }
     },
+    "Download voice separation models?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download voice separation models?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载人声分离模型？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声分離モデルをダウンロードしますか？"
+          }
+        }
+      }
+    },
+    "Needs a %@ download and turns on when it finishes. Videos and audio stay on your device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs a %@ download and turns on when it finishes. Videos and audio stay on your device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要下载 %@，完成后自动开启。视频和音频都留在本机。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のダウンロードが必要です。完了すると自動でオンになります。動画と音声は端末内に残ります。"
+          }
+        }
+      }
+    },
     "Split overlapping voices": {
       "extractionState": "manual",
       "localizations": {

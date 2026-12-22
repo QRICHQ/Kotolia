@@ -14,6 +14,19 @@ struct SubtitlePreferences {
   func splitOverlap(resuming studio: Record) -> Bool {
     studio.n("watch") == 1 ? studio.n("watchSplit") == 1 : splitOverlap
   }
+  /// Splitting voices turns on once its models are verified, so a paused or failed download leaves it off.
+  /// The wish outlives the app, as such a download may be resumed later and from another page.
+  func splitOverlapWhenReady() { defaults.set(true, forKey: "splitOverlapPending") }
+  func setSplitOverlap(_ enabled: Bool) {
+    defaults.removeObject(forKey: "splitOverlapPending")
+    defaults.set(enabled, forKey: "splitOverlappingSpeech")
+  }
+  func finishSplitOverlap(_ installed: [Record]) {
+    if defaults.bool(forKey: "splitOverlapPending"), Self.splitsOverlap(installed) { setSplitOverlap(true) }
+  }
+  static func splitsOverlap(_ models: [Record]) -> Bool {
+    models.contains { ["diarization", "separation"].contains($0.s("category")) }
+  }
   var manualMode: Int { splitOverlap ? 2 : 0 }
   var watchMode: Int { manualMode }
 

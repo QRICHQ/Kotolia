@@ -368,6 +368,8 @@
     <string name="task_progress">タスクの進捗</string>
     <string name="default_overlap">重なった声を分離</string>
     <string name="split_overlap">同時に話したら別々に表示</string>
+    <string name="overlap_download_title">音声分離モデルをダウンロードしますか？</string>
+    <string name="overlap_download_detail">%1$s のダウンロードが必要です。完了すると自動でオンになります。動画と音声は端末内に残ります。</string>
     <string name="overlap_hint">2 人が同時に話すと、できる限り 2 つの字幕に分けます。これから生成する字幕に適用されます。</string>
     <string name="voiceprints_detail">すべての動画の声紋を削除します。既存の字幕と話者ラベルは残ります。</string>
     <string name="voiceprints_removed">保存した声紋を消去しました</string>

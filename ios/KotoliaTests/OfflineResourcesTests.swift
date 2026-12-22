@@ -80,6 +80,23 @@ final class OfflineResourcesTests: XCTestCase {
     }
   }
 
+  func testSplittingVoicesWaitsForItsModels() throws {
+    let separation: [Record] = [["id": "split", "category": "separation"]]
+    try withPreferences { prefs in
+      prefs.finishSplitOverlap(separation)
+      XCTAssertFalse(prefs.splitOverlap)
+      prefs.splitOverlapWhenReady()
+      XCTAssertFalse(prefs.splitOverlap)
+      prefs.finishSplitOverlap([["id": "text", "category": "translation"]])
+      XCTAssertFalse(prefs.splitOverlap)
+      prefs.finishSplitOverlap(separation)
+      XCTAssertTrue(prefs.splitOverlap)
+      prefs.setSplitOverlap(false)
+      prefs.finishSplitOverlap(separation)
+      XCTAssertFalse(prefs.splitOverlap)
+    }
+  }
+
   func testPlaybackPlanIncludesOnlyNeededResources() {
     func categories(translate: Bool, resume: Bool = false, automatic: Bool = false, cloud: Bool = false) -> [String] {
       SubtitleResources.inferenceCategories(translate: translate, resumeWatch: resume,

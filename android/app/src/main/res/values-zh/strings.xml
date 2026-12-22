@@ -368,6 +368,8 @@
     <string name="task_progress">任务进度</string>
     <string name="default_overlap">分开重叠人声</string>
     <string name="split_overlap">同时说话时分开显示</string>
+    <string name="overlap_download_title">下载人声分离模型？</string>
+    <string name="overlap_download_detail">需要下载 %1$s，完成后自动开启。视频和音频都留在本机。</string>
     <string name="overlap_hint">两人同时说话时拆成两条字幕，分不清时保留一条。只影响之后新生成的字幕。</string>
     <string name="voiceprints_detail">将清空所有视频的声纹，保留现有字幕和说话人标签。</string>
     <string name="voiceprints_removed">本地声纹已清空</string>

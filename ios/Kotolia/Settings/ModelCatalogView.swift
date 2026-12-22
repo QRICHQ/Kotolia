@@ -70,7 +70,10 @@ struct ModelCatalogView: View {
       isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
       presenting: removing
     ) { model in
-      Button("Delete", role: .destructive) { store.change("removeModel", ["id": model.identifier]) }
+      Button("Delete", role: .destructive) {
+        if SubtitlePreferences.splitsOverlap([model]) { SubtitlePreferences().setSplitOverlap(false) }
+        store.change("removeModel", ["id": model.identifier])
+      }
       Button("Cancel", role: .cancel) {}
     } message: { model in
       Text(model.s("name") + (selected(model)

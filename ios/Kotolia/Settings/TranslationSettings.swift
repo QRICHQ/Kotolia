@@ -192,8 +192,24 @@ private struct VoiceprintStorage: View {
   @EnvironmentObject private var store: LibraryStore
   @AppStorage("splitOverlappingSpeech") private var split = false
   @State private var confirmClear = false
+  @State private var offer: ModelSetup?
   @State private var vectorBytes: Int?
   @State private var allocatedBytes: Int?
+
+  /// What this needs besides the recognition models, which are offered with the first subtitles.
+  private var resources: SubtitleResources { store.activeResources(["diarization", "separation"]) }
+
+  private func choose(_ enabled: Bool) {
+    guard enabled, !resources.missing.isEmpty else {
+      SubtitlePreferences().setSplitOverlap(enabled)
+      return
+    }
+    guard !store.hasActiveTask else {
+      store.note = AppLanguage.text("Wait for the current task to finish.")
+      return
+    }
+    offer = store.preparationPlan(resources.missing)
+  }
 
   private func updateUsage() async {
     let usage = try? await Core.call("voiceprintUsage")
@@ -204,8 +220,12 @@ private struct VoiceprintStorage: View {
 
   var body: some View {
     Section {
-      Toggle("Split overlapping voices", isOn: $split)
+      Toggle("Split overlapping voices", isOn: Binding(get: { split }, set: choose))
         .accessibilityIdentifier("overlap.default")
+      if let download = store.packDownload, let plan = store.setup(download.id),
+         SubtitlePreferences.splitsOverlap(plan.resources.models) {
+        SubtitleDownloadStatus(download: download)
+      }
       if let vectorBytes, vectorBytes > 0 {
         clearButton
       }
@@ -218,6 +238,17 @@ private struct VoiceprintStorage: View {
       }
     }
     .task(id: store.hasActiveTask) { if !store.hasActiveTask { await updateUsage() } }
+    .alert("Download voice separation models?",
+           isPresented: Binding(get: { offer != nil }, set: { if !$0 { offer = nil } }), presenting: offer) { plan in
+      Button("Download") {
+        SubtitlePreferences().splitOverlapWhenReady()
+        store.useSetup(plan)
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { plan in
+      Text(String(format: AppLanguage.text("Needs a %@ download and turns on when it finishes. Videos and audio stay on your device."),
+                  sizeLabel(plan.resources.downloadBytes)))
+    }
   }
 
   private var clearButton: some View {
