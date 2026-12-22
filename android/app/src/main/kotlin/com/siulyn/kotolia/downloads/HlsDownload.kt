@@ -100,7 +100,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 preview.begin(this@downloadHls, "plan" to plan)
                 val keys = mutableMapOf<String, File>()
                 coroutineScope {
-                    val finished = Channel<Int>(6)
+                    val finished = Channel<Int>(16)
                     var pending = 0
                     var done = -1
                     while (true) {

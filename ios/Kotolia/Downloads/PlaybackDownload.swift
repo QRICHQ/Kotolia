@@ -14,6 +14,10 @@ final class PlaybackDownload: ObservableObject {
   }
 
   let key: String
+  @Published var queued = false
+  let admission = AsyncStream<Void>.makeStream()
+  let budget = DownloadBudget()
+  private weak var traffic: PlaybackTraffic?
   let token = UUID().uuidString
   let source: URL
   let title: String
@@ -71,6 +75,7 @@ final class PlaybackDownload: ObservableObject {
   }
 
   func begin(_ store: LibraryStore, _ options: Record) async throws {
+    traffic = store.playbackTraffic
     var args = options
     args["onDemand"] = onDemand
     args["token"] = token
@@ -138,7 +143,7 @@ final class PlaybackDownload: ObservableObject {
       }
       let connections = UserDefaults.standard.integer(forKey: "segmentLimit")
       let plan = try await Core.call("previewNext", ["token": token, "done": finished, "save": promoted, "wait": onDemand, "parallel": parallel,
-        "connections": connections == 0 ? 3 : connections])
+        "connections": budget.limited || traffic?.lowBuffer == true ? 1 : (connections == 0 ? 6 : connections)])
       if plan["downloaded"] != nil { downloaded = plan.list("downloaded") }
       if plan.n("idle") == 0 { return plan }
       finished = -1
@@ -164,13 +169,16 @@ final class PlaybackDownload: ObservableObject {
     if store.manager.fileExists(atPath: file.appendingPathExtension("resume").path) {
       return try await plain()
     }
-    let client = URLSession(configuration: .ephemeral)
-    defer { client.invalidateAndCancel() }
-    let (_, header) = try await client.bytes(for: rangeRequest(source, start: 0, count: 1))
+    let header = try await budget.run {
+      let client = URLSession(configuration: .ephemeral)
+      defer { client.invalidateAndCancel() }
+      let (_, response) = try await client.bytes(for: rangeRequest(source, start: 0, count: 1))
+      if let http = response as? HTTPURLResponse { try DownloadThrottle.check(http) }
+      return response
+    }
     guard let response = header as? HTTPURLResponse, response.statusCode == 206,
           let range = response.value(forHTTPHeaderField: "Content-Range"), range.hasPrefix("bytes 0-0/"),
           let length = Int(range.dropFirst(10)), length > 0 else {
-      client.invalidateAndCancel()
       return try await plain()
     }
     let etag = response.value(forHTTPHeaderField: "ETag")
@@ -179,23 +187,14 @@ final class PlaybackDownload: ObservableObject {
     total = length
     try await begin(store, ["length": length, "ext": source.pathExtension.lowercased(),
                             "source":source.absoluteString, "validator":validator ?? ""])
-    var plan = try await next()
-    let chunk = file.appendingPathExtension("block")
-    defer { try? FileManager.default.removeItem(at: chunk) }
-    while plan.n("index") >= 0 {
-      bytes = plan.n("cached")
-      let index = plan.n("index")
-      let from = index * 1048576, count = min(1048576, length - from)
-      try await store.playbackTraffic.yieldToPlayer(download: true)
+    try await fetchRanges(store, length: length, parallel: true) { [self] from, count, chunk in
       var request = rangeRequest(source, start: from, count: count)
-      if let validator, !validator.hasPrefix("W/") { request.setValue(validator, forHTTPHeaderField: "If-Range") }
+      if let validator { request.setValue(validator, forHTTPHeaderField: "If-Range") }
       let transfer = Transfer(chunk, count, count) { [weak self] delta, _, _ in
         Task { @MainActor in self?.received += delta }
       }
       _ = try await transfer.run(source, request: request, range: "bytes \(from)-\(from+count-1)/\(length)")
-      plan = try await next(index)
     }
-    bytes = length
   }
 }
 
@@ -205,7 +204,7 @@ extension LibraryStore {
     guard item.s("kind") == "online_stream", item.n("webLive") == 0 || item.s("webCaptionSource").isEmpty,
           let source = try? PlaybackDownload.mediaURL(item.s("url")), PlaybackDownload.supports(source) else { return }
     if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
-      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.identifier)) && !$0.completed
+      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.identifier)) && !$0.completed && !$0.queued
     }) {
       if session.mediaID.isEmpty { session.mediaID = item.identifier }
       if !session.endpoint.isEmpty {
@@ -239,10 +238,19 @@ extension LibraryStore {
     }
   }
 
+  func startQueuedDownloads() {
+    for session in transfers where session.queued && session.worker?.isCancelled != true {
+      guard canDownload else { break }
+      session.queued = false
+      session.admission.continuation.finish()
+    }
+  }
+
   func downloadVideo(_ source: URL, title: String, position: Int = 0, key: String = UUID().uuidString, play: Bool = false,
                      streamID: String = "") {
     if let session = transfers.first(where: { $0.key == key || $0.source == source || (!streamID.isEmpty && $0.mediaID == streamID) }) {
-      if play {
+      if session.queued { note = AppLanguage.text("Queued") }
+      else if play {
         session.requestPlay(self, start: position)
       } else { note = AppLanguage.text("Another video is downloading") }
       return
@@ -252,13 +260,12 @@ extension LibraryStore {
       if play { select(item) } else { note = AppLanguage.text("Video already downloaded") }
       return
     }
-    guard canDownload else { note = AppLanguage.text("Download limit reached"); return }
     let existing = state.list("tasks").first { $0.s("url") == source.absoluteString }
     let key = existing?.identifier ?? key
     guard UUID(uuidString: key) != nil else { return }
     // A paused NAS download owns its checkpoint. Resume that ID instead of
     // promoting an independent playback cache into a duplicate download.
-    if let stream = streamCache, stream.source == source || (!streamID.isEmpty && stream.mediaID == streamID),
+    if canDownload, let stream = streamCache, stream.source == source || (!streamID.isEmpty && stream.mediaID == streamID),
        existing == nil || stream.key == key {
       guard !stream.live else { note = AppLanguage.text("This video can only be streamed"); return }
       transfers.append(stream)
@@ -270,9 +277,16 @@ extension LibraryStore {
     }
     let session = PlaybackDownload(source, title, position, key)
     session.mediaID = streamID
-    if !play { note = AppLanguage.text("Added to downloads") }
+    session.queued = !canDownload
+    if session.queued {
+      session.bytes = existing?.n("downloaded_bytes") ?? 0
+      session.total = existing?.n("total_bytes") ?? 0
+      session.segments = existing?.n("completed_segments") ?? 0
+      session.count = existing?.n("total_segments") ?? 0
+      note = AppLanguage.text("Queued")
+    } else if !play { note = AppLanguage.text("Added to downloads") }
     transfers.append(session)
-    if play { session.requestPlay(self, start: position) }
+    if play && !session.queued { session.requestPlay(self, start: position) }
     runTransfer(session)
   }
 
@@ -280,9 +294,10 @@ extension LibraryStore {
     let source = session.source, title = session.title, key = session.key
     let ext = source.pathExtension.lowercased()
     session.worker = Task { [self] in
-      let meter = Task { await session.measure() }
+      var meter: Task<Void, Never>?
       defer {
-        meter.cancel()
+        meter?.cancel()
+        startQueuedDownloads()
         session.registerSave = nil
         session.worker = nil
       }
@@ -302,6 +317,13 @@ extension LibraryStore {
         try await reload()
       }
       do {
+        if session.queued {
+          try await status("queued")
+          try await reload()
+          for await _ in session.admission.stream {}
+          try Task.checkCancellation()
+        }
+        meter = Task { await session.measure() }
         if session.onDemand { session.registerSave = register }
         else { try await register() }
         if source.scheme == "nas" { try await remoteTransfer(session) }

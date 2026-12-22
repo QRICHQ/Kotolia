@@ -78,6 +78,11 @@ struct ServerFailure: Error {
 }
 
 enum RemoteMedia {
+  static func downloadCall(_ request: Record, capacity: Int = 0) async throws -> (Record, Data) {
+    do { return try await call(request, capacity: capacity) }
+    catch let failure as ServerFailure where failure.code == "throttled" { throw DownloadThrottle() }
+  }
+
   static func call(_ request: Record, capacity: Int = 0) async throws -> (Record, Data) {
     try await Task.detached(priority: .userInitiated) { try perform(request, capacity: capacity) }.value
   }
@@ -142,24 +147,20 @@ extension LibraryStore {
     guard let server = try await MediaAccounts.shared.all().first(where: { $0.id == source.host }) else {
       throw ServerFailure()
     }
-    let open = try await RemoteMedia.call(["Op": "open", "Server": server.payload, "Source": source.absoluteString]).0
-    let handle = open.s("handle")
-    let chunk = session.file.appendingPathExtension("block")
-    // Join cleanup before the same download can resume and reuse the block file.
-    func finish() async {
-      await Task.detached { try? FileManager.default.removeItem(at: chunk) }.value
-      _ = try? await RemoteMedia.call(["Op": "close", "Handle": handle])
+    let open = try await session.budget.run {
+      try await RemoteMedia.downloadCall(["Op": "open", "Server": server.payload, "Source": source.absoluteString]).0
     }
+    let handle = open.s("handle")
     do {
-      try await readRemote(session, open: open, handle: handle, chunk: chunk)
+      try await readRemote(session, open: open, handle: handle)
     } catch {
-      await finish()
+      _ = try? await RemoteMedia.call(["Op": "close", "Handle": handle])
       throw error
     }
-    await finish()
+    _ = try? await RemoteMedia.call(["Op": "close", "Handle": handle])
   }
 
-  private func readRemote(_ session: PlaybackDownload, open: Record, handle: String, chunk: URL) async throws {
+  private func readRemote(_ session: PlaybackDownload, open: Record, handle: String) async throws {
     let source = session.source
     try Task.checkCancellation()
     let length = open.n("length")
@@ -167,21 +168,12 @@ extension LibraryStore {
     session.rangeValidator = open.s("validator")
     try await session.begin(self, ["length": length, "ext": source.pathExtension,
       "source": source.absoluteString, "validator": session.rangeValidator])
-    var done = -1
-    while true {
-      let plan = try await session.next(done)
-      session.bytes = plan.n("cached")
-      done = plan.n("index")
-      if done < 0 { break }
-      if !session.onDemand || session.promoted { try await playbackTraffic.yieldToPlayer(download: true) }
-      let offset = done * 1048576
-      let count = min(1048576, length - offset)
-      let bytes = try await RemoteMedia.call(["Op": "read", "Handle": handle, "Offset": offset], capacity: count).1
+    try await session.fetchRanges(self, length: length, parallel: open.n("parallel") == 1) { offset, count, chunk in
+      let data = try await RemoteMedia.downloadCall(["Op": "read", "Handle": handle, "Offset": offset], capacity: count).1
       try Task.checkCancellation()
-      guard bytes.count == count else { throw ServerFailure() }
-      try await Task.detached { try bytes.write(to: chunk) }.value
+      guard data.count == count else { throw ServerFailure() }
+      try await Task.detached { try data.write(to: chunk) }.value
       session.received += count
     }
-    session.bytes = length
   }
 }

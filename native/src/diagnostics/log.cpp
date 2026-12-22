@@ -128,7 +128,7 @@ void Trace::begin(const J &q) noexcept try {
     for (const auto key : {"speakers", "separate", "foreignOnly", "preview", "acceleratorUnavailable"})
         if (q.contains(key) && q[key].is_boolean()) details += string(" ") + key + "=" + q[key].dump();
     const auto status = str(q, "status");
-    if (known(status, {"downloading","paused","failed","completed","canceled"})) details += " status=" + status;
+    if (known(status, {"queued","downloading","paused","failed","completed","canceled"})) details += " status=" + status;
     write_line("INFO", "core." + operation + " begin request=" + std::to_string(number) + details);
 } catch (...) {}
 

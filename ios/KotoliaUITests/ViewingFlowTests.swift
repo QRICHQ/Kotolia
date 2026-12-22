@@ -338,6 +338,29 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("subtitles.more").exists)
   }
 
+  func testDownloadSettings() {
+    start(language: "en")
+    tap(app.tabBars.buttons["Settings"].firstMatch)
+    tap(item("settings.downloads"))
+    tap(item("downloads.settings"))
+    let videos = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Simultaneous downloads")).firstMatch
+    let requests = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Parallel requests per video")).firstMatch
+    XCTAssertTrue(videos.waitForExistence(timeout: 5))
+    XCTAssertTrue(requests.exists)
+    save("download-settings")
+    tap(videos)
+    tap(app.buttons["6"].firstMatch)
+    tap(requests)
+    tap(app.buttons["16"].firstMatch)
+    XCTAssertTrue(videos.label.hasSuffix(", 6") || videos.value as? String == "6")
+    XCTAssertTrue(requests.label.hasSuffix(", 16") || requests.value as? String == "16")
+    save("download-max")
+    tap(videos)
+    tap(app.buttons["3"].firstMatch)
+    tap(requests)
+    tap(app.buttons["6"].firstMatch)
+  }
+
   func testInlineControlsAndDownloads() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }

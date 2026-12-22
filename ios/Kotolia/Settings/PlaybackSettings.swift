@@ -40,18 +40,20 @@ struct PlaybackSettings: View {
 
 /// How downloads run. The downloads themselves are one step back.
 struct DownloadSettings: View {
-  @AppStorage("videoLimit") private var videoLimit = 1
-  @AppStorage("segmentLimit") private var segmentLimit = 3
+  @EnvironmentObject private var store: LibraryStore
+  @AppStorage("videoLimit") private var videoLimit = 3
+  @AppStorage("segmentLimit") private var segmentLimit = 6
 
   var body: some View {
     PageForm {
       Picker("Simultaneous downloads", selection: $videoLimit) {
-        ForEach(1...3, id: \.self) { Text(String($0)) }
-      }
-      Picker("HLS segments per video", selection: $segmentLimit) {
         ForEach(1...6, id: \.self) { Text(String($0)) }
       }
+      Picker("Parallel requests per video", selection: $segmentLimit) {
+        ForEach(1...16, id: \.self) { Text(String($0)) }
+      }
     }
+    .onChange(of: videoLimit) { _ in store.startQueuedDownloads() }
     .navigationTitle("Download settings")
     .navigationBarTitleDisplayMode(.inline)
   }

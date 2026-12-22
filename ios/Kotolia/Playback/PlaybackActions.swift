@@ -42,7 +42,7 @@ private struct PlaybackTransferProgress: View {
     if !active.completed {
       ProgressView(value: percent == 0 ? nil : Double(percent), total: 100)
         .progressViewStyle(.circular).frame(width: 38, height: 44)
-        .accessibilityLabel("Downloads")
+        .accessibilityLabel(active.queued ? AppLanguage.text("Queued") : AppLanguage.text("Downloads"))
     }
   }
 }

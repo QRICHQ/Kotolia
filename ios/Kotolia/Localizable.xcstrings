@@ -15526,48 +15526,48 @@
         }
       }
     },
-    "HLS segments per video": {
+    "Parallel requests per video": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HLS segments per video"
+            "value": "Parallel requests per video"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个视频的 HLS 分片并发数"
+            "value": "单个视频的并发请求数"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "動画ごとの HLS 同時取得数"
+            "value": "動画ごとの同時リクエスト数"
           }
         }
       }
     },
-    "Download limit reached": {
+    "Queued": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download limit reached"
+            "value": "Queued"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已达下载并发上限"
+            "value": "排队中"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "同時ダウンロード数の上限に達しました"
+            "value": "待機中"
           }
         }
       }

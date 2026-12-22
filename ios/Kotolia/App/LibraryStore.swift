@@ -127,8 +127,8 @@ final class LibraryStore: ObservableObject {
   }
   var downloadPercent: Int { saving?.percent ?? 0 }
   var canDownload: Bool {
-    let limit = max(1, min(3, UserDefaults.standard.integer(forKey: "videoLimit")))
-    return transfers.filter { !$0.completed }.count < limit
+    let limit = max(1, min(6, UserDefaults.standard.object(forKey: "videoLimit") as? Int ?? 3))
+    return transfers.filter { !$0.completed && !$0.queued }.count < limit
   }
   @Published var progress: Double = 0
   @Published var seriesArtwork = Set<String>()

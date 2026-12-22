@@ -184,13 +184,14 @@ private fun DownloadRow(store: LibraryStore, task: RowData, modifier: Modifier) 
     }
     val failed = active == null && task.s("status") == "failed"
     val status = when {
+        active?.queued == true -> stringResource(R.string.download_queued)
         active?.finalizing == true -> stringResource(R.string.saving)
         active != null -> stringResource(R.string.download_speed_prefix) + amount(active.speed) + "/s"
         failed -> stringResource(R.string.download_failed)
         else -> stringResource(R.string.paused)
     }
     var removing by remember { mutableStateOf(false) }
-    val playable = if (active == null) store.canDownload else !active.finalizing && !active.plainTransfer
+    val playable = if (active == null) store.canDownload else !active.queued && !active.finalizing && !active.plainTransfer
     val detail = when {
         total > 0 -> amount(bytes) + " / " + amount(total)
         count > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.segment_count, count, done, count)
@@ -235,7 +236,7 @@ private fun DownloadRow(store: LibraryStore, task: RowData, modifier: Modifier) 
                             { options = false; removing = true })
                     }
                 }
-                FilledTonalIconButton({ store.downloadVideo(task.s("url"), task.s("title"), key = key) }, enabled = store.canDownload) {
+                FilledTonalIconButton({ store.downloadVideo(task.s("url"), task.s("title"), key = key) }) {
                     Icon(if (failed) Icons.Rounded.Refresh else Icons.Rounded.ArrowDownward,
                         stringResource(if (failed) R.string.cloud_retry else R.string.resume))
                 }

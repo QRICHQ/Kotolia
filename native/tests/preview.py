@@ -56,19 +56,30 @@ def run():
             assert captions.result()==(200,b'piece1')
             assert read(url.replace('index.m3u8','p0.ts'))==(200,b'piece0')
             call('previewClose')
+            # Six saved videos must not block a separate playback cache.
+            sessions = [(str(uuid.uuid4()),str(uuid.uuid4())) for _ in range(7)]
+            for index,(task,token) in enumerate(sessions):
+                call('previewOpen', plan=plan, onDemand=index==6)
+            assert call('previewNext',parallel=True)['idle']
+            for task,token in sessions:
+                call('previewClose')
             # A late seek overtakes background work. A busy tail is not a completed merge.
-            parallel_plan=call('playlist',content='#EXTM3U\n'+''.join(f'#EXTINF:2,\n{i}.ts\n' for i in range(6))+'#EXT-X-ENDLIST\n')
-            for limit, expected in [(0, 1), (1, 1), (4, 4), (99, 6)]:
+            parallel_plan=call('playlist',content='#EXTM3U\n'+''.join(f'#EXTINF:2,\n{i}.ts\n' for i in range(20))+'#EXT-X-ENDLIST\n')
+            for limit, expected in [(0, 1), (1, 1), (4, 4), (16, 16), (99, 16)]:
                 call('previewOpen', plan=parallel_plan)
                 assert call('previewNext', parallel=True, connections=limit)['jobs'] == list(range(expected))
                 call('previewClose')
+            call('previewOpen',plan=parallel_plan)
+            assert call('previewNext',parallel=True)['jobs']==list(range(6))
+            call('previewClose')
+            parallel_plan['parts'] = parallel_plan['parts'][:6]
             url=call('previewOpen',plan=parallel_plan)['url']
-            assert call('previewNext',parallel=True)['jobs']==[0,1,2]
+            assert call('previewNext',parallel=True,connections=3)['jobs']==[0,1,2]
             waiting=pool.submit(read,url.replace('index.m3u8','p5.ts'))
             time.sleep(.15)
             for done,expected in [(2,[5]),(5,[3]),(1,[4]),(0,[]),(4,[]),(3,[])]:
                 (folder/f'{task}.{done}').write_bytes(f'piece{done}'.encode())
-                batch=call('previewNext',parallel=True,done=done)
+                batch=call('previewNext',parallel=True,connections=3,done=done)
                 assert batch['jobs']==expected, batch
             assert waiting.result()==(200,b'piece5')
             assert batch['readyCount']==6 and batch['downloaded']==[dict(start=0,end=12000)]
@@ -173,6 +184,26 @@ def run():
             call('previewOpen',**dict(options,validator='v2'))
             assert call('previewNext')['index']==0
             assert (folder/task).stat().st_size==0
+            call('previewClose')
+            # Out-of-order ranges leave a sparse checkpoint. Never serve a hole.
+            staging = folder/f'{task}.blocks'
+            staging.mkdir()
+            url = call('previewOpen', **options)['url']
+            assert call('previewNext', parallel=True)['jobs'] == [0,1,2]
+            for index, data in [(2,b'end'), (0,b'x'*block)]:
+                chunk = staging/str(index)
+                chunk.write_bytes(data)
+                step = call('previewNext', done=index, parallel=True)
+                assert not chunk.exists() and not step['jobs']
+            assert step['cached'] == block+3 and not cached(block,1)
+            assert read(url,'bytes=-3') == (206,b'end')
+            call('previewClose')
+            url = call('previewOpen', **options)['url']
+            assert call('previewNext', parallel=True)['jobs'] == [1]
+            (staging/'1').write_bytes(b'y'*block)
+            step = call('previewNext', parallel=True, done=1)
+            assert step['cached'] == 2*block+3 and step['readyCount']==3
+            assert read(url)[1] == b'x'*block + b'y'*block + b'end'
             call('previewClose')
             def demand():
                 for _ in range(80):

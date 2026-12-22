@@ -302,3 +302,56 @@ func TestShortReads(t *testing.T) {
 		t.Fatal("stalled reader", err)
 	}
 }
+
+func TestConcurrentWebDAVRanges(t *testing.T) {
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("Range") {
+		case "bytes=0-0":
+		case "bytes=8-8":
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		default:
+			entered <- struct{}{}
+			<-release
+		}
+		serveVideo(w, r)
+	}))
+	defer h.Close()
+	s := server{ID: fixtureID, Kind: "webdav", Address: h.URL}
+	opened, err := run(request{Op: "open", Server: s, Source: source(s, "movie.mp4", "", ".mp4")}, nil)
+	if err != nil || opened["parallel"] != true {
+		t.Fatal("parallel ranges unavailable", err)
+	}
+	handle := opened["handle"].(string)
+	defer run(request{Op: "close", Handle: handle}, nil)
+	results := make(chan error, 2)
+	for _, offset := range []int64{1, 5} {
+		go func(start int64) {
+			buf := make([]byte, 3)
+			_, err := run(request{Op: "read", Handle: handle, Offset: start}, buf)
+			if err == nil && string(buf) != video[start:start+3] {
+				err = fmt.Errorf("range mismatch at %d", start)
+			}
+			results <- err
+		}(offset)
+	}
+	for n := 0; n < 2; n++ {
+		select {
+		case <-entered:
+		case <-time.After(3 * time.Second):
+			close(release)
+			t.Fatal("independent reads did not overlap")
+		}
+	}
+	close(release)
+	for n := 0; n < 2; n++ {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := run(request{Op: "read", Handle: handle, Offset: 8}, make([]byte, 1)); err != throttled {
+		t.Fatal("expected throttling", err)
+	}
+}

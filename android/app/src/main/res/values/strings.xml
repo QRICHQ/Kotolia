@@ -658,8 +658,8 @@
     <string name="download_video">Download video</string>
     <string name="open_player">Open player</string>
     <string name="video_limit">Simultaneous downloads</string>
-    <string name="segment_limit">HLS segments per video</string>
-    <string name="download_limit_reached">Download limit reached</string>
+    <string name="segment_limit">Parallel requests per video</string>
+    <string name="download_queued">Queued</string>
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>
     <string name="network_storage">Network storage (NAS)</string>

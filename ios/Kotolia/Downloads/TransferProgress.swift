@@ -9,22 +9,26 @@ extension LibraryStore {
     // are already serving a pending playback or caption request.
     if let video, !video.onDemand || video.promoted { try await playbackTraffic.yieldToPlayer(download: true) }
     try Task.checkCancellation()
-    return try await Transfer(file, expected, limit) { [weak self] delta, bytes, total in
-      Task { @MainActor in
-        guard let self else { return }
-        if let video {
-          guard self.transfers.contains(where: { $0 === video }) else { return }
-          video.received += delta
-          if file == video.file {
-            video.bytes = bytes
-            video.total = total
-          }
-        } else if let packOffset {
-          guard self.downloadingPack, self.packDownload?.verifying == false else { return }
-          self.packDownload?.bytes = packOffset + bytes
-          self.progress = self.packDownload?.fraction ?? 0
-        } else if total > 0 { self.progress = Double(bytes) / Double(total) }
-      }
-    }.run(link, lowPriority: video != nil && video?.endpoint.isEmpty == true)
+    func perform() async throws -> URL {
+      try await Transfer(file, expected, limit) { [weak self] delta, bytes, total in
+        Task { @MainActor in
+          guard let self else { return }
+          if let video {
+            guard self.transfers.contains(where: { $0 === video }) else { return }
+            video.received += delta
+            if file == video.file {
+              video.bytes = bytes
+              video.total = total
+            }
+          } else if let packOffset {
+            guard self.downloadingPack, self.packDownload?.verifying == false else { return }
+            self.packDownload?.bytes = packOffset + bytes
+            self.progress = self.packDownload?.fraction ?? 0
+          } else if total > 0 { self.progress = Double(bytes) / Double(total) }
+        }
+      }.run(link, lowPriority: video != nil && video?.endpoint.isEmpty == true, reportThrottle: video != nil)
+    }
+    if let video { return try await video.budget.run { try await perform() } }
+    return try await perform()
   }
 }

@@ -86,6 +86,9 @@ func (a api) call(ctx context.Context, method string, u *url.URL, body string, h
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		res.Body.Close()
+		if res.StatusCode == 429 || res.StatusCode == 503 {
+			return nil, throttled
+		}
 		if res.StatusCode == 401 || res.StatusCode == 403 {
 			return nil, denied
 		}
@@ -122,7 +125,7 @@ func (a api) stream(ctx context.Context, u *url.URL) (reply, *reader, error) {
 	if etag == "" || strings.HasPrefix(etag, "W/") {
 		etag = res.Header.Get("Last-Modified")
 	}
-	return nil, &reader{length: size, validator: etag, close: func() {}, read: func(buf []byte, off int64) error {
+	return nil, &reader{parallel: true, length: size, validator: etag, close: func() {}, read: func(buf []byte, off int64) error {
 		interval := fmt.Sprintf("%d-%d", off, off+int64(len(buf))-1)
 		h := http.Header{"Range": {"bytes=" + interval}}
 		if etag != "" {

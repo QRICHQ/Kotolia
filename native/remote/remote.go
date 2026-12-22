@@ -58,6 +58,7 @@ type reply map[string]any
 var invalid = errors.New("invalid")
 var denied = errors.New("denied")
 var unsupported = errors.New("unsupported")
+var throttled = errors.New("throttled")
 var changed = errors.New("changed")
 
 type hostKey string
@@ -69,7 +70,8 @@ type reader struct {
 	validator string
 	read      func([]byte, int64) error
 	close     func()
-	mu        sync.Mutex
+	parallel  bool
+	mu        sync.RWMutex
 	closed    bool
 }
 
@@ -127,8 +129,15 @@ func run(q request, buf []byte) (reply, error) {
 			return nil, invalid
 		}
 		r := v.(*reader)
-		r.mu.Lock()
-		defer r.mu.Unlock()
+		// HTTP ranges use independent requests. Stateful file handles still
+		// serialize their reads, and close must join every in-flight read.
+		if r.parallel && q.Op == "read" {
+			r.mu.RLock()
+			defer r.mu.RUnlock()
+		} else {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+		}
 		if r.closed {
 			return nil, invalid
 		}
@@ -205,7 +214,7 @@ func run(q request, buf []byte) (reply, error) {
 	rand.Read(token[:])
 	handle := hex.EncodeToString(token[:])
 	readers.Store(handle, r)
-	return reply{"handle": handle, "length": r.length, "validator": revision(r.validator)}, nil
+	return reply{"handle": handle, "parallel": r.parallel, "length": r.length, "validator": revision(r.validator)}, nil
 }
 func response(payload []byte, buf []byte) (out []byte) {
 	defer func() {
@@ -221,7 +230,7 @@ func response(payload []byte, buf []byte) (out []byte) {
 	if err != nil {
 		code := "failed"
 		switch err {
-		case invalid, denied, unsupported, changed:
+		case invalid, denied, unsupported, changed, throttled:
 			code = err.Error()
 		}
 		data = reply{"error": code}

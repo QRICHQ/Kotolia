@@ -8,6 +8,8 @@ import com.siulyn.kotolia.cloud.CredentialVault
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.downloads.PlaybackDownload
 import com.siulyn.kotolia.downloads.downloadVideo
+import com.siulyn.kotolia.downloads.fetchRanges
+import com.siulyn.kotolia.downloads.DownloadThrottle
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
@@ -105,13 +107,21 @@ internal object RemoteMedia {
         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, size, bounds)
     }
 
+    private fun downloadCall(request: RowData, buffer: ByteArray? = null): RowData = try {
+        call(request, buffer)
+    } catch (error: ServerFailure) {
+        if (error.code == "throttled") throw DownloadThrottle()
+        throw error
+    }
+
     suspend fun transfer(store: LibraryStore, server: MediaServer, session: PlaybackDownload, file: File, ext: String) {
         // Always pair a successful open with close, even when the user dismisses the player mid-dial.
         val opened = withContext(Dispatchers.IO + NonCancellable) {
-            call(obj("Op" to "open", "Server" to server.payload(), "Source" to session.source))
+            session.budget.run {
+                downloadCall(obj("Op" to "open", "Server" to server.payload(), "Source" to session.source))
+            }
         }
         val handle = opened.getString("handle")
-        val chunk = File(file.path + ".block")
         try {
             currentCoroutineContext().ensureActive()
             val length = opened.getLong("length")
@@ -119,27 +129,15 @@ internal object RemoteMedia {
             session.rangeValidator = opened.s("validator")
             session.begin(store, "length" to length, "ext" to ext, "source" to session.source,
                 "validator" to session.rangeValidator)
-            var done = -1
-            while (true) {
-                val plan = session.next(store, done)
-                session.bytes = plan.optLong("cached")
-                done = plan.getInt("index")
-                if (done < 0) break
-                if (!session.onDemand || session.promoted) store.playbackTraffic.yieldToPlayer(download = true)
-                val offset = done * 1048576L
-                val count = minOf(1048576L, length - offset).toInt()
-                withContext(Dispatchers.IO) {
-                    val bytes = ByteArray(count)
-                    val read = call(obj("Op" to "read", "Handle" to handle, "Offset" to offset), bytes)
-                    check(read.getInt("count") == count)
-                    chunk.writeBytes(bytes)
-                }
+            session.fetchRanges(store, file, length, opened.optBoolean("parallel")) { offset, count, chunk ->
+                val data = ByteArray(count)
+                val read = downloadCall(obj("Op" to "read", "Handle" to handle, "Offset" to offset), data)
+                check(read.getInt("count") == count)
+                chunk.writeBytes(data)
                 session.received.addAndGet(count.toLong())
             }
-            session.bytes = length
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                chunk.delete()
                 runCatching { call(obj("Op" to "close", "Handle" to handle)) }
             }
         }

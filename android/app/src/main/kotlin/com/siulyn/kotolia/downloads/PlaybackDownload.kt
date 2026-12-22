@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.library.remoteTransfer
 import com.siulyn.kotolia.library.serverError
+import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
@@ -22,6 +23,9 @@ internal class PlaybackDownload(
 ) {
     private var requestedStart = 0L
     private var opening = false
+    var queued by mutableStateOf(false)
+    val admission = CompletableDeferred<Unit>()
+    val budget = DownloadBudget()
     val token = UUID.randomUUID().toString()
     val cachedParts = java.util.concurrent.ConcurrentHashMap<String, File>()
     @Volatile var captionManifest: String? = null
@@ -122,7 +126,7 @@ internal class PlaybackDownload(
                 registerSave = null
             }
             val plan = store.request("previewNext", "token" to token, "done" to finished, "save" to save, "wait" to onDemand, "parallel" to parallel,
-                "connections" to store.segmentLimit)
+                "connections" to if (budget.limited || store.playbackTraffic.lowBuffer) 1 else store.segmentLimit)
             if (plan.has("downloaded")) downloaded = plan.list("downloaded")
             if (!plan.optBoolean("idle")) return plan
             finished = -1
@@ -153,62 +157,53 @@ internal class PlaybackDownload(
             store.transfer(source, file, video = this@PlaybackDownload)
         }
         if (File(file.path + ".resume").exists()) return@withContext plain()
-        val probe = open(0,0)
-        val length: Long
-        val validator: String?
-        try {
-            val header = probe.getHeaderField("Content-Range").orEmpty()
-            if (probe.responseCode != 206 || !header.startsWith("bytes 0-0/")) {
-                probe.disconnect()
-                return@withContext plain()
+        val probe = budget.run {
+            val request = open(0, 0)
+            try {
+                request.checkThrottle()
+                val header = request.getHeaderField("Content-Range").orEmpty()
+                if (request.responseCode == 206 && header.startsWith("bytes 0-0/")) {
+                    val validator = request.getHeaderField("ETag")?.takeUnless { it.startsWith("W/") }
+                        ?: request.getHeaderField("Last-Modified")
+                    header.substringAfter('/').toLong() to validator
+                } else null
+            } finally {
+                request.disconnect()
             }
-            length = header.substringAfter('/').toLong()
-            validator = probe.getHeaderField("ETag")?.takeUnless { it.startsWith("W/") }
-                ?: probe.getHeaderField("Last-Modified")
-        } finally {
-            probe.disconnect()
-        }
+        } ?: return@withContext plain()
+        val (length, validator) = probe
         rangeValidator = validator.orEmpty()
         total = length
-        begin(store, "length" to length, "ext" to ext, "source" to source, "validator" to validator.orEmpty())
-        val chunk = File(file.path + ".block")
-        var plan = next(store)
-        try {
-            while (plan.getInt("index") >= 0) {
-                bytes = plan.getLong("cached")
-                currentCoroutineContext().ensureActive()
-                val index = plan.getInt("index")
-                val start = index * 1048576L
-                val count = minOf(length - start, 1048576L).toInt()
-                val end = start + count - 1
-                store.playbackTraffic.yieldToPlayer(download = true)
-                val request = open(start,end)
-                try {
-                    if (validator != null) request.setRequestProperty("If-Range", validator)
-                    checkForUser(request.responseCode == 206 &&
-                        request.getHeaderField("Content-Range") == "bytes $start-$end/$length") {
-                        store.message(R.string.video_changed)
-                    }
-                    request.inputStream.use { input ->
-                        chunk.outputStream().use { output ->
-                            val buffer = ByteArray(65536)
-                            while (true) {
-                                ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                output.write(buffer, 0, n)
-                                received.addAndGet(n.toLong())
-                            }
-                        }
-                    }
-                } finally {
-                    request.disconnect()
+        begin(store, "length" to length, "ext" to ext, "source" to source, "validator" to rangeValidator)
+        fetchRanges(store, file, length, parallel = true) { start, count, chunk ->
+            val end = start + count - 1
+            val request = open(start, end)
+            try {
+                if (validator != null) request.setRequestProperty("If-Range", validator)
+                request.checkThrottle()
+                checkForUser(request.responseCode == 206 &&
+                    request.getHeaderField("Content-Range") == "bytes $start-$end/$length") {
+                    store.message(R.string.video_changed)
                 }
-                plan = next(store, index)
+                request.inputStream.use { input ->
+                    chunk.outputStream().use { output ->
+                        val buffer = ByteArray(65536)
+                        var remaining = count
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            remaining -= n
+                            checkForUser(remaining >= 0) { store.message(R.string.file_size_mismatch) }
+                            output.write(buffer, 0, n)
+                            received.addAndGet(n.toLong())
+                        }
+                        checkForUser(remaining == 0) { store.message(R.string.resume_incomplete_file) }
+                    }
+                }
+            } finally {
+                request.disconnect()
             }
-            bytes = length
-        } finally {
-            chunk.delete()
         }
     }
 }
@@ -222,7 +217,7 @@ internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
     }
     if (item.s("kind") != "online_stream" || inlineLive) return item
     val ext = downloadableExtension(source) ?: return item
-    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed }
+    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed && !it.queued }
     if (shared != null) {
         if (shared.mediaId.isEmpty()) shared.mediaId = item.s("id")
         if (shared.endpoint.isNotEmpty()) return JSONObject(item.toString()).put("preview", shared.endpoint).apply {
@@ -248,6 +243,7 @@ internal suspend fun LibraryStore.discardStreamFiles(key: String) = withContext(
         for (suffix in listOf("", ".block", ".ranges", ".resume", ".m3u8", ".m3u8.resume"))
             File(dir, key + suffix).delete()
         File(dir, "$key.parts").deleteRecursively()
+        File(dir, "$key.blocks").deleteRecursively()
     }
 }
 
@@ -271,12 +267,23 @@ internal fun downloadableExtension(source: String): String? =
         it in setOf("m3u8", "mp4", "m4v", "mov", "mkv", "webm")
     }
 
+internal fun LibraryStore.startQueuedDownloads() {
+    for (session in transfers.toList()) {
+        if (!canDownload) break
+        if (session.queued && session.worker?.isCancelled != true) {
+            session.queued = false
+            session.admission.complete(Unit)
+        }
+    }
+}
+
 internal fun LibraryStore.downloadVideo(
     source: String, title: String, position: Long = 0, key: String = UUID.randomUUID().toString(), play: Boolean = false,
     streamId: String = "",
 ) {
     transfers.find { it.key == key || it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId) }?.let { active ->
-        if (play) active.requestPlay(this, position)
+        if (active.queued) note = message(R.string.download_queued)
+        else if (play) active.requestPlay(this, position)
         else note = message(R.string.another_video_is_downloading)
         return
     }
@@ -289,14 +296,10 @@ internal fun LibraryStore.downloadVideo(
         if (play) select(it) else note = message(R.string.video_already_downloaded)
         return
     }
-    if (!canDownload) {
-        note = message(R.string.download_limit_reached)
-        return
-    }
     // Resume a paused NAS task with its checkpoint instead of promoting
     // an independent playback cache into a second download.
     val existing = state.list("tasks").find { it.s("url") == source }
-    streamCache?.takeIf { (it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId)) && (existing == null || it.key == existing.s("id")) }?.let { stream ->
+    streamCache?.takeIf { canDownload && (it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId)) && (existing == null || it.key == existing.s("id")) }?.let { stream ->
         if (stream.live) {
             note = message(R.string.stream_only)
             return
@@ -311,9 +314,16 @@ internal fun LibraryStore.downloadVideo(
     val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key)
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
-    if (!play) note = message(R.string.added_to_downloads)
+    session.queued = !canDownload
+    if (session.queued) {
+        session.bytes = existing?.optLong("downloaded_bytes") ?: 0
+        session.total = existing?.optLong("total_bytes") ?: 0
+        session.segments = existing?.optInt("completed_segments") ?: 0
+        session.count = existing?.optInt("total_segments") ?: 0
+        note = message(R.string.download_queued)
+    } else if (!play) note = message(R.string.added_to_downloads)
     transfers.add(session)
-    if (play) session.requestPlay(this, position)
+    if (play && !session.queued) session.requestPlay(this, position)
     runTransfer(session, ext)
 }
 
@@ -322,7 +332,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
     val title = session.title
     session.worker = launch {
         val key = session.key
-        val meter = CoroutineScope(currentCoroutineContext()).launch { session.measure() }
+        var meter: Job? = null
         val hls = ext == "m3u8"
         val path = "media/$key." + if (hls) "mp4" else ext
         val file = File(root, "incoming/$key")
@@ -340,6 +350,13 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             reload()
         }
         try {
+            if (session.queued) {
+                status("queued")
+                reload()
+                session.admission.await()
+                currentCoroutineContext().ensureActive()
+            }
+            meter = CoroutineScope(currentCoroutineContext()).launch { session.measure() }
             if (session.onDemand) session.registerSave = { register() } else register()
             when {
                 source.startsWith("nas://") -> remoteTransfer(session, file, ext)
@@ -389,10 +406,14 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 transfers.remove(session)
                 if (e is CancellationException) note = message(R.string.download_paused)
             }
-            if (!session.onDemand || session.promoted) throw e
+            if (!session.onDemand || session.promoted) {
+                if (e is DownloadThrottle) throw UserFailure(message(R.string.download_failed))
+                throw e
+            }
         } finally {
             session.registerSave = null
-            meter.cancel()
+            meter?.cancel()
+            startQueuedDownloads()
             session.worker = null
             if (!session.onDemand || session.promoted) withContext(NonCancellable) {
                 reload()

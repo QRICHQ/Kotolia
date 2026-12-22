@@ -83,9 +83,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var pendingPlayback: String? = null
     val saving get() = transfers.firstOrNull { it.source == selected?.s("url") || (id.isNotEmpty() && it.mediaId == id) }
     val downloadPercent get() = saving?.percent ?: 0
-    var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 1).coerceIn(1, 3))
-    var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 3).coerceIn(1, 6))
-    val canDownload get() = transfers.count { !it.completed } < videoLimit
+    var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 3).coerceIn(1, 6))
+    var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 6).coerceIn(1, 16))
+    val canDownload get() = transfers.count { !it.completed && !it.queued } < videoLimit
     private var inferring by mutableStateOf(false)
     val captions = CaptionProgress()
     val captionActive get() = busy.isNotEmpty() && translationMedia == id && id.isNotEmpty()

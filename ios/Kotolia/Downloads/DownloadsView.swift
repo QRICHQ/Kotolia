@@ -143,11 +143,11 @@ private struct DownloadRow: View {
     } else {
       let source = try? PlaybackDownload.mediaURL(task.s("url"))
       let failed = task.s("status") == "failed"
-      let ready = source != nil && store.canDownload
+      let ready = source != nil
       DownloadCard(film: film, status: failed ? AppLanguage.text("Download failed") : AppLanguage.text("Paused"), failed: failed,
         bytes: task.n("downloaded_bytes"), total: task.n("total_bytes"),
         segments: task.n("completed_segments"), count: task.n("total_segments"),
-        play: ready ? { if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier, play: true) } } : nil) {
+        play: ready && store.canDownload ? { if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier, play: true) } } : nil) {
           Menu {
             Button(role: .destructive) { removing = true } label: { Label("Remove download", systemImage: "trash") }
           } label: { RoundIcon(name: "ellipsis") }.accessibilityLabel("Download options")
@@ -182,10 +182,10 @@ private struct ActiveDownload: View {
 
   var body: some View {
     DownloadCard(film: film,
-      status: session.finalizing ? AppLanguage.text("Saving…") : String(format: AppLanguage.text("Downloading · %@/s"), amount(session.speed)),
+      status: session.queued ? AppLanguage.text("Queued") : session.finalizing ? AppLanguage.text("Saving…") : String(format: AppLanguage.text("Downloading · %@/s"), amount(session.speed)),
       failed: false, bytes: session.bytes, total: session.total, segments: session.segments, count: session.count,
       // Opening is possible before the first bytes arrive. The player then waits for them.
-      play: session.finalizing || session.plainTransfer ? nil
+      play: session.queued || session.finalizing || session.plainTransfer ? nil
         : { store.downloadVideo(session.source, title: session.title, play: true) }) {
         if !session.finalizing {
           Button { session.worker?.cancel() } label: { RoundIcon(name: "pause.fill", strong: true) }.accessibilityLabel("Pause")

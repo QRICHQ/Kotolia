@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.downloads.startQueuedDownloads
 import com.siulyn.kotolia.playback.ScreenDirection
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.SpeedDialog
@@ -60,11 +61,12 @@ internal fun PlaybackSettings(store: LibraryStore) {
 internal fun DownloadSettings(store: LibraryStore) {
     SettingsColumn {
         Group {
-            DownloadLimit(R.string.video_limit, store.videoLimit, 3) {
+            DownloadLimit(R.string.video_limit, store.videoLimit, 6) {
                 store.videoLimit = it
+                store.startQueuedDownloads()
                 store.prefs.edit { putInt("videoLimit", it) }
             }
-            DownloadLimit(R.string.segment_limit, store.segmentLimit, 6) {
+            DownloadLimit(R.string.segment_limit, store.segmentLimit, 16) {
                 store.segmentLimit = it
                 store.prefs.edit { putInt("segmentLimit", it) }
             }
