@@ -13,34 +13,14 @@ final class LibraryStore: ObservableObject {
   var webCaptionSource: String { selected?.s("webCaptionSource") ?? "" }
   @Published var openingCover: CoverOpening?
   @Published var selected: Record?
-  @Published var sourceTracks = [Record]()
-  /// The track that is being drawn while `pictureCues` has any.
-  private(set) var pictureTrack = ""
-  @Published var pictureCues = [Record]()
-  @Published private var choosingTrack = false
+  @Published var subtitles = SubtitleSession()
+  var subtitleRevision: Int { subtitles.reads.revision }
+  var sourceTracks: [Record] { subtitles.sourceTracks }
+  var pictureTrack: String { subtitles.pictureTrack }
+  var pictureCues: [Record] { subtitles.pictureCues }
+  var studio: Record { subtitles.snapshot.studio }
+  var timeline: SubtitleTimeline { subtitles.snapshot.timeline }
 
-  func chooseTrack(_ track: Record) {
-    guard let item = selected, !hasActiveTask else { return }
-    let revision = subtitleRevision
-    choosingTrack = true
-    Task {
-      defer { if id == item.identifier { choosingTrack = false } }
-      let result = try? await SourceTracks.load(item, track: track, manual: true)
-      guard revision == subtitleRevision else { return }
-      if let rows = result?.list("pictures"), !rows.isEmpty {
-        pictureCues = rows
-        pictureTrack = SubtitleSource.key(track)
-      } else if result?.n("saved") == 1 {
-        pictureCues = []
-        update("studio", trackChanged: true)
-      } else { note = AppLanguage.text("This subtitle track is unavailable.") }
-    }
-  }
-  @Published private var subtitleView = SubtitleSnapshot()
-  var studio: Record { subtitleView.studio }
-  var timeline: SubtitleTimeline { subtitleView.timeline }
-  private var activeRead: UUID?
-  private(set) var subtitleRevision = 0
   @Published var captionProgress = CaptionProgress()
   @Published private(set) var cloudEnabled = CloudConsent.active
   @Published var cloudFailures = CloudFailures()
@@ -56,17 +36,16 @@ final class LibraryStore: ObservableObject {
   var captionActive: Bool {
     listening || cloudSession?.mediaID == id || (inferring && translationMedia == id && !id.isEmpty)
   }
-  private var following = false
+  private(set) var following = false
   let playbackCaptions = PlaybackCaptions()
   @Published var autoOffer: [Record] = []
   var playableMedia: [Record] { media + state.list("streams") }
   var playbackHistory: [Record] {
     playableMedia.filter { $0.n("playedOrder") > 0 }.sorted { $0.n("playedOrder") > $1.n("playedOrder") }
   }
-  private var recorded = false
+  private var playback = PlaybackClock()
   func recordPlayback(_ key: String) {
-    guard !recorded, key == id else { return }
-    recorded = true
+    guard key == id, playback.recordOnce() else { return }
     change("played", ["id": key])
   }
   @Published private(set) var generating = false
@@ -78,7 +57,7 @@ final class LibraryStore: ObservableObject {
   }
 
   func beginCaptions(_ bilingual: Bool, follow: Bool, generate: Bool = false) {
-    if generate { pictureCues = [] }
+    if generate { subtitles.clearPictures() }
     generating = generate
     playbackPreparation = nil
     autoOffer = []
@@ -87,31 +66,23 @@ final class LibraryStore: ObservableObject {
     captionProgress = CaptionProgress()
   }
 
-  private(set) var playbackMs = 0
-  var playbackDuration = 0
+  var playbackMs: Int { playback.position }
+  var playbackDuration: Int {
+    get { playback.duration }
+    set { playback.duration = newValue }
+  }
   var onWindowSeek: ((Int) -> Void)?
   var onWindowReady: ((Int) -> Void)?
-  private var translationSession = ""
   private var translationMedia = ""
-  private var lastSample: TimeInterval?
-  var captionPosition: Int { max(0, playbackMs - studio.n("offset")) }
-  private var lastPriority = 0
-  private var priorityRevision = 0
+  var captionPosition: Int { playback.captionPosition(offset: studio.n("offset")) }
 
   func playbackPosition(_ mediaID: String, _ ms: Int) {
     guard mediaID == id else { return }
-    let now = ProcessInfo.processInfo.systemUptime
-    let elapsed = Int((now - (lastSample ?? now)) * 1000)
-    lastSample = now
-    let seek = CaptionScheduling.isSeek(from: playbackMs, to: ms, elapsedMs: elapsed)
-    playbackMs = max(0, ms)
+    let seek = playback.sample(ms, now: ProcessInfo.processInfo.systemUptime)
     let position = captionPosition
     if seek { onWindowSeek?(position) }
-    guard mediaID == translationMedia, !translationSession.isEmpty else { return }
-    guard seek || position < lastPriority || position - lastPriority >= 250 else { return }
-    lastPriority = position
-    priorityRevision += 1
-    let args: Record = ["session": translationSession, "position": position, "revision": priorityRevision]
+    guard mediaID == translationMedia, let priority = playback.priority(position, seek: seek) else { return }
+    let args: Record = ["session": priority.session, "position": position, "revision": priority.revision]
     launch { _ = try await Core.call("translationPosition", args) }
   }
 
@@ -245,18 +216,12 @@ final class LibraryStore: ObservableObject {
       streamCache = nil
     }
     if item.n("browserMedia") != 1 { prepareStream(&item) }
-    recorded = false
+    playback.select(start: item.n("position"), length: item.n("duration"))
     playbackCaptions.select(sameSeries: item.isEpisode && selected?.collectionID == item.collectionID)
     autoOffer = []
-    lastSample = nil
-    playbackMs = item.n("position")
-    playbackDuration = item.n("duration")
-    sourceTracks = []
-    pictureCues = []
-    choosingTrack = false
     previousWebRun = nil
     selected = item
-    subtitleView = SubtitleSnapshot()
+    subtitles.reset()
     update("studio")
   }
   func close() {
@@ -269,85 +234,21 @@ final class LibraryStore: ObservableObject {
     playbackPreparation = nil
     autoOffer = []
     if listening || following || cloudSession != nil { cancel() }
-    sourceTracks = []
-    pictureCues = []
-    choosingTrack = false
     openingCover = nil
     selected = nil
-    subtitleRevision += 1
-    subtitleView = SubtitleSnapshot()
+    subtitles.reset()
     launch { try await self.reload() }
   }
-  func update(_ op: String, _ args: Record = [:], trackChanged: Bool = false) {
-    if op != "studio" || !args.isEmpty {
-      playbackPreparation = nil
-      if cloudSession != nil || (op == "studio" && following) { cancel() }
-    }
-    let key = id
-    subtitleRevision += 1
-    let revision = subtitleRevision
-    var request = args
-    request["id"] = key
-    request["target"] = UserDefaults.standard.string(forKey: "target") ?? "zh-CN"
-    if op != "studio" && op != "import" {
-      request["run"] = request["run"] ?? studio.s("run")
-      request["translation"] = request["translation"] ?? studio.s("translation")
-    }
-    launch {
-      if op == "studio", args.isEmpty, self.studio["rows"] == nil, let item = self.selected,
-         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
-           transfer: self.streamCache ?? self.saving) {
-        guard revision == self.subtitleRevision else { return }
-        self.sourceTracks = tracks
-        if item.n("tracks") == 0 {
-          for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
-            guard revision == self.subtitleRevision else { return }
-            if let result = try? await SourceTracks.load(item, track: track, manual: false),
-               result.n("saved") == 1 { break }
-          }
-        }
-      }
-      guard revision == self.subtitleRevision else { return }
-      let view = try await SubtitleSnapshot.perform(op, request)
-      if self.id == key && revision == self.subtitleRevision {
-        if !args.isEmpty || op != "studio" { self.pictureCues = [] }
-        self.subtitleView = view
-        if ["clearTranslation", "deleteRun", "deleteTranslation"].contains(op) {
-          self.cloudFailures.mark(0, run: request.s("run"), target: self.translationTarget)
-        }
-        if op == "import" || trackChanged {
-          self.playbackCaptions.sourceReady(translate: self.autoTranslate)
-          self.followPlayback(key, playing: false)
-        }
-      }
-    }
-  }
-  /// A confirmed window supersedes an older poll. An unchanged payload can
-  /// still confirm a resumed run whose source was already in the cache.
-  func refreshSubtitles(_ key: String, confirmed: Bool = false) async throws {
-    guard !key.isEmpty, key == id, confirmed || activeRead == nil else { return }
-    let token = UUID()
-    let revision = subtitleRevision
-    activeRead = token
-    defer { if activeRead == token { activeRead = nil } }
-    let next = try await SubtitleSnapshot.poll(key, previous: subtitleView.reference)
-    // An explicit Stop still needs the last committed rows and their undo flags.
-    if !confirmed { try Task.checkCancellation() }
-    guard activeRead == token, revision == subtitleRevision, key == id else { return }
-    if let next { subtitleView = next }
-    if next != nil || confirmed { cloudSession?.observe(studio, confirmed: confirmed) }
-  }
-
   func finishCaptions() {
     cloudSession = nil
     inferring = false
-    translationSession = ""
+    playback.stopFollowing()
     translationMedia = ""
     generating = false
     following = false
   }
 
-  var hasActiveTask: Bool { taskRunning || choosingTrack || (selected != nil && studio["rows"] == nil) }
+  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selected != nil && studio["rows"] == nil) }
 
   func markInference(_ key: String) {
     translationMedia = key
@@ -356,8 +257,7 @@ final class LibraryStore: ObservableObject {
 
   func prepareTranslation(_ key: String, session: String = UUID().uuidString) -> (String, Int) {
     translationMedia = key
-    translationSession = session
-    lastPriority = key == id ? max(0, playbackMs - studio.n("offset")) : 0
-    return (translationSession, lastPriority)
+    let position = key == id ? captionPosition : 0
+    return playback.follow(session, at: position)
   }
 }

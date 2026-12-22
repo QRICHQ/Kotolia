@@ -1,0 +1,158 @@
+package com.siulyn.kotolia.subtitles
+
+import androidx.compose.runtime.*
+import com.siulyn.kotolia.R
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.CoreClient
+import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.models.autoTranslateCurrent
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** A confirmed read supersedes a poll. A selection or edit supersedes both. */
+internal class SubtitleReads {
+    var revision = 0L
+        private set
+    private var active: Any? = null
+
+    fun invalidate(): Long {
+        active = null
+        return ++revision
+    }
+
+    fun begin(confirmed: Boolean): Any? {
+        if (active != null && !confirmed) return null
+        return Any().also { active = it }
+    }
+
+    fun accepts(token: Any) = active === token
+    fun finish(token: Any) { if (accepts(token)) active = null }
+}
+
+internal class SubtitleSession {
+    private val reads = SubtitleReads()
+    private val snapshotLock = Mutex()
+    val revision get() = reads.revision
+    var snapshot by mutableStateOf(SubtitleSnapshot())
+        private set
+    var sourceTracks by mutableStateOf(emptyList<RowData>())
+        private set
+    var pictureTrack = ""
+        private set
+    var pictureCues by mutableStateOf(emptyList<RowData>())
+        private set
+    var updating by mutableStateOf(false)
+        private set
+
+    fun reset() {
+        reads.invalidate()
+        updating = false
+        sourceTracks = emptyList()
+        clearPictures()
+        snapshot = SubtitleSnapshot()
+    }
+
+    fun showPictures(track: String, rows: List<RowData>) {
+        pictureTrack = track
+        pictureCues = rows
+    }
+
+    fun clearPictures() = showPictures("", emptyList())
+
+    fun chooseTrack(store: LibraryStore, track: RowData): Unit = with(store) {
+        val item = selected ?: return
+        if (!canEditStudio) return
+        val edit = reads.invalidate()
+        updating = true
+        launch {
+            var refresh = false
+            try {
+                val ok = withTimeout(30000) { useTrack(item, track, true) }
+                if (edit != studioRevision) return@launch
+                if (!ok) note = message(R.string.track_unavailable)
+                else if (track.optInt("picture") == 0) {
+                    clearPictures()
+                    refresh = true
+                }
+            } catch (e: Exception) {
+                if (edit == studioRevision) note = message(R.string.track_unavailable)
+            } finally { if (edit == studioRevision) updating = false }
+            if (refresh) {
+                playbackCaptions.sourceReady(true)
+                studioAction("studio")
+            }
+        }
+    }
+
+    fun update(store: LibraryStore, core: CoreClient, op: String, vararg args: Pair<String, Any>): Unit = with(store) {
+        val initial = op == "studio" && args.isEmpty()
+        if (!initial && !canEditStudio) {
+            note = message(R.string.wait_for_the_current_task_to_finish)
+            return
+        }
+        val mediaId = id
+        val revision = reads.invalidate()
+        val selection = if (op == "studio") emptyArray() else studio.editSelection()
+        updating = true
+        launch {
+            try {
+                if (initial && !studio.has("rows")) {
+                    val item = selected ?: return@launch
+                    try {
+                        withTimeoutOrNull(18000) {
+                            val tracks = discoverTracks(item)
+                            if (revision != studioRevision) return@withTimeoutOrNull
+                            this@SubtitleSession.sourceTracks = tracks
+                            if (item.optInt("tracks") == 0) {
+                                for (track in tracks.take(8)) {
+                                    if (track.optInt("forced") == 1 || track.optInt("picture") == 1) continue
+                                    try {
+                                        if (useTrack(item, track, false)) break
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { /* Try the next eligible track. */ }
+                                }
+                            }
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* Keep manual transcription available. */ }
+                    if (revision != studioRevision) return@launch
+                }
+                val updated = snapshot.read(core, op, "id" to mediaId, "target" to target, *selection, *args)
+                if (id != mediaId || revision != studioRevision) return@launch
+                if (op in setOf("clearTranslation", "clearCueTranslation", "deleteTranslation", "deleteRun"))
+                    cloud.pause(studio.s("run"), null)
+                snapshot = updated
+                if (!initial) clearPictures()
+                if (!initial) playbackCaptions.stop()
+                if (op == "import") {
+                    playbackCaptions.sourceReady(autoTranslateCurrent)
+                }
+            } finally {
+                if (revision == studioRevision) updating = false
+            }
+            if (op == "import") followPlayback(mediaId, false)
+        }
+    }
+
+    suspend fun refresh(store: LibraryStore, core: CoreClient, mediaId: String, confirmed: Boolean): RowData? {
+        if (mediaId != store.id || mediaId.isEmpty() || updating) return null
+        val read = reads.begin(confirmed) ?: return null
+        try {
+            val updated = snapshotLock.withLock {
+                if (!reads.accepts(read) || store.id != mediaId) return null
+                snapshot.read(core, "studio", "id" to mediaId, "target" to store.target)
+            }
+            currentCoroutineContext().ensureActive()
+            if (!reads.accepts(read) || store.id != mediaId) return null
+            if (updated !== snapshot) {
+                snapshot = updated
+                if (!confirmed) store.captions.onTimeline?.invoke(updated.view)
+            }
+            return updated.view
+        } finally {
+            reads.finish(read)
+        }
+    }
+}

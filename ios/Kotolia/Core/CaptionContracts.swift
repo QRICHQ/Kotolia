@@ -1,0 +1,86 @@
+import Foundation
+
+/// Keep platform-only fields, including the borrowed original, out of the core payload.
+struct CaptionMedia {
+  let row: Record
+  var id: String { row.identifier }
+  var url: String { row.s("url") }
+  var downloaded: Bool { row.s("kind") == "downloaded" }
+  var browser: Bool { row.n("browserMedia") == 1 }
+  var original: OriginalVideo? { row["original"] as? OriginalVideo }
+}
+
+struct SubtitleVersion {
+  let run: String
+  let translation: String
+  let edition: String
+  let resumable: Bool
+
+  init(_ view: Record) {
+    run = view.s("run")
+    translation = view.s("translation")
+    edition = view.s("edition")
+    resumable = view.n("watch") == 1
+  }
+
+  func resumeRun(fresh: Bool) -> String { resumable && !fresh ? run : "" }
+}
+
+/// A VOD interval is half open. Segment URLs remain in the original platform record.
+struct CaptionWindow {
+  let start: Int
+  let end: Int
+  let row: Record
+
+  init?(_ row: Record) {
+    guard let start = row["anchor"] as? Int, let end = row["end"] as? Int,
+          start >= 0, end > start else { return nil }
+    self.start = start
+    self.end = end
+    self.row = row
+  }
+
+  func contains(_ ms: Int) -> Bool { ms >= start && ms < end }
+}
+
+struct WindowResult {
+  let row: Record
+  var deferred: Bool { row.n("deferred") == 1 }
+  var completed: [Int] { row.list("completed").map { $0.n("anchor") } }
+}
+
+struct CaptionRequest {
+  let mediaID: String
+  let local: Bool
+  let format, model, vad, edition: String
+  let overlap, pipeline, automatic, foreignOnly: Bool
+  let language, target, style: String
+  let localTranslation: Bool
+  let llm, backend, prompt: String
+  let context: Int
+  let fingerprint: String
+  let windowCount: Int
+  let fromStream: Bool
+  let rangeLength: Int
+  let regenerate: Record?
+
+  var operation: String { local ? "watch" : "listen" }
+
+  func arguments(session: String, priority: Int, anchor: Int, end: Int, nextEnd: Int, deferPast: Bool,
+                 preview: Bool, windowEnds: [Int]) -> Record {
+    var args: Record = [
+      "id": mediaID, "session": session, "position": priority, "deferPast": deferPast,
+      "format": format, "anchor": anchor, "model": model, "vad": vad,
+      "overlapOnly": windowCount > 0 && overlap, "pipeline": pipeline,
+      "edition": edition, "nextWindowEnd": nextEnd, "llm": localTranslation ? llm : "",
+      "style": style, "foreignOnly": foreignOnly, "explicit": !automatic && localTranslation,
+      "vodKey": fingerprint, "preview": preview, "windowCount": windowCount,
+      "windowEnd": end, "windowEnds": windowEnds, "fromStream": fromStream,
+      "rangeLength": rangeLength, "contextLines": localTranslation ? context : 0,
+      "translationBackend": localTranslation ? backend : "cpu",
+      "translationPrompt": localTranslation ? prompt : "", "language": language, "target": target,
+    ]
+    if let regenerate { args["regenerate"] = regenerate }
+    return args
+  }
+}

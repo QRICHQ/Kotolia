@@ -71,15 +71,15 @@ internal suspend fun LibraryStore.discoverTracks(item: RowData): List<RowData> {
 
 internal suspend fun LibraryStore.useTrack(item: RowData, track: RowData, manual: Boolean): Boolean {
     val key = item.s("id")
-    if (key != id) return false
+    val revision = studioRevision
+    if (key != id || revision != studioRevision) return false
     if (track.has("index")) {
         val result = request("embeddedTracks", "id" to key, "index" to track.getInt("index"), "manualTrack" to manual)
-        if (key != id) return false
+        if (key != id || revision != studioRevision) return false
         if (track.optInt("picture") == 1) {
             val rows = result.list("pictures")
             if (rows.isEmpty()) return false
-            pictureCues = rows
-            pictureTrack = track.trackKey
+            subtitles.showPictures(track.trackKey, rows)
             return true
         }
         return result.optBoolean("saved")
@@ -92,13 +92,13 @@ internal suspend fun LibraryStore.useTrack(item: RowData, track: RowData, manual
         val parts = request("captionPlan", "content" to text).list("parts")
         if (parts.isEmpty()) return false
         for (part in parts) {
-            if (key != id) return false
+            if (key != id || revision != studioRevision) return false
             val child = URL(link, part.s("url"))
             require(child.protocol == link.protocol && child.host == link.host && child.port == link.port)
             segments.put(obj("duration" to part.optLong("duration"), "content" to reader.read(child)))
         }
     } else segments.put(obj("content" to text))
-    if (key != id) return false
+    if (key != id || revision != studioRevision) return false
     return request("reuseText", "id" to key, "language" to track.s("language"),
         "manualTrack" to manual, "segments" to segments).optBoolean("saved")
 }

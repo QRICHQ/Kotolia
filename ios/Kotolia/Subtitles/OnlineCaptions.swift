@@ -95,21 +95,23 @@ extension LibraryStore {
       return
     }
     beginCaptions(cue != nil || bilingual || (!local && !automatic), follow: true, generate: cue == nil)
-    let capture = item.n("browserMedia") == 1 && webLive ? webAudio : nil
-    let original = item["original"] as? OriginalVideo
+    let media = CaptionMedia(row: item)
+    let version = SubtitleVersion(studio)
+    let capture = media.browser && webLive ? webAudio : nil
+    let original = media.original
     func audioURL(_ preview: String) throws -> URL {
       if local { return original?.url ?? Core.root.appending(path: item.s("path")) }
-      if preview.isEmpty { return try webURL(item.s("url")) }
+      if preview.isEmpty { return try webURL(media.url) }
       let url = try webURL(preview)
       return url.deletingLastPathComponent().appendingPathComponent("captions").appendingPathComponent(url.lastPathComponent)
     }
-    let key = id
-    let resumeRun = !fresh && studio.n("watch") == 1 ? studio.s("run") : ""
+    let key = media.id
+    let resumeRun = version.resumeRun(fresh: fresh)
     let prior = resumeRun.isEmpty ? [] : studio.list("recognizedWindows")
     let priorLanguage = studio.s("watchLanguage")
     let model = modelID("asr")
     let vad = modelID("vad")
-    let edition = fresh ? UUID().uuidString : studio.s("edition")
+    let edition = fresh ? UUID().uuidString : version.edition
     let detectOverlap = playbackOverlapMode(split) == 2
     let cloud = bilingual && cloudEnabled
     let useLocalMT = bilingual && !cloud
@@ -165,7 +167,7 @@ extension LibraryStore {
       if capture != nil { first = nil }
       else if local {
         guard playbackDuration > 0 else { throw Problem(AppLanguage.text("Wait for the video to load and try again.")) }
-        let saved: Record = resumeRun.isEmpty || item.s("kind") != "downloaded" ? [:] :
+        let saved: Record = resumeRun.isEmpty || !media.downloaded ? [:] :
           try await Core.call("resumePlan", ["id": key, "run": resumeRun, "duration": playbackDuration])
         if saved.n("fromStream") == 1 {
           first = saved
@@ -227,6 +229,13 @@ extension LibraryStore {
         cloudSession = CloudSession(store: self, style: style, watch: true, automatic: automatic || inputLanguage != nil)
       }
       let pipeline = cue == nil && !windows.isEmpty && supportsCaptionPipeline
+      let request = CaptionRequest(
+        mediaID: key, local: local, format: format, model: model, vad: vad, edition: edition,
+        overlap: detectOverlap, pipeline: pipeline, automatic: automatic, foreignOnly: automatic || foreignOnly,
+        language: language, target: target, style: style, localTranslation: useLocalMT,
+        llm: llm, backend: backend.rawValue, prompt: prompt, context: context, fingerprint: fingerprint,
+        windowCount: windows.count, fromStream: first?.n("fromStream") == 1, rangeLength: length,
+        regenerate: cue?.selection)
       var windowClient: URLSession?
       var interrupted = false
       var deferred = false
@@ -249,27 +258,14 @@ extension LibraryStore {
         var finished = false
         let reader = Task {
           defer { finished = true }
-          let result = try await Core.call(
-            local ? "watch" : "listen",
-            [
-              "position": priority, "deferPast": deferPast,
-              "id": key, "session": session, "model": model, "vad": vad, "llm": useLocalMT ? llm : "",
-              "overlapOnly": !windows.isEmpty && detectOverlap,
-              "pipeline": pipeline, "edition": edition, "nextWindowEnd": nextWindowEnd,
-              "format": format, "anchor": anchor, "foreignOnly": automatic || foreignOnly,
-              "explicit": !automatic && useLocalMT,
-              "translationBackend": useLocalMT ? backend.rawValue : "cpu",
-              "vodKey": fingerprint, "preview": preview, "windowCount": windows.count,
-              "windowEnds": windowEnds, "fromStream": first?.n("fromStream") == 1,
-              "rangeLength": length, "windowEnd": initial?.n("end") ?? 0,
-              "contextLines": useLocalMT ? context : 0,
-              "translationPrompt": useLocalMT ? prompt : "",
-              "language": language, "target": target, "style": style,
-            ].merging(cue.map { ["regenerate": $0.selection] } ?? [:]) { _, new in new }, original: original)
-          deferred = result.n("deferred") == 1
-          if cue != nil { regenerated = result }
+          let args = request.arguments(session: session, priority: priority, anchor: anchor,
+            end: initial?.n("end") ?? 0, nextEnd: nextWindowEnd, deferPast: deferPast,
+            preview: preview, windowEnds: windowEnds)
+          let result = WindowResult(row: try await Core.call(request.operation, args, original: original))
+          deferred = result.deferred
+          if cue != nil { regenerated = result.row }
           windowEnds = []
-          cached = Set(result.list("completed").map { $0.n("anchor") })
+          cached = Set(result.completed)
         }
         do {
           if local {
@@ -304,7 +300,7 @@ extension LibraryStore {
             while true {
               for part in plan.list("parts") {
                 let address = try webURL(part.s("url"), relativeTo: base)
-                let cached = live || !endpoint.isEmpty ? nil : cachedPart(address, source: item.s("url"))
+                let cached = live || !endpoint.isEmpty ? nil : cachedPart(address, source: media.url)
                 if !live && cached == nil && endpoint.isEmpty { try await playbackTraffic.yieldToPlayer() }
                 let encrypted = !part.s("key").isEmpty
                 if encrypted {

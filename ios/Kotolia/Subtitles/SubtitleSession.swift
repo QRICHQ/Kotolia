@@ -1,0 +1,123 @@
+import Foundation
+
+/// Only content changes publish UI state. Poll tokens never invalidate the view hierarchy.
+final class SubtitleReads {
+  private(set) var revision = 0
+  private var active: UUID?
+
+  @discardableResult
+  func invalidate() -> Int {
+    active = nil
+    revision += 1
+    return revision
+  }
+
+  func begin(confirmed: Bool) -> UUID? {
+    guard confirmed || active == nil else { return nil }
+    active = UUID()
+    return active
+  }
+
+  func accepts(_ token: UUID) -> Bool { active == token }
+  func finish(_ token: UUID) { if accepts(token) { active = nil } }
+}
+
+struct SubtitleSession {
+  let reads = SubtitleReads()
+  fileprivate(set) var snapshot = SubtitleSnapshot()
+  fileprivate(set) var sourceTracks = [Record]()
+  private(set) var pictureTrack = ""
+  private(set) var pictureCues = [Record]()
+  fileprivate(set) var choosingTrack = false
+
+  mutating func reset() {
+    reads.invalidate()
+    snapshot = SubtitleSnapshot()
+    sourceTracks = []
+    choosingTrack = false
+    clearPictures()
+  }
+
+  mutating func showPictures(_ track: String, _ rows: [Record]) {
+    pictureTrack = track
+    pictureCues = rows
+  }
+
+  mutating func clearPictures() { showPictures("", []) }
+}
+
+extension LibraryStore {
+  func chooseTrack(_ track: Record) {
+    guard let item = selected, !hasActiveTask else { return }
+    let revision = subtitles.reads.invalidate()
+    subtitles.choosingTrack = true
+    Task {
+      defer { if revision == subtitleRevision { subtitles.choosingTrack = false } }
+      let result = try? await SourceTracks.load(item, track: track, manual: true)
+      guard revision == subtitleRevision else { return }
+      if let rows = result?.list("pictures"), !rows.isEmpty {
+        subtitles.showPictures(SubtitleSource.key(track), rows)
+      } else if result?.n("saved") == 1 {
+        subtitles.clearPictures()
+        update("studio", trackChanged: true)
+      } else { note = AppLanguage.text("This subtitle track is unavailable.") }
+    }
+  }
+  func update(_ op: String, _ args: Record = [:], trackChanged: Bool = false) {
+    if op != "studio" || !args.isEmpty {
+      playbackPreparation = nil
+      if cloudSession != nil || (op == "studio" && following) { cancel() }
+    }
+    let key = id
+    let revision = subtitles.reads.invalidate()
+    subtitles.choosingTrack = false
+    var request = args
+    request["id"] = key
+    request["target"] = UserDefaults.standard.string(forKey: "target") ?? "zh-CN"
+    if op != "studio" && op != "import" {
+      let selection = SubtitleVersion(studio)
+      request["run"] = request["run"] ?? selection.run
+      request["translation"] = request["translation"] ?? selection.translation
+    }
+    launch {
+      if op == "studio", args.isEmpty, self.studio["rows"] == nil, let item = self.selected,
+         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
+           transfer: self.streamCache ?? self.saving) {
+        guard revision == self.subtitleRevision else { return }
+        self.subtitles.sourceTracks = tracks
+        if item.n("tracks") == 0 {
+          for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
+            guard revision == self.subtitleRevision else { return }
+            if let result = try? await SourceTracks.load(item, track: track, manual: false),
+               result.n("saved") == 1 { break }
+          }
+        }
+      }
+      guard revision == self.subtitleRevision else { return }
+      let view = try await SubtitleSnapshot.perform(op, request)
+      if self.id == key && revision == self.subtitleRevision {
+        if !args.isEmpty || op != "studio" { self.subtitles.clearPictures() }
+        self.subtitles.snapshot = view
+        if ["clearTranslation", "deleteRun", "deleteTranslation"].contains(op) {
+          self.cloudFailures.mark(0, run: request.s("run"), target: self.translationTarget)
+        }
+        if op == "import" || trackChanged {
+          self.playbackCaptions.sourceReady(translate: self.autoTranslate)
+          self.followPlayback(key, playing: false)
+        }
+      }
+    }
+  }
+  /// A confirmed window supersedes an older poll. An unchanged payload can
+  /// still confirm a resumed run whose source was already in the cache.
+  func refreshSubtitles(_ key: String, confirmed: Bool = false) async throws {
+    guard !key.isEmpty, key == id, let token = subtitles.reads.begin(confirmed: confirmed) else { return }
+    defer { subtitles.reads.finish(token) }
+    let next = try await SubtitleSnapshot.poll(key, previous: subtitles.snapshot.reference)
+    // An explicit Stop still needs the last committed rows and their undo flags.
+    if !confirmed { try Task.checkCancellation() }
+    guard subtitles.reads.accepts(token), key == id else { return }
+    if let next { subtitles.snapshot = next }
+    if next != nil || confirmed { cloudSession?.observe(studio, confirmed: confirmed) }
+  }
+}

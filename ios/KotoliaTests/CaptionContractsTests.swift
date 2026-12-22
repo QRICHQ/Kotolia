@@ -1,0 +1,37 @@
+import XCTest
+@testable import Kotolia
+
+final class CaptionContractsTests: XCTestCase {
+  func testBoundaryValidationAndSparseReplies() throws {
+    XCTAssertNil(CaptionWindow(["end": 10]))
+    XCTAssertNil(CaptionWindow(["anchor": 10, "end": 10]))
+    let row: Record = ["anchor": 10, "end": 20, "extra": true]
+    let window = try XCTUnwrap(CaptionWindow(row))
+    XCTAssertEqual(window.row.n("extra"), 1)
+    XCTAssertTrue(window.contains(10))
+    XCTAssertFalse(window.contains(20))
+    XCTAssertTrue(WindowResult(row: ["deferred": true]).completed.isEmpty)
+    XCTAssertEqual(WindowResult(row: ["completed": [row]]).completed, [10])
+    let version = SubtitleVersion(["watch": true, "run": "source"])
+    XCTAssertEqual(version.resumeRun(fresh: false), "source")
+    XCTAssertEqual(version.resumeRun(fresh: true), "")
+  }
+
+  func testCloudRecognitionCannotLeakLocalTranslationOptions() {
+    let request = CaptionRequest(mediaID: "video", local: false, format: "ts", model: "asr", vad: "vad",
+      edition: "edition", overlap: true, pipeline: false, automatic: false, foreignOnly: true,
+      language: "ja", target: "en", style: "natural", localTranslation: false, llm: "model",
+      backend: "gpu", prompt: "instructions", context: 2, fingerprint: "key", windowCount: 2,
+      fromStream: false, rangeLength: 0, regenerate: nil)
+    XCTAssertEqual(request.operation, "listen")
+    let args = request.arguments(session: "session", priority: 40, anchor: 30, end: 60,
+      nextEnd: 0, deferPast: false, preview: true, windowEnds: [])
+    XCTAssertEqual(args["llm"] as? String, "")
+    XCTAssertEqual(args["translationPrompt"] as? String, "")
+    XCTAssertEqual(args.s("translationBackend"), "cpu")
+    XCTAssertEqual(args.n("contextLines"), 0)
+    XCTAssertEqual(args.n("overlapOnly"), 1)
+    XCTAssertEqual(args["explicit"] as? Bool, false)
+    XCTAssertNil(args["regenerate"])
+  }
+}

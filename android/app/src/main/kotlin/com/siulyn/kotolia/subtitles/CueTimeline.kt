@@ -1,6 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.SubtitleVersion
 import com.siulyn.kotolia.core.s
 import org.json.JSONObject
 
@@ -66,4 +67,4 @@ internal fun RowData.savedCue(speaker: String? = null): RowData {
     return copy
 }
 
-internal fun RowData.editSelection() = arrayOf("run" to s("run"), "translation" to s("translation"))
+internal fun RowData.editSelection() = SubtitleVersion(this).selection()

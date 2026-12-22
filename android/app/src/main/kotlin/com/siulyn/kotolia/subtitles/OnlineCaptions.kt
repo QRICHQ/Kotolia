@@ -3,6 +3,10 @@ package com.siulyn.kotolia.subtitles
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.AudioCore
 import com.siulyn.kotolia.R
+import com.siulyn.kotolia.core.CaptionMedia
+import com.siulyn.kotolia.core.CaptionRequest
+import com.siulyn.kotolia.core.SubtitleVersion
+import com.siulyn.kotolia.core.WindowResult
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
@@ -126,15 +130,17 @@ internal fun LibraryStore.listen(
 ) {
     if (!canEditStudio) return
     beginCaptions(cue != null || bilingual || (!local && !automatic), true, generate = cue == null)
-    val mediaId = id
     val item = selected ?: return
-    val capture = webAudio?.takeIf { item.optBoolean("browserMedia") && webLive }
+    val media = CaptionMedia(item)
+    val mediaId = media.id
+    val version = SubtitleVersion(studio)
+    val capture = webAudio?.takeIf { media.browser && webLive }
     val file = if (local) File(root,item.s("path")) else null
     val model = modelId("asr")
     val vad = modelId("vad")
-    val resumeRun = if (!fresh && studio.optBoolean("watch")) studio.s("run") else ""
+    val resumeRun = version.resumeRun(fresh)
     val prior = if (resumeRun.isEmpty()) emptyList() else studio.list("recognizedWindows")
-    val edition = if (fresh) UUID.randomUUID().toString() else studio.s("edition")
+    val edition = if (fresh) UUID.randomUUID().toString() else version.edition
     val detectOverlap = split && playbackDuration > 0
     val useCloud = bilingual && cloud.enabled
     val localTranslation = bilingual && !useCloud
@@ -150,7 +156,7 @@ internal fun LibraryStore.listen(
         var preview = selected?.s("preview").orEmpty()
         fun audioUrl(endpoint: String): URL = file?.toURI()?.toURL() ?: if (endpoint.isNotEmpty())
             URL(URL(address(endpoint) { message(R.string.enter_a_valid_url) }), "captions/" + endpoint.substringAfterLast('/'))
-        else URL(address(item.s("url")) { message(R.string.enter_a_valid_url) })
+        else URL(address(media.url) { message(R.string.enter_a_valid_url) })
         var base = audioUrl(preview)
         var after = -1L
         val segmentKey = SegmentKey()
@@ -198,11 +204,11 @@ internal fun LibraryStore.listen(
             }
             val first = if (capture != null) null else if (file != null) {
                 checkForUser(playbackDuration > 0) { message(R.string.wait_for_video) }
-                val saved = if (resumeRun.isNotEmpty() && item.s("kind") == "downloaded")
+                val saved = if (resumeRun.isNotEmpty() && media.downloaded)
                     request("resumePlan", "id" to mediaId, "run" to resumeRun, "duration" to playbackDuration)
                 else null
                 if (saved?.optBoolean("fromStream") == true) saved
-                else if (item.s("reference").isNotEmpty())
+                else if (media.linked)
                     request("rangePlan", "length" to item.getLong("size"), "duration" to playbackDuration,
                         "validator" to item.s("fingerprint"))
                 else request("rangePlan", "length" to file.length(), "duration" to playbackDuration,
@@ -230,6 +236,11 @@ internal fun LibraryStore.listen(
             val outputLanguage = target
             var regenerated: RowData? = null
             val pipeline = cue == null && windows.isNotEmpty() && supportsCaptionPipeline
+            val config = CaptionRequest(
+                mediaId, local, format, model, vad, edition, detectOverlap, pipeline, automatic, foreignOnly,
+                inputLanguage, outputLanguage, style, localTranslation, llm, backend, prompt, context, fingerprint,
+                windows.size, first?.optBoolean("fromStream") == true, length, cue?.selection,
+            )
             val connection = AtomicReference<HttpURLConnection?>(null)
             var interrupted = false
             var deferred = false
@@ -253,40 +264,14 @@ internal fun LibraryStore.listen(
                 val priority = if (localTranslation) prepareTranslation(mediaId, session).second else captionPosition
                 coroutineScope {
                     val reader = async {
-                        val result = request(
-                            if (local) "watch" else "listen",
-                            "id" to mediaId,
-                            "session" to session, "position" to priority, "deferPast" to deferPast,
-                            "format" to format,
-                            "anchor" to
-                                (initial?.optLong("anchor") ?: if (live) position else 0L),
-                            "model" to model,
-                            "vad" to vad,
-                            "overlapOnly" to (windows.isNotEmpty() && detectOverlap),
-                            "pipeline" to pipeline, "edition" to edition,
-                            "nextWindowEnd" to nextWindowEnd,
-                            "llm" to llm,
-                            "style" to style,
-                            "foreignOnly" to foreignOnly,
-                            "explicit" to (!automatic && localTranslation),
-                            "vodKey" to fingerprint,
-                            "preview" to preview.isNotEmpty(),
-                            "windowCount" to windows.size,
-                            "windowEnd" to (initial?.optLong("end") ?: 0L),
-                            "windowEnds" to windowEnds,
-                            "fromStream" to (first?.optBoolean("fromStream") == true),
-                            "rangeLength" to length,
-                            "contextLines" to if (localTranslation) context else 0,
-                            "translationBackend" to if (localTranslation) backend else "cpu",
-                            "translationPrompt" to prompt,
-                            "language" to inputLanguage,
-                            "target" to outputLanguage,
-                            *(if (cue != null) arrayOf("regenerate" to cue.selection) else emptyArray()),
-                        )
-                        deferred = result.optBoolean("deferred")
+                        val args = config.arguments(session, priority,
+                            initial?.optLong("anchor") ?: if (live) position else 0L,
+                            initial?.optLong("end") ?: 0L, nextWindowEnd, deferPast, preview.isNotEmpty(), windowEnds)
+                        val result = WindowResult(request(config.operation, *args))
+                        deferred = result.deferred
                         windowEnds = JSONArray()
-                        if (cue != null) regenerated = result
-                        result.list("completed").forEach { cached.add(it.getLong("anchor")) }
+                        if (cue != null) regenerated = result.row
+                        cached.addAll(result.completed)
                     }
                     try {
                         if (local) {
@@ -312,7 +297,7 @@ internal fun LibraryStore.listen(
                             while (isActive) {
                                 for (part in plan.list("parts")) {
                                     val address = base.relative(this@listen, part.s("url"))
-                                    val filePart = saving?.takeIf { !live && it.source == item.s("url") }
+                                    val filePart = saving?.takeIf { !live && it.source == media.url }
                                         ?.cachedParts?.get(address.toString())
                                     if (!live && filePart == null && preview.isEmpty()) playbackTraffic.yieldToPlayer()
                                     val encrypted = part.s("key").isNotEmpty()

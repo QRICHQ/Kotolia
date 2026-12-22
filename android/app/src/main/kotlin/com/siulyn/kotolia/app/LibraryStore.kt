@@ -32,17 +32,13 @@ import com.siulyn.kotolia.models.reconcileModels
 import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.shared.parsePlaybackSpeed
-import com.siulyn.kotolia.subtitles.isCaptionSeek
+import com.siulyn.kotolia.playback.PlaybackClock
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
 import com.siulyn.kotolia.subtitles.CaptionProgress
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
-import com.siulyn.kotolia.subtitles.editSelection
-import com.siulyn.kotolia.subtitles.discoverTracks
-import com.siulyn.kotolia.subtitles.useTrack
+import com.siulyn.kotolia.subtitles.SubtitleSession
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
@@ -69,9 +65,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var openingCover by mutableStateOf<com.siulyn.kotolia.library.CoverOrigin?>(null)
     var selected by mutableStateOf<RowData?>(null)
     var copyOffer by mutableStateOf<Uri?>(null)
-    private var subtitleView by mutableStateOf(SubtitleSnapshot())
-    val studio get() = subtitleView.view
-    val timeline get() = subtitleView.timeline
+    val subtitles = SubtitleSession()
+    val studio get() = subtitles.snapshot.view
+    val timeline get() = subtitles.snapshot.timeline
     var note by mutableStateOf("")
     val tasks = TaskCoordinator()
     val taskRunning get() = tasks.busy
@@ -100,27 +96,21 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     private var inferring by mutableStateOf(false)
     val captions = CaptionProgress()
     val captionActive get() = taskRunning && translationMedia == id && id.isNotEmpty()
-    var studioRevision = 0L
-        private set
-    private val snapshotLock = kotlinx.coroutines.sync.Mutex()
-    private var activeRead: Any? = null
-    var sourceTracks by mutableStateOf(emptyList<RowData>())
-    var pictureCues by mutableStateOf(emptyList<RowData>())
-    /** The track that is being drawn while [pictureCues] has any. */
-    var pictureTrack = ""
-    var studioUpdating by mutableStateOf(false)
-        private set
+    val studioRevision get() = subtitles.revision
+    val sourceTracks get() = subtitles.sourceTracks
+    val pictureCues get() = subtitles.pictureCues
+    val pictureTrack get() = subtitles.pictureTrack
+    val studioUpdating get() = subtitles.updating
     val canEditStudio get() = !studioUpdating && !taskRunning && studio.has("rows")
-    private val playbackCaptions = PlaybackCaptions()
+    val playbackCaptions = PlaybackCaptions()
     val autoOffer get() = playbackCaptions.offer
     val holdSpeed get() = prefs.getString("holdSpeed", null)?.let(::parsePlaybackSpeed) ?: 3f
     val playableMedia get() = media + state.list("streams")
     val playbackHistory get() = playableMedia.filter { it.optLong("playedOrder") > 0 }
         .sortedByDescending { it.optLong("playedOrder") }
-    private var recorded = false
+    private val playback = PlaybackClock()
     fun recordPlayback(key: String) {
-        if (recorded || key != id) return
-        recorded = true
+        if (key != id || !playback.recordOnce()) return
         change("played", "id" to key)
     }
     var generating by mutableStateOf(false)
@@ -134,7 +124,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     fun resolveOffer(accept: Boolean) = playbackCaptions.resolve(this, accept)
 
     fun beginCaptions(bilingual: Boolean, follow: Boolean, generate: Boolean = false) {
-        if (generate) pictureCues = emptyList()
+        if (generate) subtitles.clearPictures()
         generating = generate
         playbackCaptions.clearOffer()
         captions.reset()
@@ -143,35 +133,23 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         following = follow
     }
 
-    var playbackMs = 0L
-        private set
-    var playbackDuration = 0L
-        private set
+    val playbackMs get() = playback.position
+    val playbackDuration get() = playback.duration
     var onWindowSeek: ((Long) -> Unit)? = null
     var onWindowReady: ((Long) -> Unit)? = null
-    private var translationSession = ""
     private var translationMedia by mutableStateOf("")
-    private var lastSample: Long? = null
-    val captionPosition get() = (playbackMs - studio.optLong("offset")).coerceAtLeast(0L)
-    private var lastPriority = 0L
-    private var priorityRevision = 0L
+    val captionPosition get() = playback.captionPosition(studio.optLong("offset"))
 
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
         if (mediaId != id) return
-        playbackDuration = duration
-        val now = android.os.SystemClock.elapsedRealtime()
-        val seek = isCaptionSeek(playbackMs, ms, now - (lastSample ?: now))
-        lastSample = now
-        playbackMs = ms.coerceAtLeast(0L)
+        val seek = playback.sample(ms, duration, android.os.SystemClock.elapsedRealtime())
         val position = captionPosition
         if (seek) onWindowSeek?.invoke(position)
-        if (mediaId != translationMedia || translationSession.isEmpty()) return
-        if (!seek && position >= lastPriority && position - lastPriority < 250) return
-        lastPriority = position
-        val session = translationSession
-        val revision = ++priorityRevision
+        if (mediaId != translationMedia) return
+        val priority = playback.priority(position, seek) ?: return
         launch {
-            request("translationPosition", "session" to session, "position" to position, "revision" to revision)
+            request("translationPosition", "session" to priority.session,
+                "position" to position, "revision" to priority.revision)
         }
     }
     var listening by mutableStateOf(false)
@@ -248,9 +226,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun prepareTranslation(mediaId: String, session: String = UUID.randomUUID().toString()): Pair<String, Long> {
         translationMedia = mediaId
-        translationSession = session
-        lastPriority = if (mediaId == id) (playbackMs - studio.optLong("offset")).coerceAtLeast(0L) else 0L
-        return translationSession to lastPriority
+        return playback.follow(session, if (mediaId == id) captionPosition else 0L)
     }
 
     fun launch(work: suspend () -> Unit) =
@@ -301,15 +277,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         cloud.cancel()
         val item = prepareStream(source)
         playbackCaptions.select(item.isEpisode && selected?.collectionId == item.collectionId)
-        recorded = false
-        lastSample = null
-        playbackMs = item.optLong("position")
-        playbackDuration = item.optLong("duration")
-        sourceTracks = emptyList()
-        pictureCues = emptyList()
+        playback.select(item.optLong("position"), item.optLong("duration"))
         previousWebRun = null
         selected = item
-        subtitleView = SubtitleSnapshot()
+        subtitles.reset()
         studioAction("studio")
     }
 
@@ -321,114 +292,20 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         streamCache = null
         cloud.cancel()
         releasePlaybackDownload()
-        studioRevision++
-        studioUpdating = false
         playbackCaptions.clearOffer()
         if (listening || following) cancel()
         openingCover = null
         selected = null
-        sourceTracks = emptyList()
-        pictureCues = emptyList()
-        subtitleView = SubtitleSnapshot()
+        subtitles.reset()
         launch { reload() }
     }
 
-    fun chooseTrack(track: RowData) {
-        val item = selected ?: return
-        if (!canEditStudio) return
-        studioUpdating = true
-        launch {
-            var refresh = false
-            try {
-                val ok = withTimeout(30000) { useTrack(item, track, true) }
-                if (item !== selected) return@launch
-                if (!ok) note = message(R.string.track_unavailable)
-                else if (track.optInt("picture") == 0) {
-                    pictureCues = emptyList()
-                    refresh = true
-                }
-            } catch (e: Exception) {
-                if (item === selected) note = message(R.string.track_unavailable)
-            } finally { if (item === selected) studioUpdating = false }
-            if (refresh) {
-                playbackCaptions.sourceReady(true)
-                studioAction("studio")
-            }
-        }
-    }
+    fun chooseTrack(track: RowData) = subtitles.chooseTrack(this, track)
 
-    fun studioAction(op: String, vararg args: Pair<String, Any>) {
-        val initial = op == "studio" && args.isEmpty()
-        if (!initial && !canEditStudio) {
-            note = message(R.string.wait_for_the_current_task_to_finish)
-            return
-        }
-        val mediaId = id
-        val revision = ++studioRevision
-        val selection = if (op == "studio") emptyArray() else studio.editSelection()
-        studioUpdating = true
-        launch {
-            try {
-                if (initial && !studio.has("rows")) {
-                    val item = selected ?: return@launch
-                    try {
-                        withTimeoutOrNull(18000) {
-                            val tracks = discoverTracks(item)
-                            if (revision != studioRevision) return@withTimeoutOrNull
-                            sourceTracks = tracks
-                            if (item.optInt("tracks") == 0) {
-                                for (track in tracks.take(8)) {
-                                    if (track.optInt("forced") == 1 || track.optInt("picture") == 1) continue
-                                    try {
-                                        if (useTrack(item, track, false)) break
-                                    } catch (e: CancellationException) { throw e }
-                                    catch (_: Exception) { /* Try the next eligible track. */ }
-                                }
-                            }
-                        }
-                    } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { /* Keep manual transcription available. */ }
-                    if (revision != studioRevision) return@launch
-                }
-                val updated = subtitleView.read(core, op, "id" to mediaId, "target" to target, *selection, *args)
-                if (id != mediaId || revision != studioRevision) return@launch
-                if (op in setOf("clearTranslation", "clearCueTranslation", "deleteTranslation", "deleteRun"))
-                    cloud.pause(studio.s("run"), null)
-                subtitleView = updated
-                if (!initial) pictureCues = emptyList()
-                if (!initial) playbackCaptions.stop()
-                if (op == "import") {
-                    playbackCaptions.sourceReady(autoTranslateCurrent)
-                }
-            } finally {
-                if (revision == studioRevision) studioUpdating = false
-            }
-            if (op == "import") followPlayback(mediaId, false)
-        }
-    }
+    fun studioAction(op: String, vararg args: Pair<String, Any>) = subtitles.update(this, core, op, *args)
 
-    /** A completed window or final read supersedes any older status poll. */
-    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? {
-        if (mediaId != id || mediaId.isEmpty() || studioUpdating || (!confirmed && activeRead != null)) return null
-        val revision = studioRevision
-        val read = Any()
-        activeRead = read
-        try {
-            val updated = snapshotLock.withLock {
-                if (read !== activeRead || revision != studioRevision || id != mediaId) return null
-                subtitleView.read(core, "studio", "id" to mediaId, "target" to target)
-            }
-            currentCoroutineContext().ensureActive()
-            if (read !== activeRead || revision != studioRevision || id != mediaId) return null
-            if (updated !== subtitleView) {
-                subtitleView = updated
-                if (!confirmed) captions.onTimeline?.invoke(updated.view)
-            }
-            return updated.view
-        } finally {
-            if (activeRead === read) activeRead = null
-        }
-    }
+    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? =
+        subtitles.refresh(this, core, mediaId, confirmed)
 
     fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
         runLibraryTask(kind, label, translating, { inferring }, work)
@@ -440,7 +317,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun finishCaptions() {
         inferring = false
-        translationSession = ""
+        playback.stopFollowing()
         translationMedia = ""
         captions.reset()
         generating = false
