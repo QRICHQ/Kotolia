@@ -76,7 +76,7 @@ extension LibraryStore {
             "id": key, "model": model, "run": run, "style": style, "seed": selectedVersion,
             "translation": selectedVersion,
             "translationBackend": backend.rawValue,
-            "target": UserDefaults.standard.string(forKey: "target") ?? "zh-CN",
+            "target": self.translationTarget,
           ].merging(options) { _, value in value })
         if key == self.id && result.n("unchanged") == 1 {
           self.note = AppLanguage.text("Translation unchanged")

@@ -6,6 +6,16 @@ struct SubtitlePreferences {
 
   init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
 
+  var language: String { defaults.string(forKey: "language") ?? "auto" }
+  var target: String { defaults.string(forKey: "target") ?? "zh-CN" }
+  var style: String { defaults.string(forKey: "style") ?? "natural" }
+
+  func prompt(fallback: String) -> String {
+    guard defaults.bool(forKey: "promptEnabled") else { return "" }
+    return (defaults.string(forKey: "translationPrompt") ?? fallback)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
   var autoTranslate: Bool {
     (defaults.object(forKey: "autoTranslate") == nil || defaults.bool(forKey: "autoTranslate"))
       && defaults.string(forKey: "subtitleMode") != "original"
@@ -97,7 +107,9 @@ extension Dictionary where Key == String, Value == Any {
 }
 
 extension LibraryStore {
-  var translationContext: Int { SubtitlePreferences().contextLines }
+  var translationContext: Int { preferences.contextLines }
+  var translationTarget: String { preferences.target }
+  var translationPrompt: String { preferences.prompt(fallback: state.s("faithfulPrompt")) }
   func modelID(_ category: String) -> String {
     let keys = [
       "asr": "offlineAsrId", "translation": "offlineTranslationId", "vad": "defaultVadId",

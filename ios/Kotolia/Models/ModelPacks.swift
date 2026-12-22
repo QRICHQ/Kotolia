@@ -9,8 +9,8 @@ struct PackDownload: Codable {
   var automatic: Bool?
   var fraction: Double { min(1, Double(bytes) / Double(max(1, total))) }
   static let key = "pausedModelPack"
-  static func restored() -> Self? {
-    guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+  static func restored(_ defaults: UserDefaults = .standard) -> Self? {
+    guard let data = defaults.data(forKey: key) else { return nil }
     return try? JSONDecoder().decode(Self.self, from: data)
   }
 }
@@ -102,39 +102,14 @@ extension LibraryStore {
 
   func useSetup(_ setup: ModelSetup, automatic: Bool = false, ready: @escaping () -> Void = {}) {
     guard !hasActiveTask else { return }
-    let remaining = setup.resources.downloadBytes
-    let previous = packDownload?.id == setup.id ? packDownload : nil
-    let suspended = previous == nil ? packDownload : nil
-    let total = max(remaining, previous?.total ?? 0)
-    let base = total - remaining
-    let prefs = UserDefaults.standard
-    var checkpoint = PackDownload(id: setup.id, total: total,
-                                  bytes: max(base, previous?.bytes ?? 0), paused: true)
-    checkpoint.automatic = automatic
-    if total > 0 { prefs.set(try? JSONEncoder().encode(checkpoint), forKey: PackDownload.key) }
-    checkpoint.paused = false
-    packDownload = checkpoint
+    let base = modelManager.begin(setup.id, remaining: setup.resources.downloadBytes, automatic: automatic)
     perform(.models, AppLanguage.text("Preparing download…")) {
       var applied = false
-      defer {
-        if applied {
-          self.packDownload = suspended
-          if let suspended {
-            prefs.set(try? JSONEncoder().encode(suspended), forKey: PackDownload.key)
-          } else {
-            prefs.removeObject(forKey: PackDownload.key)
-          }
-        } else if var paused = self.packDownload {
-          paused.paused = true
-          paused.verifying = false
-          self.packDownload = paused
-          prefs.set(try? JSONEncoder().encode(paused), forKey: PackDownload.key)
-        }
-      }
+      defer { self.modelManager.finish(applied: applied) }
       var offset = base
       for model in setup.resources.missing {
         try Task.checkCancellation()
-        self.packDownload?.verifying = false
+        self.modelManager.verifying(false)
         try await self.install(model, packOffset: offset)
         offset += model.n("size")
       }
@@ -158,9 +133,6 @@ extension LibraryStore {
   }
 
   func discardPausedSetup() {
-    guard packDownload?.paused == true else { return }
-    packDownload = nil
-    UserDefaults.standard.removeObject(forKey: "splitOverlapPending")
-    UserDefaults.standard.removeObject(forKey: PackDownload.key)
+    modelManager.discardPaused()
   }
 }

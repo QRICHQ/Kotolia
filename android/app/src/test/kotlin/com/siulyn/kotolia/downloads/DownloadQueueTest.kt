@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.downloads
 
+import com.siulyn.kotolia.MemorySettings
 import kotlinx.coroutines.Job
 import org.junit.Assert.*
 import org.junit.Test
@@ -43,5 +44,42 @@ class DownloadQueueTest {
         assertTrue(queue.remove(item))
         assertFalse(queue.remove(item))
         assertTrue(queue.transfers.isEmpty())
+    }
+
+    @Test fun closingPlaybackCancelsOnlyTheDisposablePreview() {
+        val downloads = DownloadManager(MemorySettings().prefs)
+        fun preview(key: String) = PlaybackDownload("https://example.org/$key.mp4", key, 0, key).apply {
+            onDemand = true
+            worker = Job()
+        }
+        val saved = preview("saved")
+        downloads.preview = saved
+        downloads.promote(saved)
+        downloads.discardPreview()
+        assertFalse(saved.streaming)
+        assertFalse(saved.worker!!.isCancelled)
+        val temporary = preview("temporary")
+        downloads.preview = temporary
+        downloads.discardPreview()
+        assertTrue(temporary.worker!!.isCancelled)
+        assertNull(downloads.preview)
+        assertEquals(listOf(saved), downloads.queue.transfers)
+        saved.worker!!.cancel()
+    }
+
+    @Test fun downloadLimitsClampLegacyValuesWithoutResettingOtherOptions() {
+        val settings = MemorySettings()
+        settings.data["videoLimit"] = 20
+        settings.data["segmentLimit"] = 0
+        settings.data["globalRequestLimit"] = 30
+        val downloads = DownloadManager(settings.prefs)
+        assertEquals(6, downloads.videoLimit)
+        assertEquals(1, downloads.segmentLimit)
+        assertEquals(VideoRequests.DEFAULT, downloads.requestLimit)
+        downloads.changeSegmentLimit(12)
+        downloads.changeVideoLimit(2)
+        assertEquals(12, settings.data["segmentLimit"])
+        assertEquals(2, settings.data["videoLimit"])
+        assertEquals(30, settings.data["globalRequestLimit"])
     }
 }

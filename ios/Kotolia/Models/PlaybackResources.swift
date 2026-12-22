@@ -27,8 +27,12 @@ extension SubtitleResources {
 }
 
 extension LibraryStore {
+  func forgetPlaybackPreparation() {
+    if modelManager.preparation != nil { modelManager.preparation = nil }
+  }
+
   var playbackDownload: PackDownload? {
-    guard let pending = playbackPreparation, pending.matches(media: id, studio: studio),
+    guard let pending = modelManager.preparation, pending.matches(media: id, studio: studio),
           let download = packDownload, download.id == pending.plan else { return nil }
     return download
   }
@@ -49,27 +53,27 @@ extension LibraryStore {
   func preparePlaybackResources(_ missing: [Record], automatic: Bool,
                                 start: @escaping @MainActor (LibraryStore) -> Void) {
     guard !hasActiveTask, !id.isEmpty, let plan = preparationPlan(missing) else { return }
-    playbackPreparation = PlaybackPreparation(
+    modelManager.preparation = PlaybackPreparation(
       media: id, run: studio.s("run"), translation: studio.s("translation"),
       plan: plan.id, automatic: automatic, start: start)
     resumePlaybackResources()
   }
 
   func resumePlaybackResources() {
-    guard !hasActiveTask, let pending = playbackPreparation,
+    guard !hasActiveTask, let pending = modelManager.preparation,
           pending.matches(media: id, studio: studio),
           let plan = setup(pending.plan) else { return }
     let token = pending.token
     useSetup(plan, automatic: pending.automatic) { [weak self] in
-      if self?.playbackPreparation?.token == token {
-        self?.playbackPreparation?.verified = true
+      if self?.modelManager.preparation?.token == token {
+        self?.modelManager.preparation?.verified = true
       }
     }
   }
 
   func startPreparedPlayback() {
-    guard let pending = playbackPreparation, pending.verified else { return }
-    playbackPreparation = nil
+    guard let pending = modelManager.preparation, pending.verified else { return }
+    forgetPlaybackPreparation()
     guard pending.matches(media: id, studio: studio) else { return }
     guard setup(pending.plan)?.resources.missing.isEmpty == true else {
       note = AppLanguage.text("Check installed models and try again.")

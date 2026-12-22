@@ -31,6 +31,26 @@ final class OfflineResourcesTests: XCTestCase {
     try test(SubtitlePreferences(defaults))
   }
 
+  func testLanguageAndTranslationSettingsKeepTheirOwnDefaultsAndEmptyValues() throws {
+    try withPreferences { prefs in
+      XCTAssertEqual(prefs.target, "zh-CN")
+      XCTAssertEqual(prefs.language, "auto")
+      XCTAssertEqual(prefs.style, "natural")
+      XCTAssertEqual(prefs.prompt(fallback: "default"), "")
+      prefs.defaults.set(true, forKey: "promptEnabled")
+      XCTAssertEqual(prefs.prompt(fallback: " default "), "default")
+      prefs.defaults.set("", forKey: "translationPrompt")
+      prefs.defaults.set("ja", forKey: "target")
+      prefs.defaults.set("en", forKey: "language")
+      prefs.defaults.set("zh-Hans", forKey: "appLanguage")
+      prefs.defaults.set("literal", forKey: "style")
+      XCTAssertEqual(prefs.target, "ja")
+      XCTAssertEqual(prefs.language, "en")
+      XCTAssertEqual(prefs.style, "literal")
+      XCTAssertEqual(prefs.prompt(fallback: "default"), "")
+    }
+  }
+
   func testDailyAndOriginalOnlyDependencies() {
     XCTAssertEqual(SubtitleResources.categories(for: 0, translate: true), ["vad", "asr", "translation"])
     XCTAssertEqual(SubtitleResources.categories(for: 0, translate: false), ["vad", "asr"])

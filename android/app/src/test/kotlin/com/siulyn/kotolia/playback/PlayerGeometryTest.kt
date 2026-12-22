@@ -4,24 +4,19 @@ import org.json.JSONObject
 import com.siulyn.kotolia.subtitles.twoLanguages
 import com.siulyn.kotolia.subtitles.cueText
 import com.siulyn.kotolia.subtitles.CueTimeline
-import android.content.SharedPreferences
+import com.siulyn.kotolia.MemorySettings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.downloads.downloadableExtension
-import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test
 
 class PlayerGeometryTest {
     @Test fun rotationIsTemporaryAndOnlySettingsChooseTheNextFullscreenDirection() {
-        val values = mutableMapOf<String, Any>()
-        val prefs = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
-            when (method.name) {
-                "getBoolean", "getString", "getFloat" -> values[args[0]] ?: args[1]
-                else -> error("Unexpected preference access: " + method.name)
-            }
-        } as SharedPreferences
+        val settings = MemorySettings()
+        val prefs = settings.prefs
+        val values = settings.data
         assertEquals(ScreenDirection.Video, ScreenDirection.saved(prefs))
         values["autoRotateFullscreen"] = false
         assertEquals(ScreenDirection.System, ScreenDirection.saved(prefs))

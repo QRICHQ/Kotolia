@@ -2,8 +2,8 @@ import SwiftUI
 
 @MainActor
 final class LibraryStore: ObservableObject {
-  @Published var packDownload = PackDownload.restored()
-  @Published var playbackPreparation: PlaybackPreparation?
+  @Published var modelManager = ModelManager()
+  var packDownload: PackDownload? { modelManager.download }
   var downloadingPack: Bool { packDownload?.paused == false }
 
   @Published var state: Record = [:]
@@ -57,7 +57,8 @@ final class LibraryStore: ObservableObject {
   }
   var generating: Bool { captionTask.generating }
 
-  var autoTranslate: Bool { SubtitlePreferences().autoTranslate }
+  let preferences = SubtitlePreferences()
+  var autoTranslate: Bool { preferences.autoTranslate }
   var canAutoTranslate: Bool {
     autoTranslate && studio.n("translationPaused") == 0
       && (!cloudEnabled || cloudFailures.count(run: studio.s("run"), target: translationTarget) == 0)
@@ -66,7 +67,7 @@ final class LibraryStore: ObservableObject {
   func beginCaptions(_ bilingual: Bool, follow: Bool, generate: Bool = false) {
     if generate { subtitles.clearPictures() }
     captionTask = CaptionTask(input: .preparing, media: id, generating: generate, following: follow)
-    playbackPreparation = nil
+    forgetPlaybackPreparation()
     autoOffer = []
     playbackCaptions.afterRecognition(translate: !bilingual && autoTranslate, live: webLive)
   }
@@ -126,12 +127,6 @@ final class LibraryStore: ObservableObject {
   var taskRunning: Bool { tasks.busy }
   var media: [Record] { state.list("media") }
   var models: [Record] { state.list("models") }
-  var translationPrompt: String {
-    let prefs = UserDefaults.standard
-    guard prefs.bool(forKey: "promptEnabled") else { return "" }
-    return (prefs.string(forKey: "translationPrompt") ?? state.s("faithfulPrompt"))
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-  }
   var id: String { selected?.identifier ?? "" }
   let manager = FileManager.default
   init() {
@@ -205,7 +200,7 @@ final class LibraryStore: ObservableObject {
     }
     if switching && (listening || following || cloudSession != nil) { cancel() }
     if switching { releasePlaybackDownload() }
-    playbackPreparation = nil
+    forgetPlaybackPreparation()
     if source.s("webCaptionSource").isEmpty { browser?.suspendForPlayer() }
     var item = source
     if let original { item["original"] = original }
@@ -227,7 +222,7 @@ final class LibraryStore: ObservableObject {
     webAudio = nil
     downloads.discardPreview()
     releasePlaybackDownload()
-    playbackPreparation = nil
+    forgetPlaybackPreparation()
     autoOffer = []
     if listening || following || cloudSession != nil { cancel() }
     openingCover = nil

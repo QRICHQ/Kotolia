@@ -99,8 +99,10 @@ private suspend fun LibraryStore.transferFile(
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastReport >= 100 || count == total) {
                             lastReport = now
-                            packDownload = packDownload?.copy(bytes = packOffset + count)
-                            progress = packDownload?.fraction?.toFloat() ?: 0f
+                            withContext(Dispatchers.Main.immediate) {
+                                modelManager.received(packOffset + count)
+                                progress = packDownload?.fraction?.toFloat() ?: 0f
+                            }
                         }
                     } else if (video == null) {
                         if (total > 0) progress = count.toFloat() / total

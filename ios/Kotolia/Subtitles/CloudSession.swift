@@ -266,7 +266,6 @@ final class CloudSession {
 }
 
 extension LibraryStore {
-  var translationTarget: String { UserDefaults.standard.string(forKey: "target") ?? "zh-CN" }
   var cloudRetryCount: Int {
     cloudEnabled ? cloudFailures.visibleCount(studio: studio, target: translationTarget) : 0
   }

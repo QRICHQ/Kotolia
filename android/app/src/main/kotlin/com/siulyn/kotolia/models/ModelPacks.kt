@@ -37,16 +37,13 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
     checkForUser(plan.available) { message(R.string.requires_64_bit) }
     val setup = plan.key
     val remaining = plan.remaining
-    val previous = packDownload?.takeIf { it.id == setup }
-    val total = maxOf(remaining, previous?.total ?: 0L)
-    val base = total - remaining
-    packDownload = PackDownload(setup, total, maxOf(base, previous?.bytes ?: 0L))
+    val base = modelManager.begin(setup, remaining)
     prefs.edit { remove("pausedPack") }
     try {
         var offset = base
         for (model in plan.members.missing) {
             currentCoroutineContext().ensureActive()
-            packDownload = packDownload?.copy(verifying = false)
+            modelManager.verifying(false)
             install(model, offset)
             offset += model.optLong("size")
         }
@@ -63,16 +60,9 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
                 cloud.disable()
         }
         finishSplitOverlap(plan.members)
-        packDownload = null
+        modelManager.clear()
     } finally {
-        packDownload?.let { pending ->
-            packDownload = pending.copy(paused = true, verifying = false)
-            prefs.edit {
-                putString("pausedPack", setup)
-                putLong("packTotal", total)
-                putLong("packBytes", pending.bytes)
-            }
-        }
+        modelManager.pause()?.let { prefs.saveModelCheckpoint(it) }
     }
 }
 
@@ -86,14 +76,14 @@ internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) 
         val size = artifact.getLong("transferSizeBytes")
         offset = start?.plus(size)
         if (file.length() == size) {
-            if (offset != null) packDownload = packDownload?.copy(bytes = offset)
+            if (offset != null) modelManager.received(offset)
             continue
         }
         val mirrors = artifact.list("mirrors")
         for ((index, mirror) in mirrors.withIndex()) {
             try {
                 transfer(mirror.s("url"), file, size, packOffset = start)
-                if (offset != null) packDownload = packDownload?.copy(bytes = offset)
+                if (offset != null) modelManager.received(offset)
                 break
             } catch (e: CancellationException) {
                 throw e
@@ -104,7 +94,7 @@ internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) 
         }
     }
     currentCoroutineContext().ensureActive()
-    if (packOffset != null) packDownload = packDownload?.copy(verifying = true)
+    if (packOffset != null) modelManager.verifying(true)
     taskLabel = message(R.string.verifying_model)
     try {
         request("install", "id" to m.s("id"))

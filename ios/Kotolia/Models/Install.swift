@@ -12,14 +12,14 @@ extension LibraryStore {
       let start = offset
       offset = start.map { $0 + size }
       if (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) == size {
-        if let offset { packDownload?.bytes = offset }
+        if let offset { modelManager.finishArtifact(offset) }
         continue
       }
       let mirrors = artifact.list("mirrors")
       for (i, mirror) in mirrors.enumerated() {
         do {
           try await transfer(webURL(mirror.s("url")), to: file, expected: size, packOffset: start)
-          if let offset { packDownload?.bytes = offset }
+          if let offset { modelManager.finishArtifact(offset) }
           break
         } catch {
           if Task.isCancelled || i == mirrors.count - 1 { throw error }
@@ -29,7 +29,7 @@ extension LibraryStore {
       }
     }
     try Task.checkCancellation()
-    if packOffset != nil { packDownload?.verifying = true }
+    if packOffset != nil { modelManager.verifying(true) }
     taskLabel = AppLanguage.text("Verifying model…")
     do { _ = try await Core.call("install", ["id": model.identifier]) } catch {
       if let failure = error as? CoreFailure, failure.code == "model_verification_failed" {

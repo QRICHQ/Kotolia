@@ -21,7 +21,7 @@ internal fun LibraryStore.reconcileModels() {
         }
         val pending = packDownload
         if (pending != null && pending.paused && modelPlan(pending.id) == null) {
-            packDownload = null
+            modelManager.clear()
             remove(SPLIT_PENDING)
             remove("pausedPack")
             remove("packTotal")
@@ -94,7 +94,7 @@ internal fun LibraryStore.requirements(translate: Boolean, people: Boolean, sepa
 }
 
 internal val LibraryStore.translationContext: Int
-    get() = prefs.getString("contextLines", null)?.toIntOrNull()?.coerceIn(0, 20) ?: 10
+    get() = preferences.contextLines
 
 /** Migrate the active provider once. Never silently send a formerly local-only prompt. */
 internal fun LibraryStore.shareTranslationSettings() {

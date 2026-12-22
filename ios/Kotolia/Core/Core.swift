@@ -55,7 +55,7 @@ enum Core {
   private static func response(_ op: String, _ args: Record, original: OriginalVideo?) async throws -> Data {
     var args = args
     if ["studio", "import", "save"].contains(op), args["target"] == nil {
-      args["target"] = UserDefaults.standard.string(forKey: "target") ?? "zh-CN"
+      args["target"] = SubtitlePreferences().target
     }
     if op == "translate" || op == "listen" || op == "watch" {
       args["idleMinutes"] = UserDefaults.standard.object(forKey: TranslationBackend.idleKey) as? Int ?? 10

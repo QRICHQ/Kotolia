@@ -49,8 +49,8 @@ extension LibraryStore {
         phase: "recognize", coverage: plan.windows.isEmpty ? nil : plan.coverage(recognized),
         streaming: true, before: prior.isEmpty && cue == nil ? studio.s("run") : "")
       let language = inputLanguage ?? (priorLanguage.isEmpty
-        ? UserDefaults.standard.string(forKey: "language") ?? "auto" : priorLanguage)
-      let style = requestedStyle ?? UserDefaults.standard.string(forKey: "style") ?? "natural"
+        ? preferences.language : priorLanguage)
+      let style = requestedStyle ?? preferences.style
       if cloud && cloudEnabled && cue == nil {
         cloudSession = CloudSession(store: self, style: style, watch: true, automatic: automatic || inputLanguage != nil)
       }

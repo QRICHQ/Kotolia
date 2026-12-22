@@ -4,7 +4,6 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.siulyn.kotolia.R
@@ -26,11 +25,11 @@ import com.siulyn.kotolia.downloads.releasePlaybackDownload
 import com.siulyn.kotolia.library.reconcileSeriesArtwork
 import com.siulyn.kotolia.library.collectionId
 import com.siulyn.kotolia.library.isEpisode
-import com.siulyn.kotolia.models.PackDownload
+import com.siulyn.kotolia.models.ModelManager
+import com.siulyn.kotolia.models.pausedModelPack
 import com.siulyn.kotolia.models.reconcileModels
 import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
-import com.siulyn.kotolia.shared.parsePlaybackSpeed
 import com.siulyn.kotolia.playback.PlaybackClock
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
 import com.siulyn.kotolia.subtitles.CaptionTask
@@ -47,10 +46,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     fun coreLabel(raw: String) = localizedCoreMessage(raw, ::message)
     val root = app.filesDir
     val prefs = app.getSharedPreferences("options", 0)
+    val preferences = AppPreferences(prefs)
     val cloud = CloudService(app.getSharedPreferences("translation_service", 0), cloudTransport(app.packageName))
-    var packDownload by mutableStateOf(prefs.getString("pausedPack", null)?.let {
-        PackDownload(it, prefs.getLong("packTotal", 0), prefs.getLong("packBytes", 0), paused = true)
-    })
+    val modelManager = ModelManager(prefs.pausedModelPack())
+    val packDownload get() = modelManager.download
     val downloadingPack get() = packDownload?.paused == false
     val translationDevices = TranslationBackend.options(app)
     val translationBackend: String
@@ -91,7 +90,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val canEditStudio get() = !studioUpdating && !taskRunning && studio.has("rows")
     val playbackCaptions = PlaybackCaptions()
     val autoOffer get() = playbackCaptions.offer
-    val holdSpeed get() = prefs.getString("holdSpeed", null)?.let(::parsePlaybackSpeed) ?: 3f
+    val holdSpeed get() = preferences.holdSpeed
     val playableMedia get() = media + state.list("streams")
     val playbackHistory get() = playableMedia.filter { it.optLong("playedOrder") > 0 }
         .sortedByDescending { it.optLong("playedOrder") }
@@ -102,7 +101,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
     val generating get() = captionTask.generating
 
-    val autoTranslate get() = prefs.getBoolean("autoTranslate", true)
+    val autoTranslate get() = preferences.autoTranslate
     private val following get() = captionTask.following
 
     fun followPlayback(mediaId: String, playing: Boolean) = playbackCaptions.follow(this, mediaId, playing)
@@ -140,13 +139,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
     val listening get() = captionTask.listening
     var progress: Float by tasks::progress
-    // Migrate the original display labels once. New preferences never depend on the UI language.
-    var appearance by mutableStateOf(when (val saved = prefs.getString("theme", "system")) {
-        message(R.string.legacy_dark) -> "dark"
-        message(R.string.legacy_light) -> "light"
-        "dark", "light" -> saved
-        else -> "system"
-    }.also { if (it != prefs.getString("theme", "system")) prefs.edit().putString("theme", it).apply() })
+    var appearance by mutableStateOf(preferences.appearance(message(R.string.legacy_dark), message(R.string.legacy_light)))
     var tab by mutableIntStateOf(1)
     var libraryFolder by mutableStateOf("all")
     internal val remote = com.siulyn.kotolia.library.RemoteShelves(this)
@@ -155,16 +148,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     internal var checkedSeriesArtwork = false
     var coverRevision by mutableIntStateOf(0)
     val tabs = com.siulyn.kotolia.browser.BrowserTabs(prefs)
-    val target
-        get() = prefs.getString("target", "zh-CN")!!
-
-    val translationPrompt: String
-        get() = if (prefs.getBoolean("promptEnabled", false))
-            prefs.getString("translationPrompt", state.s("faithfulPrompt")).orEmpty().trim()
-        else ""
-
-    val language
-        get() = prefs.getString("language", "auto")!!
+    val target get() = preferences.target
+    val translationPrompt get() = preferences.prompt(state.s("faithfulPrompt"))
+    val language get() = preferences.language
 
     val models
         get() = state.list("models")
@@ -177,7 +163,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     private val core = CoreClient(
         app, { key -> media.firstOrNull { it.s("id") == key }?.s("reference").orEmpty() },
-        ::message,
+        ::message, { target },
     )
 
     init {

@@ -65,7 +65,7 @@ extension LibraryStore {
   }
   func update(_ op: String, _ args: Record = [:], trackChanged: Bool = false) {
     if op != "studio" || !args.isEmpty {
-      playbackPreparation = nil
+      forgetPlaybackPreparation()
       if cloudSession != nil || (op == "studio" && following) { cancel() }
     }
     let key = id
@@ -73,7 +73,7 @@ extension LibraryStore {
     subtitles.choosingTrack = false
     var request = args
     request["id"] = key
-    request["target"] = UserDefaults.standard.string(forKey: "target") ?? "zh-CN"
+    request["target"] = translationTarget
     if op != "studio" && op != "import" {
       let selection = SubtitleVersion(studio)
       request["run"] = request["run"] ?? selection.run

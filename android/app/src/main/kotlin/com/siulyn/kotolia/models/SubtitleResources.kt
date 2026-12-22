@@ -33,14 +33,13 @@ internal val LibraryStore.supportsTranslation: Boolean
     get() = cloud.enabled || supportsLocalTranslation
 
 internal val LibraryStore.translateOnOpen: Boolean
-    get() = autoTranslate && prefs.getString("subtitleMode", "bilingual") != "original" &&
-        supportsTranslation
+    get() = preferences.translateOnOpen && supportsTranslation
 
 internal val LibraryStore.autoTranslateCurrent: Boolean
     get() = translateOnOpen && !studio.optBoolean("translationPaused") && cloud.paused(studio, target) == null
 
 internal val LibraryStore.preferredStyle: String
-    get() = prefs.getString("style", null)?.takeIf { it in setOf("natural", "literal", "compact") } ?: "natural"
+    get() = preferences.style
 
 internal fun LibraryStore.automaticResources(watch: Boolean) =
     SubtitleResources(watch, !cloud.enabled && autoTranslateCurrent, overlapMode(captionSplit(watch), watch && playbackDuration > 0))
