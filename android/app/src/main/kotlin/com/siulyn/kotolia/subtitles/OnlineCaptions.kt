@@ -39,7 +39,7 @@ internal fun LibraryStore.listen(
     perform(LibraryTask.Watch, message(R.string.preparing_subtitles), translating = localTranslation) {
         installMissingModels(missing)
         if (id != mediaId) return@perform
-        val source = CaptionSource(this, media, local, position, capture)
+        val source = CaptionSource(PlaybackInput(this), media, local, position, capture)
         try {
             source.prepare(resumeRun)
             if (id != mediaId || (automatic && !source.supportsAutomatic)) return@perform

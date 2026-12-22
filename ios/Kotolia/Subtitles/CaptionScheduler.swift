@@ -31,8 +31,9 @@ final class CaptionScheduler {
                   deferPast: result.defer_past != 0, nextEnd: Int(result.next_end))
   }
 
-  func commit(_ choice: Choice, _ result: WindowResult) {
+  @discardableResult
+  func commit(_ choice: Choice, _ result: WindowResult) -> Int32 {
     let completed = result.completed.map { Int64($0) }
-    kt_schedule_commit(handle, choice.index, result.deferred ? 1 : 0, completed, Int32(completed.count))
+    return kt_schedule_commit(handle, choice.index, result.deferred ? 1 : 0, completed, Int32(completed.count))
   }
 }

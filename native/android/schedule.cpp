@@ -40,10 +40,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_siulyn_kotolia_AudioCore_pickWindow(
     env->SetLongArrayRegion(result, 0, 3, values);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_siulyn_kotolia_AudioCore_commitWindow(
+extern "C" JNIEXPORT jint JNICALL Java_com_siulyn_kotolia_AudioCore_commitWindow(
     JNIEnv *env, jobject, jlong handle, jint index, jboolean deferred, jlongArray anchors) {
     const auto length = env->GetArrayLength(anchors);
     auto values = length ? times(env, anchors, length) : nullptr;
-    if (length && !values) return;
-    kt_schedule_commit(reinterpret_cast<kt_schedule *>(handle), index, deferred, values.get(), length);
+    if (length && !values) return 0;
+    return kt_schedule_commit(reinterpret_cast<kt_schedule *>(handle), index, deferred, values.get(), length);
 }

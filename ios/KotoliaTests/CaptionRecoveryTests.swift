@@ -2,6 +2,38 @@ import XCTest
 @testable import Kotolia
 
 final class CaptionRecoveryTests: XCTestCase {
+  @MainActor func testCacheHitDuringStatusReadNeverStartsAProducer() async throws {
+    var done = false, reads = 0
+    let open = try await awaitCaptionStream("current", finished: { done }, interrupted: { false }, status: {
+      reads += 1
+      done = true
+      return "current"
+    }, sleep: { XCTFail("Unexpected wait") })
+    XCTAssertFalse(open)
+    XCTAssertEqual(reads, 1)
+    let cached = try await awaitCaptionStream("current", finished: { true }, interrupted: { false }, status: {
+      XCTFail("Unexpected status read")
+      return "current"
+    })
+    XCTAssertFalse(cached)
+  }
+
+  @MainActor func testOnlyCurrentSessionOpensAndSeekWinsDuringStatusRead() async throws {
+    var waits = 0
+    let open = try await awaitCaptionStream("current", finished: { false }, interrupted: { false },
+      status: { waits == 0 ? "old" : "current" }, sleep: { waits += 1 })
+    XCTAssertTrue(open)
+    XCTAssertEqual(waits, 1)
+    var interrupted = false
+    do {
+      _ = try await awaitCaptionStream("current", finished: { false }, interrupted: { interrupted }, status: {
+        interrupted = true
+        return "current"
+      })
+      XCTFail("The seek should cancel the producer")
+    } catch is CancellationError {}
+  }
+
   @MainActor func testBackoffBoundAndStopDuringRetry() async throws {
     var waits = [Int]()
     let value = try await retryCaption(changed: { false }, sleep: { waits.append($0) }) { attempt in

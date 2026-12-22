@@ -15,7 +15,7 @@ final class CaptionSource {
   }
 
   private static let rangeFormats = ["mp4", "m4v", "mov", "webm", "mkv"]
-  private let store: LibraryStore
+  private let access: any CaptionInput
   private let media: CaptionMedia
   private let local: Bool
   private let capture: WebCapture?
@@ -30,15 +30,15 @@ final class CaptionSource {
   private var duration = 0
   private var validator = ""
   private var activeWindows = [Int: Record]()
-  var changed: Bool { endpoint != store.selected?.s("preview") }
+  var changed: Bool { endpoint != access.captionEndpoint }
 
-  init(store: LibraryStore, media: CaptionMedia, local: Bool, position: Int, capture: WebCapture?) throws {
-    self.store = store
+  init(access: any CaptionInput, media: CaptionMedia, local: Bool, position: Int, capture: WebCapture?) throws {
+    self.access = access
     self.media = media
     self.local = local
     self.position = position
     self.capture = capture
-    endpoint = store.selected?.s("preview") ?? ""
+    endpoint = access.captionEndpoint ?? ""
     base = try Self.audioURL(media, local: local, endpoint: endpoint)
   }
 
@@ -52,7 +52,7 @@ final class CaptionSource {
   private func playlist() async throws -> Record {
     for _ in 0..<4 {
       let file = Core.root.appending(path: "incoming/" + session + ".m3u8")
-      base = try await store.transfer(base, to: file, limit: 8 * 1024 * 1024)
+      base = try await access.readCaptionPlaylist(base, to: file)
       let text = try await Task.detached { try String(contentsOf: file, encoding: .utf8) }.value
       let plan = try await Core.call("playlist", [
         "content": text, "online": true, "windows": true, "after": after, "position": position,
@@ -89,16 +89,16 @@ final class CaptionSource {
   }
 
   func prepare(_ resumeRun: String) async throws -> Prepared {
-    if !store.webLive { try await yieldToPlayer() }
+    if !access.webLive { try await yieldToPlayer() }
     if let capture { ext = try await capture.start() }
     else { ext = base.pathExtension.lowercased() }
-    duration = store.playbackDuration
+    duration = access.playbackDuration
     let first: Record?
     if capture != nil { first = nil }
     else if local { first = try await localPlan(resumeRun) }
     else {
       first = try await retryCaption(changed: { changed }) { _ in
-        endpoint = store.selected?.s("preview") ?? ""
+        endpoint = access.captionEndpoint ?? ""
         return try await onlinePlan(endpoint)
       }
     }
@@ -119,11 +119,11 @@ final class CaptionSource {
   }
 
   func yieldToPlayer() async throws {
-    if !local && endpoint.isEmpty { try await store.playbackTraffic.yieldToPlayer() }
+    if !local && endpoint.isEmpty { try await access.yieldCaptionTraffic() }
   }
 
   func reconnect(_ plan: CaptionPlan) async throws {
-    guard !local, let current = store.selected?.s("preview"), current != endpoint else { return }
+    guard !local, let current = access.captionEndpoint, current != endpoint else { return }
     guard let input = try await onlinePlan(current), let updated = CaptionPlan(input), plan.matches(updated) else {
       throw Problem(AppLanguage.text("The video changed. Download it again."))
     }
@@ -144,7 +144,7 @@ final class CaptionSource {
     }
     if prepared.plan.length > 0 {
       try await feedRanges(base, token, length: prepared.plan.length, validator: validator,
-                           store: store, client: client, preview: !endpoint.isEmpty)
+                           access: access, client: client, preview: !endpoint.isEmpty)
       return
     }
     if let capture { try await capture.audio(token) }
@@ -162,7 +162,7 @@ final class CaptionSource {
       try Task.checkCancellation()
       for part in plan.list("parts") {
         let address = try webURL(part.s("url"), relativeTo: base)
-        let cached = live || !endpoint.isEmpty ? nil : store.cachedPart(address, source: media.url)
+        let cached = live || !endpoint.isEmpty ? nil : access.cachedPart(address, source: media.url)
         if !live && cached == nil { try await yieldToPlayer() }
         let encrypted = !part.s("key").isEmpty
         if encrypted {
@@ -181,7 +181,7 @@ final class CaptionSource {
 
   func close() {
     capture?.end()
-    store.cleanDownload(session)
+    access.cleanDownload(session)
   }
 }
 

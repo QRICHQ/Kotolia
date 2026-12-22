@@ -66,12 +66,13 @@ kt_window_choice kt_schedule_pick(kt_schedule *schedule, int64_t position, int i
             later && next->start == current->end ? next->end : 0};
 }
 
-void kt_schedule_commit(kt_schedule *schedule, int32_t index, int deferred,
+int32_t kt_schedule_commit(kt_schedule *schedule, int32_t index, int deferred,
                         const int64_t *completed_anchors, int32_t completed_count) {
-    if (!schedule || index < 0 || static_cast<size_t>(index) >= schedule->windows.size()) return;
+    if (!schedule) return 0;
     auto &windows = schedule->windows;
+    if (index < 0 || static_cast<size_t>(index) >= windows.size() || windows[index].state != State::pending)
+        return schedule->pending + schedule->deferred;
     auto &current = windows[index];
-    if (current.state != State::pending) return;
     schedule->finish(current);
     if (deferred) {
         current.state = State::deferred;
@@ -84,4 +85,5 @@ void kt_schedule_commit(kt_schedule *schedule, int32_t index, int deferred,
             [](const Window &window, int64_t ms) { return window.start < ms; });
         if (found != windows.end() && found->start == anchor) schedule->finish(*found);
     }
+    return schedule->pending + schedule->deferred;
 }

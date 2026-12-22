@@ -35,13 +35,10 @@ internal class CaptionWorker(
         }
         try {
             if (config.local) return@coroutineScope reader.await()
-            while (store.request("status").s("stream") != token) {
-                if (reader.isCompleted) return@coroutineScope reader.await()
-                if (attempt?.interrupted == true) throw CancellationException("Window interrupted")
-                delay(60)
-            }
-            if (attempt?.interrupted == true) throw CancellationException("Window interrupted")
-            source.feed(input, token, attempt?.connection ?: AtomicReference(null))
+            val open = awaitCaptionStream(token,
+                finished = { reader.isCompleted }, interrupted = { attempt?.interrupted == true },
+                status = { store.request("status").s("stream") })
+            if (open) source.feed(input, token, attempt?.connection ?: AtomicReference(null))
             reader.await()
         } finally {
             if (!reader.isCompleted) withContext(NonCancellable) {
@@ -79,11 +76,12 @@ internal class CaptionWorker(
                         if (attempt.interrupted) throw CancellationException("Window interrupted")
                         process(choice.window.row, attempt, deferPast = choice.deferPast)
                     }
-                    queue.commit(choice, result)
+                    val remaining = queue.commit(choice, result)
                     heard.add(choice.window.start)
                     heard.addAll(result.completed)
                     store.captions.coverage = plan.coverage(heard)
                     publish()
+                    if (remaining == 0) break
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
                     if (!attempt.interrupted) throw error
@@ -96,4 +94,22 @@ internal class CaptionWorker(
             }
         }
     }
+}
+
+/** A cache hit may complete while status is in flight, even if the response still names this session. */
+internal suspend fun awaitCaptionStream(
+    token: String, finished: () -> Boolean, interrupted: () -> Boolean,
+    status: suspend () -> String, sleep: suspend () -> Unit = { delay(60) },
+): Boolean {
+    while (!finished()) {
+        currentCoroutineContext().ensureActive()
+        if (interrupted()) throw CancellationException("Window interrupted")
+        val current = status()
+        currentCoroutineContext().ensureActive()
+        if (finished()) return false
+        if (interrupted()) throw CancellationException("Window interrupted")
+        if (current == token) return true
+        sleep()
+    }
+    return false
 }

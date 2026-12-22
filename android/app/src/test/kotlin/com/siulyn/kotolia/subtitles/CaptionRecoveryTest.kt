@@ -9,6 +9,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptionRecoveryTest {
+    @Test fun cachedReaderSkipsProducerEvenWhenStatusReturnsTheSameToken() = runBlocking {
+        var done = false
+        var requests = 0
+        val open = awaitCaptionStream("current", { done }, { false }, status = {
+            requests++
+            done = true
+            "current"
+        }, sleep = { fail("Cache hit must not wait for a producer") })
+        assertFalse(open)
+        assertEquals(1, requests)
+        assertFalse(awaitCaptionStream("current", { true }, { false }, status = { error("Already done") }))
+    }
+
+    @Test fun onlyTheCurrentSessionOpensAndSeekCancelsAnOutstandingPoll() = runBlocking {
+        var waits = 0
+        assertTrue(awaitCaptionStream("current", { false }, { false },
+            status = { if (waits == 0) "old" else "current" }, sleep = { waits++ }))
+        assertEquals(1, waits)
+        var interrupted = false
+        try {
+            awaitCaptionStream("current", { false }, { interrupted }, status = {
+                interrupted = true
+                "current"
+            })
+            fail("The seek should cancel the producer")
+        } catch (_: CancellationException) { }
+    }
+
     @Test fun networkBackoffHasAnUpperBoundAndStopWins() = runBlocking {
         val slept = mutableListOf<Long>()
         val value = retryCaption(changed = { false }, sleep = { slept.add(it) }) { attempt ->

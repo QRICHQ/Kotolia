@@ -40,22 +40,23 @@ void check_schedule(const std::string &path) {
     check(middle.index == 1 && middle.next_end == 60000 && middle.defer_past, "contiguous");
     check(pick(45000).index == 2 && !pick(45000).defer_past, "right endpoint");
     check(pick(60000).index == 0 && !pick(60000).defer_past, "wrap");
-    kt_schedule_commit(plan.get(), 1, true, nullptr, 0);
+    check(kt_schedule_commit(plan.get(), 1, true, nullptr, 0) == 3, "deferred still pending");
     check(pick(37000).index == 2, "prioritize future before deferred translations");
     check(pick(37000, true).index == 1, "seek restores deferred work");
-    kt_schedule_commit(plan.get(), 1, true, nullptr, 0);
+    check(kt_schedule_commit(plan.get(), 1, true, nullptr, 0) == 3, "deferred still pending");
     kt_schedule_commit(plan.get(), 2, false, nullptr, 0);
     check(pick(47000).index == 0, "wrap to pending work");
     kt_schedule_commit(plan.get(), 0, false, nullptr, 0);
     check(pick(47000).index == 1 && !pick(47000).defer_past, "backfill cannot defer its final window");
-    kt_schedule_commit(plan.get(), 1, false, nullptr, 0);
+    check(kt_schedule_commit(plan.get(), 1, false, nullptr, 0) == 0, "last commit finishes immediately");
     check(pick(0).index == -1, "finished");
 
     plan.reset(kt_schedule_create(pairs.data(), 3));
     const int64_t cached[] = {45000, 0, 45000, 90000};
-    kt_schedule_commit(plan.get(), 0, false, cached, 4);
+    check(kt_schedule_commit(plan.get(), 0, false, cached, 4) == 1, "unique cache hits");
+    check(kt_schedule_commit(plan.get(), 0, false, nullptr, 0) == 1, "duplicate commit");
     check(pick(0).index == 1 && !pick(0).next_end, "cache ids, duplicates, unknown anchors");
-    kt_schedule_commit(plan.get(), 1, false, nullptr, 0);
+    check(kt_schedule_commit(plan.get(), 1, false, nullptr, 0) == 0, "last commit finishes immediately");
     check(pick(0).index == -1, "all cached or finished");
     std::puts("Caption queue seek, interruption, cache, backfill and prefetch passed");
 }

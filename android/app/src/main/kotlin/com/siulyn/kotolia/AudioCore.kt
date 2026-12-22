@@ -20,7 +20,7 @@ internal object AudioCore {
 
     external fun createSchedule(boundaries: LongArray): Long
     external fun pickWindow(handle: Long, position: Long, interrupted: Boolean, result: LongArray)
-    external fun commitWindow(handle: Long, index: Int, deferred: Boolean, completed: LongArray)
+    external fun commitWindow(handle: Long, index: Int, deferred: Boolean, completed: LongArray): Int
     external fun destroySchedule(handle: Long)
 
     private external fun waveform(

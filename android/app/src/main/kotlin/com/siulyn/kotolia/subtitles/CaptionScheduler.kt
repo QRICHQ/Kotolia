@@ -24,9 +24,9 @@ internal class CaptionScheduler(private val windows: List<CaptionWindow>) : Auto
         return Choice(index, windows[index], output[1] != 0L, output[2])
     }
 
-    fun commit(choice: Choice, result: WindowResult) {
+    fun commit(choice: Choice, result: WindowResult): Int {
         check(handle != 0L)
-        AudioCore.commitWindow(handle, choice.index, result.deferred, result.completed.toLongArray())
+        return AudioCore.commitWindow(handle, choice.index, result.deferred, result.completed.toLongArray())
     }
 
     override fun close() {

@@ -36,7 +36,7 @@ extension LibraryStore {
       while !local && selected?.s("waitingForCache").isEmpty == false {
         try await Task.sleep(for: .milliseconds(60))
       }
-      let source = try CaptionSource(store: self, media: media, local: local, position: position, capture: capture)
+      let source = try CaptionSource(access: self, media: media, local: local, position: position, capture: capture)
       defer { source.close() }
       let prepared = try await source.prepare(resumeRun)
       try Task.checkCancellation()

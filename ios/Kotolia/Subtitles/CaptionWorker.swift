@@ -32,19 +32,16 @@ final class CaptionWorker {
     var finished = false
     let reader = Task {
       defer { finished = true }
+      if store.stopping || attempt?.interrupted == true { throw CancellationError() }
       let row = try await Core.call(request.operation, args, original: source.original)
       ends = []
       return WindowResult(row: row)
     }
     do {
       if request.local { return try await reader.value }
-      while try await Core.call("status").s("stream") != token {
-        if finished { return try await reader.value }
-        if attempt?.interrupted == true { throw CancellationError() }
-        try await Task.sleep(for: .milliseconds(60))
-      }
-      if attempt?.interrupted == true { throw CancellationError() }
-      try await source.supply(input, token, prepared, attempt: attempt)
+      let open = try await awaitCaptionStream(token, finished: { finished },
+        interrupted: { attempt?.interrupted == true }, status: { try await Core.call("status").s("stream") })
+      if open { try await source.supply(input, token, prepared, attempt: attempt) }
       return try await reader.value
     } catch {
       if finished {
@@ -93,10 +90,11 @@ final class CaptionWorker {
           }
         }
         try await store.refreshSubtitles(request.mediaID, confirmed: true)
-        queue.commit(choice, result)
+        let remaining = queue.commit(choice, result)
         heard.formUnion(result.completed)
         heard.insert(choice.window.start)
         store.captionProgress.coverage = plan.coverage(heard)
+        if remaining == 0 { break }
       } catch {
         try Task.checkCancellation()
         if !attempt.interrupted { throw error }
@@ -105,4 +103,22 @@ final class CaptionWorker {
       }
     }
   }
+}
+
+/// The reader can finish from cache while the status request is in flight.
+@MainActor
+func awaitCaptionStream(_ token: String, finished: () -> Bool, interrupted: () -> Bool,
+                        status: () async throws -> String,
+                        sleep: () async throws -> Void = { try await Task.sleep(for: .milliseconds(60)) }) async throws -> Bool {
+  while !finished() {
+    try Task.checkCancellation()
+    if interrupted() { throw CancellationError() }
+    let current = try await status()
+    try Task.checkCancellation()
+    if finished() { return false }
+    if interrupted() { throw CancellationError() }
+    if current == token { return true }
+    try await sleep()
+  }
+  return false
 }

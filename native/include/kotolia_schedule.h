@@ -20,7 +20,8 @@ void kt_schedule_destroy(kt_schedule *schedule);
 
 // Selecting does not consume work. An interrupted attempt can be selected again.
 kt_window_choice kt_schedule_pick(kt_schedule *schedule, int64_t position, int interrupted);
-void kt_schedule_commit(kt_schedule *schedule, int32_t index, int deferred,
+// Returns the number still pending, including deferred windows. No extra poll after the last commit.
+int32_t kt_schedule_commit(kt_schedule *schedule, int32_t index, int deferred,
                         const int64_t *completed_anchors, int32_t completed_count);
 
 #ifdef __cplusplus
