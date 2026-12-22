@@ -2,6 +2,7 @@ package com.siulyn.kotolia.cloud
 
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.models.translationContext
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
@@ -29,7 +30,7 @@ internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, inte
     val media = id
     val source = studio
     beginCaptions(bilingual = true, follow = true)
-    perform(message(R.string.translating)) {
+    perform(LibraryTask.Cloud, message(R.string.translating)) {
         markInference(media)
         cloud.whileEnabled { config ->
             CloudTranslation(this, config, media, style, automatic, intent).process(source)

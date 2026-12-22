@@ -86,7 +86,7 @@ internal fun Shell(store: LibraryStore) {
                     PlaybackScreen(store, media, options)
                 }
             }
-            store.copyOffer?.takeIf { store.busy.isEmpty() }?.let { uri ->
+            store.copyOffer?.takeIf { !store.taskRunning }?.let { uri ->
                 Confirm(stringResource(R.string.confirm_copy_video), stringResource(R.string.copy_video_reason), stringResource(R.string.copy),
                     { store.copyOffer = null }) { store.copyVideo(uri) }
             }

@@ -81,7 +81,7 @@ private fun ModelList(store: LibraryStore) {
                 val selected = id == store.modelId(category) && !model.optBoolean("unavailable") &&
                     (category != "translation" || !store.cloud.enabled)
                 Row(
-                    Modifier.fillMaxWidth().clickable(enabled = store.busy.isEmpty() && store.packDownload == null) { detailId = id }.padding(16.dp),
+                    Modifier.fillMaxWidth().clickable(enabled = !store.taskRunning && store.packDownload == null) { detailId = id }.padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

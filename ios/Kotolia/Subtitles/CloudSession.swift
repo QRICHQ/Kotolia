@@ -276,7 +276,7 @@ extension LibraryStore {
     beginCaptions(true, follow: true)
     let session = CloudSession(store: self, style: style, intent: intent, watch: false, automatic: automatic)
     cloudSession = session
-    perform(AppLanguage.text("Translating…")) {
+    perform(.cloud, AppLanguage.text("Translating…")) {
       try Task.checkCancellation()
       self.markInference(session.mediaID)
       session.observe(self.studio, confirmed: true)

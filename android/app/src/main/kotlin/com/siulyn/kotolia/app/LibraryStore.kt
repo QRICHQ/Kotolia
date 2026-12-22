@@ -19,7 +19,6 @@ import com.siulyn.kotolia.core.TranslationBackend
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
-import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.downloads.PlaybackDownload
 import com.siulyn.kotolia.downloads.VideoRequests
 import com.siulyn.kotolia.downloads.prepareStream
@@ -35,7 +34,6 @@ import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.shared.parsePlaybackSpeed
 import com.siulyn.kotolia.subtitles.isCaptionSeek
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
-import com.siulyn.kotolia.subtitles.pollCaptionTask
 import com.siulyn.kotolia.subtitles.CaptionProgress
 import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import com.siulyn.kotolia.subtitles.editSelection
@@ -75,9 +73,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val studio get() = subtitleView.view
     val timeline get() = subtitleView.timeline
     var note by mutableStateOf("")
-    var busy by mutableStateOf("")
-    var stopping by mutableStateOf(false)
-        private set
+    val tasks = TaskCoordinator()
+    val taskRunning get() = tasks.busy
+    val stopping get() = tasks.stopping
+    var taskLabel: String by tasks::label
     val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
     var streamCache by mutableStateOf<PlaybackDownload?>(null)
     val transfers = mutableStateListOf<PlaybackDownload>()
@@ -100,8 +99,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val canDownload get() = transfers.count { !it.completed && !it.queued } < videoLimit
     private var inferring by mutableStateOf(false)
     val captions = CaptionProgress()
-    val captionActive get() = busy.isNotEmpty() && translationMedia == id && id.isNotEmpty()
-    private var studioRevision = 0L
+    val captionActive get() = taskRunning && translationMedia == id && id.isNotEmpty()
+    var studioRevision = 0L
+        private set
     private val snapshotLock = kotlinx.coroutines.sync.Mutex()
     private var activeRead: Any? = null
     var sourceTracks by mutableStateOf(emptyList<RowData>())
@@ -110,7 +110,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var pictureTrack = ""
     var studioUpdating by mutableStateOf(false)
         private set
-    val canEditStudio get() = !studioUpdating && busy.isEmpty() && studio.has("rows")
+    val canEditStudio get() = !studioUpdating && !taskRunning && studio.has("rows")
     private val playbackCaptions = PlaybackCaptions()
     val autoOffer get() = playbackCaptions.offer
     val holdSpeed get() = prefs.getString("holdSpeed", null)?.let(::parsePlaybackSpeed) ?: 3f
@@ -175,7 +175,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         }
     }
     var listening by mutableStateOf(false)
-    var progress by mutableFloatStateOf(0f)
+    var progress: Float by tasks::progress
     // Migrate the original display labels once. New preferences never depend on the UI language.
     var appearance by mutableStateOf(when (val saved = prefs.getString("theme", "system")) {
         message(R.string.legacy_dark) -> "dark"
@@ -191,7 +191,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     internal var checkedSeriesArtwork = false
     var coverRevision by mutableIntStateOf(0)
     val tabs = com.siulyn.kotolia.browser.BrowserTabs(prefs)
-    private var task: Job? = null
     val target
         get() = prefs.getString("target", "zh-CN")!!
 
@@ -431,62 +430,20 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun perform(label: String, translating: Boolean = false, work: suspend () -> Unit) {
-        if (busy.isNotEmpty()) {
-            note = message(R.string.wait_for_the_current_task_to_finish)
-            return
-        }
-        busy = label
-        progress = 0f
-        val taskMedia = id
-        val initialRevision = studioRevision
-        task = launch {
-            Diagnostics.event("task.started")
-            val status = launch { pollCaptionTask(translating) { inferring } }
-            try {
-                work()
-                Diagnostics.event("task.completed")
-            } catch (e: Exception) {
-                // The core reports a stop as a failed call. Whoever stopped it needs no notice about that.
-                val stopped = stopping || e is CancellationException
-                Diagnostics.event(if (stopped) "task.cancelled" else "task.failed")
-                throw if (stopped && e !is CancellationException) CancellationException("Stopped") else e
-            } finally {
-                inferring = false
-                translationSession = ""
-                translationMedia = ""
-                captions.reset()
-                status.cancel()
-                generating = false
-                following = false
-                try {
-                    withContext(NonCancellable) {
-                        reload()
-                        if (id == taskMedia && initialRevision == studioRevision)
-                            refreshSubtitles(taskMedia, confirmed = true)
-                    }
-                } finally {
-                    stopping = false
-                    busy = ""
-                }
-            }
-        }
-    }
+    fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
+        runLibraryTask(kind, label, translating, { inferring }, work)
 
     fun cancel() {
         playbackCaptions.stop()
-        if (stopping) return
-        val current = task?.takeIf { it.isActive } ?: return
-        stopping = true
-        cloud.cancel()
-        launch {
-            if (current == task && current.isActive) {
-                try {
-                    request("cancel")
-                } finally {
-                    current.cancel()
-                }
-            }
-        }
+        stopLibraryTask()
+    }
+
+    fun finishCaptions() {
+        inferring = false
+        translationSession = ""
+        translationMedia = ""
+        captions.reset()
+        generating = false
+        following = false
     }
 }

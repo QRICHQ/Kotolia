@@ -114,7 +114,7 @@ extension LibraryStore {
     if total > 0 { prefs.set(try? JSONEncoder().encode(checkpoint), forKey: PackDownload.key) }
     checkpoint.paused = false
     packDownload = checkpoint
-    perform(AppLanguage.text("Preparing download…")) {
+    perform(.models, AppLanguage.text("Preparing download…")) {
       var applied = false
       defer {
         if applied {

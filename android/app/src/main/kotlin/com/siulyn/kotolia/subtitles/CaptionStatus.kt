@@ -72,7 +72,7 @@ internal fun captionStatus(store: LibraryStore, compact: Boolean = false): Strin
         "speakers" -> stringResource(R.string.marking_speakers)
         "separate" -> stringResource(R.string.separating_speech)
         "translate" -> stringResource(R.string.translating)
-        else -> store.busy
+        else -> store.taskLabel
     }
     val layers = captionLayers(store)
     if (layers != null) {

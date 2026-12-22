@@ -8,7 +8,7 @@ struct CaptionProgressView: View {
     let status = store.captionProgress
     let layers = status.layers(studio: store.studio)
     let summary = store.stopping ? AppLanguage.text("Stopping…") :
-      status.summary(studio: store.studio, fallback: store.busy)
+      status.summary(studio: store.studio, fallback: store.taskLabel)
     let value = status.fraction ?? (!status.streaming && store.progress > 0 ? min(1, store.progress) : nil)
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 5) {

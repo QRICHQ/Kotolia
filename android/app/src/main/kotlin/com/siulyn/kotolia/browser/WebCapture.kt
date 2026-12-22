@@ -123,7 +123,7 @@ internal class WebCapture(private val web: WebView, val source: String, private 
 }
 
 internal fun WebMedia.attach(store: LibraryStore, web: WebView, source: String, load: (suspend () -> String)? = null) {
-    if (source.isEmpty() || blocked || source != info.s("webSource") || store.selected != null || store.busy.isNotEmpty()) {
+    if (source.isEmpty() || blocked || source != info.s("webSource") || store.selected != null || store.taskRunning) {
         store.note = store.message(R.string.wait_for_the_current_task_to_finish)
         return
     }

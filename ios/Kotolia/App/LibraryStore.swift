@@ -40,7 +40,7 @@ final class LibraryStore: ObservableObject {
   var studio: Record { subtitleView.studio }
   var timeline: SubtitleTimeline { subtitleView.timeline }
   private var activeRead: UUID?
-  private var subtitleRevision = 0
+  private(set) var subtitleRevision = 0
   @Published var captionProgress = CaptionProgress()
   @Published private(set) var cloudEnabled = CloudConsent.active
   @Published var cloudFailures = CloudFailures()
@@ -52,7 +52,7 @@ final class LibraryStore: ObservableObject {
     CloudConsent.save(enabled)
   }
   @Published var note = ""
-  @Published private var inferring = false
+  @Published private(set) var inferring = false
   var captionActive: Bool {
     listening || cloudSession?.mediaID == id || (inferring && translationMedia == id && !id.isEmpty)
   }
@@ -116,8 +116,12 @@ final class LibraryStore: ObservableObject {
   }
 
   @Published var listening = false
-  @Published var busy = ""
-  @Published private(set) var stopping = false
+  @Published var tasks = TaskCoordinator()
+  var taskLabel: String {
+    get { tasks.label }
+    set { tasks.label = newValue }
+  }
+  var stopping: Bool { tasks.stopping }
   let playbackTraffic = PlaybackTraffic()
   @Published var streamCache: PlaybackDownload?
   @Published var transfers = [PlaybackDownload]()
@@ -130,7 +134,10 @@ final class LibraryStore: ObservableObject {
     let limit = max(1, min(6, UserDefaults.standard.object(forKey: "videoLimit") as? Int ?? 3))
     return transfers.filter { !$0.completed && !$0.queued }.count < limit
   }
-  @Published var progress: Double = 0
+  var progress: Double {
+    get { tasks.progress }
+    set { tasks.progress = newValue }
+  }
   @Published var seriesArtwork = Set<String>()
   var checkedSeriesArtwork = false
   @Published var coverRevision = 0
@@ -140,8 +147,7 @@ final class LibraryStore: ObservableObject {
   @Published var webTabs = LibraryStore.restoredTabs()
   @Published var browser: BrowserPage?
   @Published var copyOffer: OriginalVideo?
-  private var job: Task<Void, Never>?
-  var taskRunning: Bool { job != nil }
+  var taskRunning: Bool { tasks.busy }
   var media: [Record] { state.list("media") }
   var models: [Record] { state.list("models") }
   var translationPrompt: String {
@@ -332,64 +338,16 @@ final class LibraryStore: ObservableObject {
     if next != nil || confirmed { cloudSession?.observe(studio, confirmed: confirmed) }
   }
 
-  func perform(_ label: String, translating: Bool = false, _ work: @escaping () async throws -> Void) {
-    guard job == nil else {
-      note = AppLanguage.text("Wait for the current task to finish.")
-      return
-    }
-    busy = label
-    progress = 0
-    let taskMedia = id
-    let initialRevision = subtitleRevision
-    job = Task {
-      Diagnostics.event("task.started")
-      let poll = Task {
-        try await pollCaptionTask(translating: translating) { self.inferring }
-      }
-      do {
-        try await work()
-        await cloudSession?.finish()
-        if Task.isCancelled || cloudSession?.cancelled == true {
-          Diagnostics.event("task.cancelled")
-        } else {
-          Diagnostics.event(cloudSession?.failed == true ? "task.failed" : "task.completed")
-        }
-      } catch {
-        cloudSession?.cancel()
-        await cloudSession?.finish()
-        Diagnostics.event(Task.isCancelled ? "task.cancelled" : "task.failed", code: (error as NSError).code)
-        if !Task.isCancelled { note = failureMessage(error) }
-      }
-      cloudSession = nil
-      inferring = false
-      translationSession = ""
-      poll.cancel()
-      try? await reload()
-      // Closing, reselecting the same media or changing versions owns its own
-      // refresh. A late task must not replace the user's newer selection.
-      if id == taskMedia, initialRevision == subtitleRevision {
-        try? await refreshSubtitles(taskMedia, confirmed: true)
-      }
-      generating = false
-      following = false
-      stopping = false
-      busy = ""
-      job = nil
-      startPreparedPlayback()
-    }
-  }
-  func cancel() {
-    guard let job, !stopping else { return }
-    stopping = true
-    playbackCaptions.stop()
-    cloudSession?.cancel()
-    job.cancel()
-    if cloudSession?.watch != false {
-      Task { _ = try? await Core.call("cancel") }
-    }
+  func finishCaptions() {
+    cloudSession = nil
+    inferring = false
+    translationSession = ""
+    translationMedia = ""
+    generating = false
+    following = false
   }
 
-  var hasActiveTask: Bool { job != nil || choosingTrack || (selected != nil && studio["rows"] == nil) }
+  var hasActiveTask: Bool { taskRunning || choosingTrack || (selected != nil && studio["rows"] == nil) }
 
   func markInference(_ key: String) {
     translationMedia = key

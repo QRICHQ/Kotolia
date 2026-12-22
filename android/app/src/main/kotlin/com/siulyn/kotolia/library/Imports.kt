@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
@@ -52,7 +53,7 @@ private fun LibraryStore.videoName(uri: Uri): String = runCatching {
         ?.use { if (it.moveToFirst()) it.getString(0) else null }
 }.getOrNull()?.takeIf { it.isNotBlank() } ?: message(R.string.video_mp4)
 
-internal fun LibraryStore.importVideo(uri: Uri) = perform(message(R.string.opening_video)) {
+internal fun LibraryStore.importVideo(uri: Uri) = perform(LibraryTask.Import, message(R.string.opening_video)) {
     val ref = uri.toString()
     val linked = try {
         withContext(Dispatchers.IO) {
@@ -81,7 +82,7 @@ internal fun LibraryStore.importVideo(uri: Uri) = perform(message(R.string.openi
 }
 
 internal fun LibraryStore.copyVideo(uri: Uri) =
-    perform(message(R.string.copying_video)) {
+    perform(LibraryTask.Copy, message(R.string.copying_video)) {
         val info =
             withContext(Dispatchers.IO) {
                 val resolver = app.contentResolver

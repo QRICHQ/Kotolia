@@ -84,7 +84,7 @@ extension LibraryStore {
   func listen(_ position: Int, _ bilingual: Bool, _ missing: [Record], local: Bool = false,
               automatic: Bool = false, foreignOnly: Bool = false, inputLanguage: String? = nil, requestedStyle: String? = nil,
               split: Bool? = nil, cue: CueRequest? = nil, fresh: Bool = false) {
-    guard busy.isEmpty, let item = selected else { return }
+    guard !taskRunning, let item = selected else { return }
     let split = split ?? captionSplit(resuming: !fresh)
     if !missing.isEmpty {
       preparePlaybackResources(missing, automatic: automatic) { store in
@@ -116,7 +116,7 @@ extension LibraryStore {
     let llm = modelID("translation")
     let prompt = translationPrompt
     let backend = TranslationBackend.current
-    perform(AppLanguage.text("Preparing subtitles…"), translating: useLocalMT) { [self] in
+    perform(.watch, AppLanguage.text("Preparing subtitles…"), translating: useLocalMT) { [self] in
       guard key == id else { return }
       let session = UUID().uuidString
       while !local && selected?.s("waitingForCache").isEmpty == false {
@@ -196,7 +196,7 @@ extension LibraryStore {
       let format = length > 0 ? ext : first.map { $0.n("fragmented") == 1 ? "mp4" : "ts" } ?? ext
       try Task.checkCancellation()
       listening = true
-      busy = local ? AppLanguage.text("Generating bilingual subtitles…") : AppLanguage.text("Transcribing online audio…")
+      taskLabel = local ? AppLanguage.text("Generating bilingual subtitles…") : AppLanguage.text("Transcribing online audio…")
       let windows = first?.list("windows") ?? []
       let anchors = Dictionary(uniqueKeysWithValues: prior.map { ($0.n("anchor"), $0.n("end")) })
       var completed = Set(windows.compactMap { window -> Int? in

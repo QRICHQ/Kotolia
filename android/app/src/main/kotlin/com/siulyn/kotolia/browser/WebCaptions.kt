@@ -26,7 +26,7 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
     val source = prompt
     prompt = ""
     if (source.isEmpty() || source != info.s("source") || blocked) return
-    if (store.busy.isNotEmpty()) {
+    if (store.taskRunning) {
         store.note = store.message(R.string.wait_for_the_current_task_to_finish)
         return
     }

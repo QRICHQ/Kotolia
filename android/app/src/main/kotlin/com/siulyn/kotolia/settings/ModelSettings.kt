@@ -77,7 +77,7 @@ internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
                     Button(
                         { store.acquireModels(current) },
                         Modifier.fillMaxWidth(),
-                        enabled = store.busy.isEmpty(),
+                        enabled = !store.taskRunning,
                     ) { Text(stringResource(R.string.kit_download, sizeText(current.remaining))) }
                 }
             }
@@ -111,7 +111,7 @@ internal fun ModelProgress(store: LibraryStore, download: PackDownload, plan: Mo
     val status = when {
         download.verifying -> stringResource(R.string.verifying_model)
         download.paused -> stringResource(R.string.download_paused)
-        else -> store.busy
+        else -> store.taskLabel
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(status, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
@@ -122,7 +122,7 @@ internal fun ModelProgress(store: LibraryStore, download: PackDownload, plan: Mo
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (download.paused) FilledTonalButton(
-            { store.acquireModels(plan) }, enabled = store.busy.isEmpty(),
+            { store.acquireModels(plan) }, enabled = !store.taskRunning,
         ) { Text(stringResource(R.string.resume)) }
         else if (!download.verifying) FilledTonalButton({ store.cancel() }) {
             Text(stringResource(R.string.pause))
@@ -179,7 +179,7 @@ private fun InUse() {
 @Composable
 private fun LocalTranslators(store: LibraryStore) {
     var pending by remember { mutableStateOf<RowData?>(null) }
-    val canSelect = store.busy.isEmpty() && store.packDownload == null
+    val canSelect = !store.taskRunning && store.packDownload == null
     Text(stringResource(R.string.local_translation), style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary)
     Group {

@@ -4,7 +4,7 @@ extension LibraryStore {
   func install(_ model: Record, packOffset: Int? = nil) async throws {
     var offset = packOffset
     let artifacts = model.list("artifacts")
-    busy = packOffset == nil ? String(format: AppLanguage.text("Downloading %@"), model.s("name"))
+    taskLabel = packOffset == nil ? String(format: AppLanguage.text("Downloading %@"), model.s("name"))
       : AppLanguage.text("Downloading subtitle resources…")
     for artifact in artifacts {
       let file = Core.root.appending(path: "incoming/" + artifact.s("artifactId"))
@@ -30,7 +30,7 @@ extension LibraryStore {
     }
     try Task.checkCancellation()
     if packOffset != nil { packDownload?.verifying = true }
-    busy = AppLanguage.text("Verifying model…")
+    taskLabel = AppLanguage.text("Verifying model…")
     do { _ = try await Core.call("install", ["id": model.identifier]) } catch {
       if let failure = error as? CoreFailure, failure.code == "model_verification_failed" {
         for item in artifacts {

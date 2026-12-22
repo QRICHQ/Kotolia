@@ -48,7 +48,7 @@ extension LibraryStore {
   }
   func importVideo(_ url: URL) {
     let picked = OriginalVideo(url)
-    perform(AppLanguage.text("Opening video…")) {
+    perform(.importing, AppLanguage.text("Opening video…")) {
       let video: OriginalVideo
       let result: Record
       do {
@@ -73,7 +73,7 @@ extension LibraryStore {
   }
 
   func copyVideo(_ picked: OriginalVideo) {
-    perform(AppLanguage.text("Copying video…")) {
+    perform(.copying, AppLanguage.text("Copying video…")) {
       let url = picked.url
       let path = "media/\(UUID().uuidString).\(url.pathExtension)"
       let dest = Core.root.appending(path: path)

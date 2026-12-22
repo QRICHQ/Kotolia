@@ -4,6 +4,7 @@ import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
@@ -21,8 +22,8 @@ internal data class PackDownload(
 }
 
 internal fun LibraryStore.acquireModels(plan: ModelPlan) {
-    if (busy.isNotEmpty() || !plan.available) return
-    perform(message(R.string.preparing_model)) {
+    if (taskRunning || !plan.available) return
+    perform(LibraryTask.Models, message(R.string.preparing_model)) {
         downloadModels(plan)
         note = message(if (plan.activate) R.string.pack_applied else R.string.resources_ready)
     }
@@ -79,7 +80,7 @@ internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) 
     var offset = packOffset
     checkForUser(!m.optBoolean("unavailable")) { message(R.string.requires_64_bit) }
     for (artifact in m.list("artifacts")) {
-        busy = localizedContext.getString(R.string.downloading_model, m.s("name"))
+        taskLabel = localizedContext.getString(R.string.downloading_model, m.s("name"))
         val file = File(root, "incoming/" + artifact.s("artifactId"))
         val start = offset
         val size = artifact.getLong("transferSizeBytes")
@@ -104,7 +105,7 @@ internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) 
     }
     currentCoroutineContext().ensureActive()
     if (packOffset != null) packDownload = packDownload?.copy(verifying = true)
-    busy = message(R.string.verifying_model)
+    taskLabel = message(R.string.verifying_model)
     try {
         request("install", "id" to m.s("id"))
     } catch (e: IllegalStateException) {

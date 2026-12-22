@@ -2,6 +2,7 @@ package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.cloud.translateCloud
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.translationContext
@@ -54,10 +55,10 @@ internal fun LibraryStore.infer(
     val vad = modelId("vad")
     val prompt = if (translate) intent.instructions.trim().ifEmpty { translationPrompt } else ""
     val backend = translationBackend
-    perform(message(R.string.preparing_subtitles), translating = translate) {
+    perform(LibraryTask.Inference, message(R.string.preparing_subtitles), translating = translate) {
         installMissingModels(missing)
         markInference(mediaId)
-        busy = if (translate) message(R.string.translating) else message(R.string.transcribing)
+        taskLabel = if (translate) message(R.string.translating) else message(R.string.transcribing)
         progress = 0f
         if (translate) {
             val (translationSession, lastPriority) = prepareTranslation(mediaId)

@@ -61,10 +61,10 @@ extension LibraryStore {
     let vad = modelID("vad")
     let options = intent.options(defaultPrompt: translationPrompt)
     let backend = TranslationBackend.current
-    perform(AppLanguage.text("Preparing subtitles…"), translating: translate) {
+    perform(.inference, AppLanguage.text("Preparing subtitles…"), translating: translate) {
       try Task.checkCancellation()
       self.markInference(key)
-      self.busy = translate ? AppLanguage.text("Translating…") : AppLanguage.text("Transcribing…")
+      self.taskLabel = translate ? AppLanguage.text("Translating…") : AppLanguage.text("Transcribing…")
       self.progress = 0
       if translate {
         let (session, priority) = self.prepareTranslation(key)

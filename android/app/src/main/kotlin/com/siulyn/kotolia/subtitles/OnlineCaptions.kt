@@ -7,6 +7,7 @@ import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.cloud.followCloud
 import com.siulyn.kotolia.cloud.translateRegenerated
 import com.siulyn.kotolia.core.RowData
@@ -140,7 +141,7 @@ internal fun LibraryStore.listen(
     val llm = if (localTranslation) modelId("translation") else ""
     val prompt = if (localTranslation) translationPrompt else ""
     val backend = translationBackend
-    perform(message(R.string.preparing_subtitles), translating = localTranslation) {
+    perform(LibraryTask.Watch, message(R.string.preparing_subtitles), translating = localTranslation) {
         installMissingModels(missing)
         if (id != mediaId) return@perform
         val session = UUID.randomUUID().toString()
@@ -211,7 +212,7 @@ internal fun LibraryStore.listen(
             val format =
                 if (capture != null) capture.start() else if (first == null || length > 0) ext else if (first.optBoolean("fragmented")) "mp4" else "ts"
             listening = true
-            busy = if (local) message(R.string.transcribing) else message(R.string.transcribing_online_audio)
+            taskLabel = if (local) message(R.string.transcribing) else message(R.string.transcribing_online_audio)
             progress = 0f
             val windows = first?.list("windows").orEmpty()
             val live = first?.optBoolean("live") ?: (capture != null || format == "flv")

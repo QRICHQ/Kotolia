@@ -93,7 +93,7 @@ struct LibraryView: View {
       do { store.importVideo(try result.get()) } catch { store.note = AppLanguage.text("Unable to open the selected file") }
     }
     .alert("Copy video to library?", isPresented: Binding(
-      get: { store.copyOffer != nil && store.busy.isEmpty }, set: { if !$0 { store.copyOffer = nil } }),
+      get: { store.copyOffer != nil && !store.taskRunning }, set: { if !$0 { store.copyOffer = nil } }),
       presenting: store.copyOffer
     ) { picked in
       Button("Copy") { store.copyVideo(picked) }

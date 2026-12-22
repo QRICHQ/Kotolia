@@ -93,8 +93,8 @@ private fun VoiceprintStorage(store: LibraryStore) {
     var clearVoices by remember { mutableStateOf(false) }
     var usage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    LaunchedEffect(store, refresh, store.busy.isEmpty()) {
-        if (store.busy.isEmpty()) {
+    LaunchedEffect(store, refresh, !store.taskRunning) {
+        if (!store.taskRunning) {
             try {
                 val result = store.request("voiceprintUsage")
                 usage = result.getLong("vectorBytes") to result.getLong("allocatedBytes")
@@ -111,7 +111,7 @@ private fun VoiceprintStorage(store: LibraryStore) {
     }
     if ((usage?.first ?: 0L) > 0L) Group {
         TextButton(
-            { clearVoices = true }, enabled = store.busy.isEmpty() && usage?.first != 0L,
+            { clearVoices = true }, enabled = !store.taskRunning && usage?.first != 0L,
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("speakers.clear"),
         ) {
@@ -125,7 +125,7 @@ private fun VoiceprintStorage(store: LibraryStore) {
         stringResource(R.string.clear), { clearVoices = false },
     ) {
         store.launch {
-            if (store.busy.isNotEmpty()) return@launch
+            if (store.taskRunning) return@launch
             store.request("clearVoiceprints")
             refresh++
             store.note = store.message(R.string.voiceprints_removed)
@@ -142,7 +142,7 @@ private fun OverlapPreference(store: LibraryStore) {
         val missing = store.models.filter { it.s("id") in setOf(store.modelId("diarization"), store.modelId("separation")) }.missing
         when {
             !enabled || missing.isEmpty() -> store.setSplitOverlap(enabled)
-            store.busy.isNotEmpty() -> store.note = store.message(R.string.wait_for_the_current_task_to_finish)
+            store.taskRunning -> store.note = store.message(R.string.wait_for_the_current_task_to_finish)
             else -> offer = ModelPlan.prepare(missing)
         }
     }

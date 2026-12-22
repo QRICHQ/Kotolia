@@ -84,7 +84,7 @@ internal class PlaybackCaptions {
     )
 
     private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {
-        if (busy.isNotEmpty() || selected == null) return
+        if (taskRunning || selected == null) return
         val version = studio.list("versions").find { it.s("id") == studio.s("translation") }
         val style = version?.s("prompt_style")?.ifEmpty { null } ?: preferredStyle
         if (webLive) previousWebRun = studio.s("run")
