@@ -152,14 +152,17 @@ internal fun SoftField(
         colors = fieldColors(source, isError))
 }
 
-/** The keyboard of a phone held sideways leaves room for little more than the field being typed in. */
 @Composable
-internal fun keyboardCrowds(): Boolean {
+internal fun keyboardOpen(): Boolean {
     val keyboard = WindowInsets.ime
     val density = LocalDensity.current
     val open by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
-    return open && LocalConfiguration.current.screenHeightDp < 480
+    return open
 }
+
+/** The keyboard of a phone held sideways leaves room for little more than the field being typed in. */
+@Composable
+internal fun keyboardCrowds() = keyboardOpen() && LocalConfiguration.current.screenHeightDp < 480
 
 /** The same field for callers that also control the selection. */
 @Composable

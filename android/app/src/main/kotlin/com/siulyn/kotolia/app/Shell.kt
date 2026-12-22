@@ -1,7 +1,5 @@
 package com.siulyn.kotolia.app
 
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -49,7 +47,6 @@ internal fun Shell(store: LibraryStore) {
             val media = store.selected
             val page = store.tabs.current
             val playing = media != null && store.webCaptionSource.isEmpty()
-            KeyboardRoom(web = !playing && page != null)
             if (!playing && page != null) key(page) {
                 Browser(store, page) { destination ->
                     // Explore opens at its root even when a bookmark or history list was saved.
@@ -116,18 +113,5 @@ internal fun Shell(store: LibraryStore) {
                 }
             }
         }
-    }
-}
-
-/** Kotolia's own screens make room for the keyboard. Without this the system also slides the whole window up,
- *  and the field ends above the screen. Web pages still need that slide to show a field near their end. */
-@Composable
-private fun KeyboardRoom(web: Boolean) {
-    val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window, web) {
-        @Suppress("DEPRECATION")
-        window.setSoftInputMode(if (web) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
-            else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        onDispose {}
     }
 }

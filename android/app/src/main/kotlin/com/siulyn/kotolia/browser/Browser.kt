@@ -11,6 +11,7 @@ import android.view.ViewGroup.LayoutParams
 import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,8 +41,10 @@ import com.siulyn.kotolia.diagnostics.Diagnostics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.siulyn.kotolia.shared.SoftAlert
+import com.siulyn.kotolia.shared.keyboardOpen
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     val context = LocalContext.current
@@ -264,7 +268,10 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
                 media.pinch(web, layer, scale, focus.x / size.width, focus.y / size.height, delta.x / size.width, delta.y / size.height)
             }
         } else Modifier
-        Box(Modifier.fillMaxSize().then(if (expanded) pinch else Modifier.statusBarsPadding())) {
+        // The page ends above the keyboard, so Chromium can bring its focused field into view. One step spares it a
+        // new layout for every frame of the keyboard's movement.
+        Box(Modifier.fillMaxSize().then(if (expanded) pinch else Modifier.statusBarsPadding())
+            .windowInsetsPadding(WindowInsets.imeAnimationTarget)) {
             AndroidView({ web }, Modifier.fillMaxSize())
             if (layer > 0 && media.info.optBoolean("inlineControls") && !media.blocked) {
                 key(layer) { WebPlayerControls(media, web, layer) }
@@ -280,8 +287,11 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             }
             if (expanded) WebOrientation(media)
         }
+        // The bar slides away with the page's own field, which often sits near the end of the page.
+        val away by animateFloatAsState(if (keyboardOpen()) 1f else 0f, label = "Browser bar")
         if (!expanded) BrowserChrome(
-            store, Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height },
+            store, Modifier.align(Alignment.BottomCenter).onSizeChanged { toolbarHeight = it.height }
+                .graphicsLayer { translationY = away * size.height },
             url, compact, progress, saved, forward, media.found,
             history = { recent = true },
             find = { web.showFindDialog(null, true) },
