@@ -42,9 +42,7 @@ internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
     val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed && !it.queued }
     if (shared != null) {
         if (shared.mediaId.isEmpty()) shared.mediaId = item.s("id")
-        if (shared.endpoint.isNotEmpty()) return JSONObject(item.toString()).put("preview", shared.endpoint).apply {
-            remove("waitingForCache")
-        }
+        if (shared.endpoint.isNotEmpty()) return shared.withPreview(item)
         if (!shared.plainTransfer && !shared.finalizing) return JSONObject(item.toString()).put("waitingForCache", shared.token)
         return item
     }

@@ -19,10 +19,7 @@ extension LibraryStore {
       ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.identifier)) && !$0.completed && !$0.queued
     }) {
       if session.mediaID.isEmpty { session.mediaID = item.identifier }
-      if !session.endpoint.isEmpty {
-        item.removeValue(forKey: "waitingForCache")
-        item["preview"] = session.endpoint
-      }
+      if !session.endpoint.isEmpty { item = session.withPreview(item) }
       else if !session.plainTransfer && !session.finalizing { item["waitingForCache"] = session.token }
       return
     }

@@ -23,7 +23,6 @@ final class CaptionSource {
   let session = UUID().uuidString
   var original: OriginalVideo? { media.original }
   private let segmentKey = SegmentKey()
-  private var after = -1
   private var endpoint: String
   private var base: URL
   private var ext = ""
@@ -49,7 +48,7 @@ final class CaptionSource {
     return url.deletingLastPathComponent().appendingPathComponent("captions").appendingPathComponent(url.lastPathComponent)
   }
 
-  private func playlist() async throws -> Record {
+  private func playlist(after: Int = -1) async throws -> Record {
     for _ in 0..<4 {
       let file = Core.root.appending(path: "incoming/" + session + ".m3u8")
       base = try await access.readCaptionPlaylist(base, to: file)
@@ -158,6 +157,7 @@ final class CaptionSource {
 
   private func supplyPlaylist(_ initial: Record, _ token: String, _ client: URLSession, _ live: Bool) async throws {
     var plan = initial
+    var after = -1
     while true {
       try Task.checkCancellation()
       for part in plan.list("parts") {
@@ -175,7 +175,7 @@ final class CaptionSource {
       }
       if plan.n("live") == 0 { break }
       try await Task.sleep(for: .milliseconds(1500))
-      plan = try await playlist()
+      plan = try await playlist(after: after)
     }
   }
 

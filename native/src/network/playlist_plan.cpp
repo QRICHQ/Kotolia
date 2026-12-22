@@ -8,7 +8,10 @@ J plan_playlist(const J &q) {
     if (!online || !plan.contains("parts"))
         return plan;
     auto &parts = plan["parts"];
-    if (q.value("windows", false) && !plan.value("live", true)) {
+    const auto after = q.value("after", -1LL);
+    // A live reader still needs the unseen tail on its first ENDLIST refresh.
+    // Only a new playback should switch to a seekable on-demand plan.
+    if (after < 0 && q.value("windows", false) && !plan.value("live", true)) {
         // Keep each VOD request bounded so the next one can follow a seek.
         J windows = J::array(), init = J::array(), group = J::array();
         int64_t begin = 0, end = 0;
@@ -34,7 +37,7 @@ J plan_playlist(const J &q) {
         plan["windows"] = std::move(windows);
         return plan;
     }
-    int64_t position = q.value("position", 0LL), anchor = 0, after = q.value("after", -1LL);
+    int64_t position = q.value("position", 0LL), anchor = 0;
     auto filtered = J::array();
     if (plan["live"] == true) {
         // Live players can report zero until the first time update. The

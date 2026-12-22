@@ -105,7 +105,6 @@ internal class CaptionSource(
     private val manifest = File(access.root, "incoming/$session.m3u8")
     private val file = if (local) File(access.root, media.row.s("path")) else null
     private val segmentKey = SegmentKey()
-    private var after = -1L
     private lateinit var base: URL
     private var duration = 0L
     private var ext = ""
@@ -129,7 +128,7 @@ internal class CaptionSource(
         URL(access.audioURL(endpoint), "captions/" + endpoint.substringAfterLast('/'))
     else access.audioURL(media.url)
 
-    private suspend fun playlist(): RowData {
+    private suspend fun playlist(after: Long = -1L): RowData {
         repeat(4) {
             base = access.manifest(base, manifest)
             val plan = access.request(AudioCommand.Playlist, "online" to true, "windows" to true,
@@ -224,6 +223,7 @@ internal class CaptionSource(
 
     private suspend fun feedPlaylist(initial: RowData, token: String, connection: AtomicReference<HttpURLConnection?>) {
         var playlist = initial
+        var after = -1L
         while (true) {
             currentCoroutineContext().ensureActive()
             for (part in playlist.list("parts")) {
@@ -241,7 +241,7 @@ internal class CaptionSource(
             }
             if (!playlist.optBoolean("live")) break
             delay(1500)
-            playlist = this.playlist()
+            playlist = this.playlist(after)
         }
     }
 

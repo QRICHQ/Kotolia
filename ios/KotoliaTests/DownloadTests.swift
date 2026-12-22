@@ -3,6 +3,21 @@ import XCTest
 
 @MainActor
 final class DownloadTests: XCTestCase {
+  func testLivePreviewOverridesFinitePageDurationOnlyForInlineCaptions() throws {
+    let source = try XCTUnwrap(URL(string: "https://example.org/event.m3u8"))
+    let preview = PlaybackDownload(source, "Test", 0, "event")
+    preview.endpoint = "local-preview"
+    let page: Record = ["duration": 30_000, "webCaptionSource": source.absoluteString, "waitingForCache": preview.token]
+    XCTAssertEqual(preview.withPreview(page).n("webLive"), 0)
+    preview.live = true
+    let ready = preview.withPreview(page)
+    XCTAssertEqual(ready.n("webLive"), 1)
+    XCTAssertEqual(ready.s("preview"), preview.endpoint)
+    XCTAssertNil(ready["waitingForCache"])
+    XCTAssertEqual(page.s("waitingForCache"), preview.token)
+    XCTAssertNil(preview.withPreview(["url": source.absoluteString])["webLive"])
+  }
+
   func testOnlyDisposablePreviewIsCancelledWhenPlayerCloses() async throws {
     var downloads = DownloadManager()
     let saved = PlaybackDownload(URL(string: "https://example.org/saved.mp4")!, "Test", 0, "saved")

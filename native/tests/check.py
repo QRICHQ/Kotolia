@@ -793,6 +793,17 @@ def test_hls():
         assert [p['sequence'] for p in window['parts']]==[43,44]
         assert not call('playlist',content=live,online=True,after=44)['parts']
         assert 'error' in call('playlist',content=live,online=True,after=40)
+        # The final refresh of a running live reader still needs raw segments.
+        # A new playback of the same playlist should get seekable VOD windows.
+        ended = live + '#EXTINF:2,\n3.ts\n#EXTINF:2,\n4.ts\n#EXT-X-ENDLIST\n'
+        def closing_plan(after):
+            return call('playlist',content=ended,online=True,windows=True,after=after,position=6000)
+        tail = closing_plan(44)
+        assert not tail['live'] and 'windows' not in tail, tail
+        assert [p['sequence'] for p in tail['parts']] == [45, 46]
+        assert not closing_plan(46)['parts']
+        assert 'error' in closing_plan(40)
+        assert [w['anchor'] for w in closing_plan(-1)['windows']] == [0]
         assert 'error' in call('playlist',content=base+'#EXT-X-KEY:METHOD=SAMPLE-AES\n#EXT-X-ENDLIST\n')
         for kind in ['mpegts','fmp4']:
             subprocess.run(['ffmpeg','-v','error','-i',work/'fixtures/clip.mp4','-c','copy',

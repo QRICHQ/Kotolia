@@ -139,6 +139,7 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
 - For HLS changes, exercise the [merge tests](native/tests/check.py) and reopen a saved
   stream with the source offline. Compare the first audio and video timestamps, relative
   track delay, player duration and selected subtitle version against the online timeline.
-  File size and duration alone cannot detect a leading gap.
+  For live events, test startup before EOF, a growing playlist with a finite page duration,
+  and new segments delivered together with ENDLIST. A fresh replay should use VOD windows.
 - During large refactors, make descriptive local commits at tested milestones. Keep unrelated
   changes, generated test data and personal device settings out of those commits.
