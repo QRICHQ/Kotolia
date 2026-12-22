@@ -1,14 +1,44 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.playback.PlaybackClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
 class SessionTest {
+    @Test fun snapshotsDistinguishLoadingFromEmptyAndPreserveEditedRows() {
+        val loading = SubtitleSnapshot(obj("run" to "old"))
+        assertFalse(loading.view.has("rows"))
+        val empty = SubtitleSnapshot(obj("rows" to JSONArray()), previous = loading.timeline)
+        assertTrue(empty.view.has("rows"))
+        assertNull(empty.timeline.at(100, 0).nearest)
+        val row = obj("id" to 7, "start" to 50, "end" to 150, "text" to "Manual", "edited" to 1)
+        val edited = SubtitleSnapshot(obj("run" to "new", "rows" to JSONArray().put(row)), previous = empty.timeline)
+        assertEquals(listOf(0), edited.timeline.at(100, 0).active)
+        assertEquals(1, edited.timeline.search("Manual").single().getInt("edited"))
+        assertFalse(loading.view.has("rows"))
+    }
+
+    @Test fun clearingPicturesAndChangingMediaDropEphemeralCues() {
+        val session = SubtitleSession()
+        val picture = obj("start" to 100, "end" to 200)
+        val revision = session.revision
+        session.showPictures("bitmap", listOf(picture))
+        assertSame(picture, session.pictureCues.single())
+        session.clearPictures()
+        assertTrue(session.pictureTrack.isEmpty() && session.pictureCues.isEmpty())
+        session.showPictures("bitmap", listOf(picture))
+        session.reset()
+        assertTrue(session.revision > revision)
+        assertTrue(session.pictureTrack.isEmpty() && session.pictureCues.isEmpty())
+        assertFalse(session.snapshot.view.has("rows"))
+    }
+
     @Test fun confirmedReadWinsAndReselectionInvalidatesBoth() = runBlocking {
         val reads = SubtitleReads()
         val delayed = CompletableDeferred<String>()
