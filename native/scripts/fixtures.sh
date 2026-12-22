@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/fixtures
+cp tests/contracts/caption-scheduling.json build/fixtures/
 cd build/fixtures
 tone() {
     ffmpeg -v error -y -f lavfi -i 'sine=f=440:r=48000:d=3' \

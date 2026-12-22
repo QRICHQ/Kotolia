@@ -92,11 +92,13 @@ std::vector<uint8_t> load(const std::string &path) {
 }
 
 void check_subtitles();
+void check_schedule(const std::string &path);
 
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     setbuf(stdout, nullptr);
     check_subtitles();
+    check_schedule(std::string(argv[1]) + "/caption-scheduling.json");
     const std::string dir = std::string(argv[1]) + "/";
     for (auto [file, format] : {std::pair{"tone.mp4", KT_AUDIO_MP4}, {"clip.mp4", KT_AUDIO_MP4},
          {"tone.webm", KT_AUDIO_WEBM}, {"tone.flv", KT_AUDIO_FLV},
