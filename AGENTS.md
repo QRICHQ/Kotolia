@@ -51,6 +51,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   `CaptionSource` through `CaptionInput`. `CaptionRecovery` checks retry and resume conditions.
   `CaptionWorker` owns each reader and producer. Give each attempt a fresh session token.
   A seek interrupts only that attempt. A cache hit can finish before the stream opens.
+- When preparing local files, read fresh size and modification time off the UI thread.
+  Reusing a Swift URL can also reuse cached attributes. Test a same-size timestamp change
+  and a size change at the same timestamp. Preserve the existing platform validator units.
 - Keep window choice, prefetch, deferred work and cache completion in
   [the shared scheduler](native/src/subtitles/schedule.cpp). Pass the ordered half-open
   millisecond intervals once, then send completion deltas. Each task owns one
@@ -142,6 +145,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   [the real overlap test](native/tests/regenerate.py) with an installed model directory and
   the Station-EN-JA fixture. Check each speaker independently, including the selected language,
   the untouched translation and the original offset. These optional fixtures are local.
+- When changing track selection, switch from text to a picture track and back to a second
+  language. Reopen the original track and check its version and cues. Use playable media to
+  verify seeking and highlighting separately if the system player cannot decode a container.
 - For HLS changes, exercise the [merge tests](native/tests/check.py) and reopen a saved
   stream with the source offline. Compare the first audio and video timestamps, relative
   track delay, player duration and selected subtitle version against the online timeline.
