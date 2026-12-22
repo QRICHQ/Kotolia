@@ -13,6 +13,7 @@ tone -c:a aac -movflags +frag_keyframe+empty_moov fragmented.mp4
 tone -c:a libopus tone.webm
 tone -c:a aac tone.flv
 tone -c:a aac -f mpegts tone.ts
+ffmpeg -v error -y -f lavfi -i 'sine=f=440:r=16000:d=15' -c:a aac -b:a 48k -f mpegts live-tone.ts
 ffmpeg -v error -y -f lavfi -i 'testsrc2=size=640x360:rate=24:duration=3' \
     -c:v libx264 -preset ultrafast -an silent.mp4
 ffmpeg -v error -y -i silent.mp4 -i tone.mp4 -map 0:v -map 1:a -c copy -movflags +faststart clip.mp4
