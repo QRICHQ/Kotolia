@@ -27,6 +27,38 @@ final class CaptionSourceTests: XCTestCase {
     }
   }
 
+  func testLocalFileKeepsSizeAndModificationDateInTheRangePlan() async throws {
+    let access = Input()
+    let relative = "incoming/" + UUID().uuidString + ".mp4"
+    let file = Core.root.appending(path: relative)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let media = CaptionMedia(row: ["id": "local", "path": relative])
+    let source = try CaptionSource(access: access, media: media, local: true, position: 0, capture: nil)
+    defer { source.close() }
+    var fingerprints = Set<String>()
+    var byteCount = 0
+    for (timestamp, length) in [(1_700_000_000, 256), (1_700_000_001, 256), (1_700_000_001, 512)] {
+      if length != byteCount {
+        try Data(repeating: 0, count: length).write(to: file)
+        byteCount = length
+      }
+      let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
+      try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+      let prepared = try await source.prepare("")
+      let expected = try await Core.call("rangePlan", [
+        "duration": 30_000, "length": length, "validator": date.timeIntervalSince1970,
+      ])
+      XCTAssertEqual(prepared.fingerprint, expected.s("fingerprint"))
+      XCTAssertEqual(prepared.plan.length, length)
+      XCTAssertEqual(prepared.plan.ends, [30_000])
+      fingerprints.insert(prepared.fingerprint)
+    }
+    XCTAssertEqual(fingerprints.count, 3)
+    XCTAssertTrue(access.files.isEmpty)
+    XCTAssertEqual(access.yields, 0)
+  }
+
   func testPreviewMayChangeLocationButNotTimeline() async throws {
     let access = Input()
     let media = CaptionMedia(row: ["id": "movie", "url": "https://example.org/first.m3u8"])

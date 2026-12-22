@@ -79,12 +79,21 @@ final class CaptionSource {
       return try await Core.call("rangePlan", [
         "duration": duration, "length": media.row.n("size"), "validator": media.row.s("fingerprint")])
     }
-    let url = base
-    let (length, modified) = try await Task.detached {
-      let info = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-      return (info.fileSize ?? 0, info.contentModificationDate?.timeIntervalSince1970 ?? 0)
-    }.value
-    return try await Core.call("rangePlan", ["duration": duration, "length": length, "validator": modified])
+    return try await Self.filePlan(at: base, duration: duration)
+  }
+
+  // Keep metadata lookup and the range request together, without waiting for a UI turn between them.
+  @concurrent private static func filePlan(at url: URL, duration: Int) async throws -> Record {
+    try Task.checkCancellation()
+    // URL can cache values across preparations of a file updated in place.
+    var current = url
+    current.removeAllCachedResourceValues()
+    let info = try current.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+    try Task.checkCancellation()
+    return try await Core.call("rangePlan", [
+      "duration": duration, "length": info.fileSize ?? 0,
+      "validator": info.contentModificationDate?.timeIntervalSince1970 ?? 0,
+    ])
   }
 
   func prepare(_ resumeRun: String) async throws -> Prepared {
