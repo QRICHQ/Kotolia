@@ -86,6 +86,8 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
 - Preserve the iOS 27 Liquid Glass design, adaptive light and dark appearances, readable contrast,
   safe areas and folded or wide layouts. Use native SwiftUI controls on iOS and the existing
   Compose theme and components on Android. Provide legible frosted or opaque fallbacks over web views.
+- Keep the player frame finite and nonnegative while a pane is smaller than its insets.
+  Check the normal geometry in portrait, landscape and both fold directions.
 - Use platform pickers, menus and the existing selection components. Route transient messages
   through `LibraryStore.note` and the top overlay. Keep bottom controls clear of snackbars.
 - Keep the level-2 browser aligned with iOS 27 Safari Compact. Use an edge-to-edge WebView or
@@ -127,6 +129,10 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   UDID with parallel testing disabled. Run `native/scripts/test-mobile.sh android` or
   `native/scripts/test-mobile.sh ios` using prebuilt binaries and fixtures. Preserve existing
   devices, libraries and server accounts.
+- For iOS UI comparisons, pair screenshots by test identifier and attachment name. Both
+  players use the same zoom screenshot names. Match the language, theme and model selection
+  as well as the media fixture. Each `-viewingTest` launch gets a fresh library. Standard
+  preferences can persist across launches.
 - Exercise the [shared scheduling cases](native/tests/contracts/caption-scheduling.json)
   in Android JVM tests, iOS unit tests and native audio tests. For subtitle changes check a
   seek, pause and resume, late reads, cached windows, partial translations and version reuse.
