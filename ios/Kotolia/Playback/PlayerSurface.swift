@@ -93,6 +93,8 @@ struct PlayerSurface: View {
   @State private var controls = true
   @State private var firstFrame = false
   @State private var playing = false
+  @State private var waiting = false
+  @State private var stalled = false
   @AppStorage("swipeToSeek") private var swipe = true
   @State private var preview: SeekPreview?
   @AppStorage("holdSpeed") private var storedHoldSpeed = 3.0
@@ -374,6 +376,10 @@ struct PlayerSurface: View {
           }
         }
       }.padding(bleed.padding)
+      if stalled && !visible && preview == nil {
+        ProgressView().controlSize(.large).tint(.white).allowsHitTesting(false)
+          .accessibilityIdentifier("player.waiting")
+      }
       if let adjustment {
         LevelFeedback(text: adjustment)
           .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
@@ -424,7 +430,15 @@ struct PlayerSurface: View {
     }
     .onReceive(player.publisher(for: \.timeControlStatus)) { status in
       playing = status != .paused || fast.queue != nil
+      waiting = status == .waitingToPlayAtSpecifiedRate
       if !playing { controls = true }
+    }
+    .task(id: waiting && fast.queue == nil) {
+      stalled = false
+      guard waiting, fast.queue == nil else { return }
+      // Short waits, such as a jump, pass without a sign.
+      try? await Task.sleep(for: .milliseconds(800))
+      if !Task.isCancelled { stalled = true }
     }
     .onChange(of: fast.queue != nil) { active in
       playing = active || player.timeControlStatus != .paused

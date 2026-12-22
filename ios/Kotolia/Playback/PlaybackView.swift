@@ -290,6 +290,11 @@ struct PlaybackView: View {
         let low = end - playhead.seconds < 4 * Double(fast.active.rate) && (!length.isFinite || end < length - 0.15)
         store.playbackTraffic.update(fast.active.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
           (fast.active.timeControlStatus == .playing && low), feedingPlayer: !media.s("preview").isEmpty)
+        // On a slow download the system waits until the rest would play through, which can take minutes.
+        if fast.queue == nil, options.speed <= 2, player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
+           player.reasonForWaitingToPlay == .toMinimizeStalls, end - playhead.seconds >= 5 * max(1, options.speed) {
+          player.playImmediately(atRate: Float(options.speed))
+        }
       }
       if seconds.isFinite && seconds < 1e10 {
         time = Int(max(0, seconds) * 1000)
