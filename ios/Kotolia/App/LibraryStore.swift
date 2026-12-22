@@ -99,18 +99,17 @@ final class LibraryStore: ObservableObject {
     set { tasks.label = newValue }
   }
   var stopping: Bool { tasks.stopping }
-  let playbackTraffic = PlaybackTraffic()
-  @Published var streamCache: PlaybackDownload?
-  @Published var transfers = [PlaybackDownload]()
-  var pendingPlayback: String?
-  var saving: PlaybackDownload? {
-    transfers.first { $0.source.absoluteString == selected?.s("url") || (!id.isEmpty && $0.mediaID == id) }
+  @Published var downloads = DownloadManager()
+  var playbackTraffic: PlaybackTraffic { downloads.traffic }
+  var streamCache: PlaybackDownload? { downloads.preview }
+  var transfers: [PlaybackDownload] { downloads.transfers }
+  var pendingPlayback: String? {
+    get { downloads.pendingPlayback }
+    set { downloads.pendingPlayback = newValue }
   }
+  var saving: PlaybackDownload? { downloads.matching(source: selected?.s("url"), media: id) }
   var downloadPercent: Int { saving?.percent ?? 0 }
-  var canDownload: Bool {
-    let limit = max(1, min(6, UserDefaults.standard.object(forKey: "videoLimit") as? Int ?? 3))
-    return transfers.filter { !$0.completed && !$0.queued }.count < limit
-  }
+  var canDownload: Bool { downloads.hasRoom }
   var progress: Double {
     get { tasks.progress }
     set { tasks.progress = newValue }
@@ -146,14 +145,7 @@ final class LibraryStore: ObservableObject {
           try url.setResourceValues(values)
         }
       }
-      if let key = UserDefaults.standard.string(forKey: "transientPreview") {
-        cleanDownload(key)
-        UserDefaults.standard.removeObject(forKey: "transientPreview")
-      }
-      if let key = UserDefaults.standard.string(forKey: "finishedPreview") {
-        cleanDownload(key)
-        UserDefaults.standard.removeObject(forKey: "finishedPreview")
-      }
+      cleanAbandonedPreviews()
       launch {
         if !UserDefaults.standard.bool(forKey: "sharedTranslationV1") {
           if self.cloudEnabled {
@@ -218,8 +210,7 @@ final class LibraryStore: ObservableObject {
     var item = source
     if let original { item["original"] = original }
     if let cache = streamCache, cache.source.absoluteString != item.s("url") || item.s("kind") != "online_stream" || (item.n("webLive") == 1 && !item.s("webCaptionSource").isEmpty) {
-      cache.worker?.cancel()
-      streamCache = nil
+      downloads.discardPreview()
     }
     if item.n("browserMedia") != 1 { prepareStream(&item) }
     playback.select(start: item.n("position"), length: item.n("duration"))
@@ -234,8 +225,7 @@ final class LibraryStore: ObservableObject {
     pendingPlayback = nil
     webAudio?.end()
     webAudio = nil
-    streamCache?.worker?.cancel()
-    streamCache = nil
+    downloads.discardPreview()
     releasePlaybackDownload()
     playbackPreparation = nil
     autoOffer = []

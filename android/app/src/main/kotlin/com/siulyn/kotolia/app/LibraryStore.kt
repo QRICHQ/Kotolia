@@ -19,10 +19,9 @@ import com.siulyn.kotolia.core.TranslationBackend
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
-import com.siulyn.kotolia.downloads.PlaybackDownload
-import com.siulyn.kotolia.downloads.VideoRequests
+import com.siulyn.kotolia.downloads.DownloadManager
 import com.siulyn.kotolia.downloads.prepareStream
-import com.siulyn.kotolia.downloads.discardStreamFiles
+import com.siulyn.kotolia.downloads.cleanAbandonedPreviews
 import com.siulyn.kotolia.downloads.releasePlaybackDownload
 import com.siulyn.kotolia.library.reconcileSeriesArtwork
 import com.siulyn.kotolia.library.collectionId
@@ -73,26 +72,14 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val taskRunning get() = tasks.busy
     val stopping get() = tasks.stopping
     var taskLabel: String by tasks::label
-    val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
-    var streamCache by mutableStateOf<PlaybackDownload?>(null)
-    val transfers = mutableStateListOf<PlaybackDownload>()
-    @Volatile var pendingPlayback: String? = null
-    val saving get() = transfers.firstOrNull { it.source == selected?.s("url") || (id.isNotEmpty() && it.mediaId == id) }
+    val downloads = DownloadManager(prefs)
+    val playbackTraffic get() = downloads.traffic
+    val streamCache get() = downloads.preview
+    val transfers get() = downloads.queue.transfers
+    var pendingPlayback: String? by downloads::pendingPlayback
+    val saving get() = downloads.queue.matching(selected?.s("url"), id)
     val downloadPercent get() = saving?.percent ?: 0
-    var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 3).coerceIn(1, 6))
-    var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 6).coerceIn(1, 16))
-    var globalRequestLimit by mutableIntStateOf(VideoRequests.valid(prefs.getInt("globalRequestLimit", VideoRequests.DEFAULT)))
-        private set
-
-    init { VideoRequests.shared.resize(globalRequestLimit) }
-
-    fun changeRequestLimit(limit: Int) {
-        globalRequestLimit = VideoRequests.valid(limit)
-        VideoRequests.shared.resize(globalRequestLimit)
-        prefs.edit().putInt("globalRequestLimit", globalRequestLimit).apply()
-    }
-
-    val canDownload get() = transfers.count { !it.completed && !it.queued } < videoLimit
+    val canDownload get() = downloads.queue.hasRoom(downloads.videoLimit)
     val captionTask = CaptionTask()
     val captions get() = captionTask.progress
     val captionActive get() = taskRunning && captionTask.media == id && id.isNotEmpty()
@@ -198,17 +185,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         File(root, "media").mkdirs()
         File(root, "incoming").mkdirs()
         launch {
-            prefs.getString("transientPreview", null)?.let { key ->
-                discardStreamFiles(key)
-                if (prefs.getString("transientPreview", null) == key)
-                    prefs.edit().remove("transientPreview").apply()
-            }
-            // A terminated player can leave its completed HLS cache behind.
-            val old = prefs.getString("finishedPreview", null)
-            if (old != null && runCatching { UUID.fromString(old).toString() }.getOrNull() == old) {
-                withContext(Dispatchers.IO) { File(root, "incoming/$old.parts").deleteRecursively() }
-                prefs.edit().remove("finishedPreview").apply()
-            }
+            cleanAbandonedPreviews()
             reload()
             reconcileModels()
             request("migrate")
@@ -281,8 +258,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         pendingPlayback = null
         webAudio?.end()
         webAudio = null
-        streamCache?.worker?.cancel()
-        streamCache = null
+        downloads.discardPreview()
         cloud.cancel()
         releasePlaybackDownload()
         playbackCaptions.clearOffer()

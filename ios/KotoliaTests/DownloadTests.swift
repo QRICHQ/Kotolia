@@ -3,6 +3,46 @@ import XCTest
 
 @MainActor
 final class DownloadTests: XCTestCase {
+  func testOnlyDisposablePreviewIsCancelledWhenPlayerCloses() async throws {
+    var downloads = DownloadManager()
+    let saved = PlaybackDownload(URL(string: "https://example.org/saved.mp4")!, "Test", 0, "saved")
+    saved.onDemand = true
+    saved.mediaID = "original"
+    saved.worker = Task { @MainActor in }
+    downloads.preview = saved
+    downloads.promote(saved)
+    downloads.discardPreview()
+    XCTAssertNil(downloads.preview)
+    XCTAssertFalse(saved.streaming)
+    XCTAssertFalse(try XCTUnwrap(saved.worker).isCancelled)
+    XCTAssertTrue(downloads.matching(source: nil, media: "original") === saved)
+    XCTAssertTrue(downloads.matching(source: saved.source.absoluteString, media: "") === saved)
+    let temporary = PlaybackDownload(URL(string: "https://example.org/other.mp4")!, "Test", 0, "temporary")
+    XCTAssertTrue(downloads.existing(key: saved.key, source: temporary.source, media: "") === saved)
+    temporary.worker = Task { @MainActor in }
+    downloads.preview = temporary
+    downloads.discardPreview()
+    XCTAssertTrue(try XCTUnwrap(temporary.worker).isCancelled)
+    XCTAssertEqual(downloads.transfers.count, 1)
+    XCTAssertTrue(downloads.remove(saved))
+    XCTAssertFalse(downloads.remove(saved))
+  }
+
+  func testCancelledTicketDoesNotConsumeCapacity() async {
+    var downloads = DownloadManager()
+    let cancelled = PlaybackDownload(URL(string: "https://example.org/1.mp4")!, "Test", 0, "cancelled")
+    cancelled.queued = true
+    cancelled.worker = Task { @MainActor in }
+    cancelled.worker?.cancel()
+    let next = PlaybackDownload(URL(string: "https://example.org/2.mp4")!, "Test", 0, "next")
+    next.queued = true
+    downloads.add(cancelled)
+    downloads.add(next)
+    downloads.admit()
+    XCTAssertTrue(cancelled.queued)
+    XCTAssertFalse(next.queued)
+  }
+
   func testQueueFillsVacanciesInOrder() async throws {
     let store = LibraryStore()
     let saved = UserDefaults.standard.object(forKey: "videoLimit")
@@ -12,18 +52,18 @@ final class DownloadTests: XCTestCase {
       PlaybackDownload(URL(string: "https://example.org/\(index).mp4")!, "Test", 0, UUID().uuidString)
     }
     for video in videos { video.queued = true }
-    store.transfers = videos
-    store.startQueuedDownloads()
+    for video in videos { store.downloads.add(video) }
+    store.downloads.admit()
     XCTAssertEqual(videos.map(\.queued), [false, false, false, true, true, true])
     videos[1].completed = true
-    store.startQueuedDownloads()
+    store.downloads.admit()
     XCTAssertFalse(videos[3].queued)
     XCTAssertTrue(videos[4].queued)
     UserDefaults.standard.set(1, forKey: "videoLimit")
-    store.startQueuedDownloads()
+    store.downloads.admit()
     XCTAssertTrue(videos[4].queued)
     UserDefaults.standard.set(6, forKey: "videoLimit")
-    store.startQueuedDownloads()
+    store.downloads.admit()
     XCTAssertFalse(videos.contains(where: { $0.queued }))
   }
 

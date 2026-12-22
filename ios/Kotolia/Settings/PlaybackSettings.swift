@@ -64,7 +64,7 @@ struct DownloadSettings: View {
         Text("Four of these requests are reserved for playback.")
       }
     }
-    .onChange(of: videoLimit) { _ in store.startQueuedDownloads() }
+    .onChange(of: videoLimit) { _ in store.downloads.admit() }
     .navigationTitle("Download settings")
     .navigationBarTitleDisplayMode(.inline)
   }
