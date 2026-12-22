@@ -66,5 +66,13 @@ struct CueRow<Actions: View>: View, Equatable {
     .contextMenu(menuItems: actions)
     .animation(still ? nil : .spring(response: 0.48, dampingFraction: 0.86), value: current)
     .animation(.easeOut(duration: 0.2), value: browsing)
+    .placedWhole()
+  }
+}
+
+private extension View {
+  /// Lines arriving above move a row at once. Its own animations must not carry it across its neighbours.
+  @ViewBuilder func placedWhole() -> some View {
+    if #available(iOS 17, *) { geometryGroup() } else { self }
   }
 }

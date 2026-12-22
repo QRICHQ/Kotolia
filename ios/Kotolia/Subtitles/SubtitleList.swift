@@ -52,6 +52,11 @@ struct SubtitleList: View {
   private var spoken: Int? { selection.active.first.map { timeline.rows[$0].cueID } }
   private var following: Bool { follow && !cursor.browsing && !cursor.searching }
 
+  /// Where someone browses. While the film is followed the reader alone moves the lines, as two owners pull them apart.
+  private var place: Binding<Int?> {
+    Binding(get: { following ? nil : cursor.position }, set: { if !following { cursor.position = $0 } })
+  }
+
   var body: some View {
     ScrollViewReader { reader in
       VStack(spacing: 0) {
@@ -68,7 +73,7 @@ struct SubtitleList: View {
             }
           }.trackCues().padding(.top, 14).padding(.bottom, 200)
         }
-        .trackCursor($cursor.position)
+        .trackCursor(place)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { gesture in
@@ -83,13 +88,19 @@ struct SubtitleList: View {
         .onChange(of: spoken) { cue in
           if following, let cue { glide(reader, cue) }
         }
-        // Lines filled in above, or their translations, would push the current one away. Put it back once its glide has ended.
+        // The next look around starts from the line being read, not from where the last one ended.
+        .onChange(of: following) { active in
+          if active { cursor.position = nil }
+        }
+        // Lines filled in above, or their translations, would push the current one away. Put it back before that is drawn.
+        .onChange(of: ObjectIdentifier(timeline)) { _ in
+          if let line = held, line.until <= Date() { hold(reader, line.cue) }
+        }
+        // Lines that arrived during a glide are made up for once it has ended.
         .task(id: ObjectIdentifier(timeline)) {
-          guard following, let line = held else { return }
-          let rest = line.until.timeIntervalSinceNow
-          if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
-          guard !Task.isCancelled, following, held?.cue == line.cue, spoken == nil || spoken == line.cue else { return }
-          reader.scrollTo(line.cue, anchor: Self.reading)
+          guard let line = held, line.until > Date() else { return }
+          try? await Task.sleep(for: .seconds(line.until.timeIntervalSinceNow))
+          if !Task.isCancelled { hold(reader, line.cue) }
         }
         .onAppear {
           if following, let nearest { held = (nearest, Date()); reader.scrollTo(nearest, anchor: Self.reading) }
@@ -132,6 +143,11 @@ struct SubtitleList: View {
 
   /// A little below the top, so the lines already heard stay in sight for a moment.
   private static let reading = UnitPoint(x: 0, y: 0.14)
+
+  private func hold(_ reader: ScrollViewProxy, _ cue: Int) {
+    guard following, held?.cue == cue, spoken == nil || spoken == cue else { return }
+    reader.scrollTo(cue, anchor: Self.reading)
+  }
 
   private func glide(_ reader: ScrollViewProxy, _ cue: Int) {
     held = (cue, Date().addingTimeInterval(still ? 0 : 0.65))

@@ -645,7 +645,7 @@ final class ViewingFlowTests: XCTestCase {
     save("provider-options")
   }
 
-  private func openMockTranslation() {
+  private func openMockTranslation(playing: Bool = false) {
     openProvider()
     let key = app.secureTextFields["cloud.apiKey"].firstMatch
     tap(key)
@@ -658,9 +658,43 @@ final class ViewingFlowTests: XCTestCase {
     tap(app.buttons["Library"].firstMatch)
     tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch)
     XCTAssertTrue(item("subtitles.translate").waitForExistence(timeout: 5))
-    if item("player.playPause").exists { item("player.playPause").tap() }
+    if playing {
+      // Look around and play on from a later line, so there are lines above it to grow as well.
+      app.swipeUp()
+      app.swipeUp()
+      let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "subtitles.row."))
+      rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 450 }?.tap()
+    } else if item("player.playPause").exists { item("player.playPause").tap() }
     tap(item("subtitles.translate"))
     XCTAssertTrue(item("subtitles.progress").waitForExistence(timeout: 6))
+  }
+
+  func testLinesStayPutWhileTranslating() async throws {
+    start(language: "en", movie: try await TestMovie.make(), arguments: ["-mockCloud", "-untranslatedMovie"])
+    openMockTranslation(playing: true)
+    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "subtitles.row."))
+    let spoken = rows.matching(NSPredicate(format: "selected == YES")).firstMatch
+    // Translations make the lines taller all around the spoken one, which has to stay at reading height.
+    for _ in 0 ..< 8 {
+      try await Task.sleep(for: .milliseconds(700))
+      XCTAssertTrue(spoken.waitForExistence(timeout: 3))
+      let below = spoken.frame.minY - item("subtitles.find").frame.maxY
+      XCTAssertGreaterThan(below, -20)
+      XCTAssertLessThan(below, 220)
+    }
+    save("lines-while-translating")
+    // Looking around twice starts from the lines in sight both times.
+    if item("player.playPause").exists { item("player.playPause").tap() }
+    app.swipeUp()
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 4))
+    tap(item("subtitles.current"))
+    try await Task.sleep(for: .seconds(1))
+    let line = spoken.exists ? spoken.identifier : rows.firstMatch.identifier
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.75))
+    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 40)))
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertTrue(item(line).isHittable)
+    save("second-look")
   }
 
   func testSearchWhileTranslating() async throws {
@@ -690,7 +724,10 @@ final class ViewingFlowTests: XCTestCase {
     XCTAssertTrue(item("subtitles.translate").waitForExistence(timeout: 8))
     save("translation-paused")
     tap(item("subtitles.translate"))
-    XCTAssertTrue(app.staticTexts["60 of 60 lines"].firstMatch.waitForExistence(timeout: 16))
+    // A finished script says nothing about itself.
+    XCTAssertTrue(item("subtitles.progress").waitForExistence(timeout: 6))
+    XCTAssertTrue(item("subtitles.progress").waitForNonExistence(timeout: 20))
+    XCTAssertFalse(item("subtitles.translate").exists)
     XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mock translation")).firstMatch.exists)
     save("translation-complete")
   }
