@@ -55,7 +55,7 @@ Does it still light up?
 
 <a id="start"></a>
 
-## 初次见面，三步开工
+## 👋 初次见面，三步开工
 
 > 「先把模型搬进来，之后断网也能干活。」
 
@@ -67,7 +67,7 @@ Does it still light up?
 
 <a id="offline"></a>
 
-## 技能一：离线听写与翻译
+## 🎧 技能一：离线听写与翻译
 
 > 「飞行模式？没问题，我就住在手机里。」
 
@@ -76,7 +76,7 @@ Does it still light up?
 - **可以随时停下。** 已生成的句子会保留，下次接着做。
 - **两人同时说话时尝试拆开。** 在「设置 → 字幕与翻译」开启「分开重叠人声」，尽量拆成两条字幕，分不清时保留一条。
 
-### 听错了？单句重来
+### ✏️ 听错了？单句重来
 
 点一句字幕，画面就回到那一刻。没听清可以只重新识别这一句，译得不好可以附上要求重译，不满意还能撤销。
 
@@ -84,7 +84,7 @@ Does it still light up?
 
 <a id="browser"></a>
 
-## 技能二：网页视频边看边译
+## 🌐 技能二：网页视频边看边译
 
 <img src="assets/screenshots/home.png" width="190" align="right" alt="浏览器起始页，看板娘趴在搜索框上">
 
@@ -96,7 +96,7 @@ Does it still light up?
 
 <a id="media"></a>
 
-### 揪出藏在网页里的视频
+### 🔍 揪出藏在网页里的视频
 
 先播放正片，再点底栏的「网页视频」。Kotolia 会汇总播放器、字幕轨和最近加载的资源，标出当前视频，合并重复链接。
 
@@ -113,7 +113,7 @@ Does it still light up?
 
 <a id="library"></a>
 
-## 技能三：直连 NAS 和媒体服务器
+## 🗄️ 技能三：直连 NAS 和媒体服务器
 
 > 「只看不动，服务器上的文件一个字节都不改。」
 
@@ -128,7 +128,7 @@ Does it still light up?
 
 <a id="models"></a>
 
-## 装备栏：本地模型
+## 🎒 装备栏：本地模型
 
 > 「按需领取，每一件都验过指纹。」
 
@@ -146,7 +146,7 @@ Does it still light up?
 
 <a id="privacy"></a>
 
-## 保密协议
+## 🤫 保密协议
 
 > 「你看了什么，我不会往外说。」
 
@@ -156,7 +156,7 @@ Does it still light up?
 
 <a id="limits"></a>
 
-## 我也有做不到的事
+## 🙈 我也有做不到的事
 
 > 「听错的时候，请温柔一点。」
 
@@ -167,7 +167,7 @@ Does it still light up?
 
 <a id="project"></a>
 
-## 拆开看看：工作原理
+## 🔧 拆开看看：工作原理
 
 两个客户端各用原生技术实现，共用一个 C++17 核心。
 
@@ -184,7 +184,7 @@ Does it still light up?
 
 <a id="build"></a>
 
-## 从源码构建
+## 🛠️ 从源码构建
 
 在 macOS 上准备 Python 3、Go 1.26.4+、CMake 3.22+ 和 Xcode 命令行工具。首次构建会联网下载[原生依赖](native/scripts/deps.py)和 [FFmpeg 源码](native/scripts/ffmpeg.lock)。
 
@@ -210,7 +210,7 @@ open ios/Kotolia.xcodeproj
 
 </details>
 
-## 参与贡献
+## 🤝 参与贡献
 
 欢迎报告问题、改进翻译或提交代码，请先看[贡献指南](CONTRIBUTING.md)。提交前运行轻量检查，需要 Node.js 22。
 
@@ -222,13 +222,13 @@ make check
 
 `make test` 会额外运行共享核心测试，需要支持 libx264 和 libopus 的 `ffmpeg`。
 
-## 许可
+## 📄 许可
 
 源码和文档采用 [Apache License 2.0](LICENSE)，再分发时请保留[署名声明](NOTICE)。[第三方依赖](native/licenses/README.md)与[模型权重](native/resources/MODELS_MANIFEST.json)各有其许可条款。
 
 Kotolia 的名称、标志和图标不在 Apache 2.0 授权内。个人编译和内部测试可以保留，公开分发自己的版本请换用自己的品牌，详见[品牌使用声明](TRADEMARKS.md)。
 
-## Star 趋势
+## ⭐ Star 趋势
 
 <p align="center">
   <a href="https://www.star-history.com/?repos=QRICHQ%2FKotolia&amp;type=date&amp;legend=top-left">

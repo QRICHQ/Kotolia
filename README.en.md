@@ -55,7 +55,7 @@ Videos can come from your phone, a NAS, a media server or a web page playing in 
 
 <a id="start"></a>
 
-## Nice to meet you: three steps to start
+## 👋 Nice to meet you: three steps to start
 
 > “Help me move the models in. After that, I can work without a connection.”
 
@@ -67,7 +67,7 @@ Set the spoken language to automatic, Japanese or English. Translate into Simpli
 
 <a id="offline"></a>
 
-## Skill 1: Transcribe and translate offline
+## 🎧 Skill 1: Transcribe and translate offline
 
 > “Airplane mode? No problem. I live in your phone.”
 
@@ -76,7 +76,7 @@ Set the spoken language to automatic, Japanese or English. Translate into Simpli
 - **Stops whenever you like.** Finished lines are kept and you can resume later.
 - **Tries to separate overlapping voices.** Turn on **Split overlapping voices** under **Settings → Subtitles and translation** to get two subtitles when two people talk at once. If they can't be told apart, you get one.
 
-### Misheard? Redo just that line
+### ✏️ Misheard? Redo just that line
 
 Tap a line to jump back to that moment. You can transcribe just that line again, or retranslate it with extra instructions and undo the result if you don't like it.
 
@@ -84,7 +84,7 @@ Regenerating saves a new version, so earlier edits are never lost. You can adjus
 
 <a id="browser"></a>
 
-## Skill 2: Live captions on web pages
+## 🌐 Skill 2: Live captions on web pages
 
 <img src="assets/screenshots/home.png" width="190" align="right" alt="Browser start page with the mascot leaning on the search field">
 
@@ -96,7 +96,7 @@ The web player supports gestures. Swipe up or down on the left for brightness an
 
 <a id="media"></a>
 
-### Track down videos hidden in a page
+### 🔍 Track down videos hidden in a page
 
 Start the video you want, then tap **Web video** in the bottom bar. Kotolia gathers players, subtitle tracks and recently loaded resources, marks the current video and merges duplicate links.
 
@@ -113,7 +113,7 @@ Under **Settings → Browser → Web video scripts**, create a script or import 
 
 <a id="library"></a>
 
-## Skill 3: Connect to NAS and media servers
+## 🗄️ Skill 3: Connect to NAS and media servers
 
 > “I only look. Not one byte on your server changes.”
 
@@ -128,7 +128,7 @@ Organize videos into series, change covers, mark favorites and resume where you 
 
 <a id="models"></a>
 
-## Equipment: on-device models
+## 🎒 Equipment: on-device models
 
 > “Pick what you need. I check the fingerprint on every piece.”
 
@@ -146,7 +146,7 @@ To skip the translation model, use cloud translation instead. There is a preset 
 
 <a id="privacy"></a>
 
-## Our privacy pact
+## 🤫 Our privacy pact
 
 > “What you watch stays between us.”
 
@@ -156,7 +156,7 @@ Diagnostic logs leave the app only when you export them. They are never uploaded
 
 <a id="limits"></a>
 
-## Things I can't do
+## 🙈 Things I can't do
 
 > “When I mishear something, please be gentle.”
 
@@ -167,7 +167,7 @@ Diagnostic logs leave the app only when you export them. They are never uploaded
 
 <a id="project"></a>
 
-## A look inside: how it works
+## 🔧 A look inside: how it works
 
 Each client is built with its platform's native tools, and both share one C++17 core.
 
@@ -184,7 +184,7 @@ Each client is built with its platform's native tools, and both share one C++17 
 
 <a id="build"></a>
 
-## Build from source
+## 🛠️ Build from source
 
 On macOS, install Python 3, Go 1.26.4+, CMake 3.22+ and the Xcode Command Line Tools. The first build downloads [native dependencies](native/scripts/deps.py) and the [FFmpeg source](native/scripts/ffmpeg.lock).
 
@@ -210,7 +210,7 @@ Select the Kotolia target in Xcode. Under Signing & Capabilities, enable automat
 
 </details>
 
-## Contributing
+## 🤝 Contributing
 
 Bug reports, translation fixes and code are welcome. Start with the [contributing guide](CONTRIBUTING.md). Before submitting, run the quick checks, which need Node.js 22.
 
@@ -222,13 +222,13 @@ make check
 
 `make test` also runs the shared core tests and needs an `ffmpeg` with libx264 and libopus.
 
-## License
+## 📄 License
 
 Code and documentation are licensed under [Apache License 2.0](LICENSE). Keep the [notices](NOTICE) when redistributing. [Third-party dependencies](native/licenses/README.md) and [model weights](native/resources/MODELS_MANIFEST.json) have their own terms.
 
 The Kotolia name, logo and icons are not covered by Apache 2.0. You may keep them in personal builds and internal tests, but use your own branding for anything you distribute publicly. See the [brand policy](TRADEMARKS.md).
 
-## Star history
+## ⭐ Star history
 
 <p align="center">
   <a href="https://www.star-history.com/?repos=QRICHQ%2FKotolia&amp;type=date&amp;legend=top-left">
