@@ -382,7 +382,8 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal((await scan()).inlineIntent.name,"generate");
     // Polling the sheet bridge must never replace or relocate the DOM controls.
     const id=(await scan()).layerID;
-    const status=key=>page.evaluate(key=>document[Symbol.for("kotolia.inline")].nativeStatus(key),key);
+    // Read it as both clients do: the layer may already have removed itself, which also means no status.
+    const status=key=>page.evaluate(key=>document[Symbol.for("kotolia.inline")]?.nativeStatus(key)??null,key);
     assert.equal(await status(-1),null);
     await status(id);
     assert.equal((await status(id)).scan,false);
