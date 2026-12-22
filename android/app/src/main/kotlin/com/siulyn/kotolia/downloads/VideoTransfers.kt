@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.downloads
 
+import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.library.remoteTransfer
 import com.siulyn.kotolia.library.serverError
@@ -19,14 +20,14 @@ internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     prefs.getString("transientPreview", null)?.let { key ->
         discardStreamFiles(key)
         if (prefs.getString("transientPreview", null) == key)
-            prefs.edit().remove("transientPreview").apply()
+            prefs.edit { remove("transientPreview") }
     }
     // A terminated player can leave its completed HLS cache behind.
     val old = prefs.getString("finishedPreview", null)
     if (old != null && runCatching { UUID.fromString(old).toString() }.getOrNull() == old) {
         withContext(Dispatchers.IO) { File(root, "incoming/$old.parts").deleteRecursively() }
         if (prefs.getString("finishedPreview", null) == old)
-            prefs.edit().remove("finishedPreview").apply()
+            prefs.edit { remove("finishedPreview") }
     }
 }
 
@@ -53,7 +54,7 @@ internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
     session.onDemand = true
     session.mediaId = item.s("id")
     downloads.preview = session
-    prefs.edit().putString("transientPreview", key).apply()
+    prefs.edit { putString("transientPreview", key) }
     runTransfer(session, ext)
     return JSONObject(item.toString()).put("waitingForCache", session.token)
 }
@@ -75,7 +76,7 @@ internal fun LibraryStore.releasePlaybackDownload(completed: PlaybackDownload? =
         request("previewClose", "token" to session.token)
         withContext(Dispatchers.IO) { File(root, "incoming/${session.key}.parts").deleteRecursively() }
         if (prefs.getString("finishedPreview", null) == session.key)
-            prefs.edit().remove("finishedPreview").apply()
+            prefs.edit { remove("finishedPreview") }
     }
 }
 
@@ -155,7 +156,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             Diagnostics.event("download.started")
             status("downloading")
             if (prefs.getString("transientPreview", null) == key)
-                prefs.edit().remove("transientPreview").apply()
+                prefs.edit { remove("transientPreview") }
             reload()
         }
         try {
@@ -183,7 +184,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 session.completed = true
                 session.mediaId = saved.s("id")
                 if (session.endpoint.isEmpty() || selected?.s("preview") != session.endpoint) releasePlaybackDownload(session)
-                else if (hls) prefs.edit().putString("finishedPreview", key).apply()
+                else if (hls) prefs.edit { putString("finishedPreview", key) }
                 note = message(R.string.saved_to_library)
             }
         } catch (e: Exception) {
@@ -203,7 +204,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                     if (streamCache === session) downloads.preview = null
                     discardStreamFiles(key)
                     if (prefs.getString("transientPreview", null) == key)
-                        prefs.edit().remove("transientPreview").apply()
+                        prefs.edit { remove("transientPreview") }
                     return@withContext
                 }
                 if (!hls && !File(file.path + ".resume").exists() && !File(file.path + ".ranges").exists()) {

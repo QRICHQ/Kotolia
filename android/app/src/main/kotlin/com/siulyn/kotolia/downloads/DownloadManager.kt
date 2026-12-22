@@ -2,6 +2,7 @@ package com.siulyn.kotolia.downloads
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
+import androidx.core.content.edit
 
 /** Tracks persistent saves separately from the one disposable playback preview. */
 internal class DownloadManager(private val prefs: SharedPreferences) {
@@ -22,18 +23,18 @@ internal class DownloadManager(private val prefs: SharedPreferences) {
     fun changeVideoLimit(value: Int) {
         videoLimit = value.coerceIn(1, 6)
         queue.admit(videoLimit)
-        prefs.edit().putInt("videoLimit", videoLimit).apply()
+        prefs.edit { putInt("videoLimit", videoLimit) }
     }
 
     fun changeSegmentLimit(value: Int) {
         segmentLimit = value.coerceIn(1, 16)
-        prefs.edit().putInt("segmentLimit", segmentLimit).apply()
+        prefs.edit { putInt("segmentLimit", segmentLimit) }
     }
 
     fun changeRequestLimit(value: Int) {
         requestLimit = VideoRequests.valid(value)
         VideoRequests.shared.resize(requestLimit)
-        prefs.edit().putInt("globalRequestLimit", requestLimit).apply()
+        prefs.edit { putInt("globalRequestLimit", requestLimit) }
     }
 
     fun discardPreview() {

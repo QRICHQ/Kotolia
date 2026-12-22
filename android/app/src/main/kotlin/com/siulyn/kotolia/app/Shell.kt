@@ -80,7 +80,7 @@ internal fun Shell(store: LibraryStore) {
                     NavigationDock(store.tab, { store.tab = it }, { inset = it }, Modifier.align(Alignment.BottomCenter))
                 }
             }
-            if (playing && media != null) {
+            if (playing) {
                 val options = rememberPlayerOptions(store)
                 key(media.s("id")) {
                     PlaybackScreen(store, media, options)

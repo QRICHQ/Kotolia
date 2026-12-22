@@ -1,6 +1,7 @@
 package com.siulyn.kotolia.app
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.siulyn.kotolia.shared.parsePlaybackSpeed
 
 /** Read the existing options file at the point of use. Never derive speech settings from the UI locale. */
@@ -30,7 +31,7 @@ internal class AppPreferences(private val prefs: SharedPreferences) {
             "dark", "light" -> saved
             else -> "system"
         }
-        if (value != saved) prefs.edit().putString("theme", value).apply()
+        if (value != saved) prefs.edit { putString("theme", value) }
         return value
     }
 }

@@ -90,7 +90,7 @@ internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
                 store.cloud.enabled || !store.supportsLocalTranslation || local == null -> providerSummary(store)
                 local.optBoolean("ready") -> local.s("name").substringBefore(" (")
                 pendingPlan?.members?.any { it.s("id") == local.s("id") } == true ->
-                    stringResource(if (pending?.paused == true) R.string.paused else R.string.model_downloading)
+                    stringResource(if (pending.paused) R.string.paused else R.string.model_downloading)
                 else -> stringResource(R.string.model_not_downloaded)
             }
             SettingsLink(SettingsPage.Translators, selected, open = open)

@@ -67,6 +67,23 @@ class DownloadQueueTest {
         saved.worker!!.cancel()
     }
 
+    @Test fun reopeningRestoresAllThreeLimitsWithoutWritingDefaults() {
+        val settings = MemorySettings()
+        val manager = DownloadManager(settings.prefs)
+        try {
+            manager.changeVideoLimit(2)
+            manager.changeSegmentLimit(12)
+            manager.changeRequestLimit(24)
+            val restored = DownloadManager(settings.prefs)
+            assertEquals(2, restored.videoLimit)
+            assertEquals(12, restored.segmentLimit)
+            assertEquals(24, restored.requestLimit)
+            assertEquals(3, settings.writes)
+        } finally {
+            VideoRequests.shared.resize(VideoRequests.DEFAULT)
+        }
+    }
+
     @Test fun downloadLimitsClampLegacyValuesWithoutResettingOtherOptions() {
         val settings = MemorySettings()
         settings.data["videoLimit"] = 20
