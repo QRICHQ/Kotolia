@@ -30,6 +30,7 @@ import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.library.updateCover
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.library.withoutVideoExtension
+import com.siulyn.kotolia.shared.keyboardCrowds
 import com.siulyn.kotolia.shared.sizeText
 import com.siulyn.kotolia.subtitles.GenerationDialog
 import com.siulyn.kotolia.subtitles.SubtitlePanel
@@ -118,9 +119,12 @@ private fun Playback(store: LibraryStore, media: RowData, options: PlayerOptions
         if (store.openingCover === opening) store.openingCover = null
     }) { destination ->
         FilmGlow(store, media, fullscreen)
-        Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.safeDrawingPadding()
+        // The keyboard belongs to the subtitles and passes in front of the picture. Held sideways, the title makes way too.
+        val crowded = keyboardCrowds()
+        Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
+            .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))
             .padding(horizontal = if (fullscreen) 0.dp else 12.dp)) {
-            if (!fullscreen) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!fullscreen && !crowded) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ store.close() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                 Text(media.s("title").withoutVideoExtension(), Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
@@ -139,8 +143,8 @@ private fun Playback(store: LibraryStore, media: RowData, options: PlayerOptions
                     back, ::captionsAction,
                 )
                 if (!fullscreen) panel.SaveableStateProvider("subtitles") {
-                    Column(Modifier.fillMaxSize().padding(start = pane.panelLeft, top = pane.panelTop)) {
-                        PlayerEpisodes(store, media, options)
+                    Column(Modifier.fillMaxSize().padding(start = pane.panelLeft, top = pane.panelTop).imePadding()) {
+                        if (!crowded) PlayerEpisodes(store, media, options)
                         SubtitlePanel(store, media, timeline, cursor, options.mode, options::display, session.seekable, session.live,
                             player::pause, { player.seekTo(it); player.play() }, Modifier.weight(1f))
                     }

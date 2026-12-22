@@ -27,14 +27,16 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Rows dim and give slightly under the finger instead of showing a ripple. */
 internal object PressDim : IndicationNodeFactory {
@@ -148,6 +150,15 @@ internal fun SoftField(
         visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         singleLine = singleLine, maxLines = maxLines, minLines = minLines, interactionSource = source, shape = shape,
         colors = fieldColors(source, isError))
+}
+
+/** The keyboard of a phone held sideways leaves room for little more than the field being typed in. */
+@Composable
+internal fun keyboardCrowds(): Boolean {
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val open by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    return open && LocalConfiguration.current.screenHeightDp < 480
 }
 
 /** The same field for callers that also control the selection. */

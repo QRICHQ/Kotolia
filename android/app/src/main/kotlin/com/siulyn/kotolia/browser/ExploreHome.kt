@@ -67,12 +67,13 @@ internal fun ExploreHome(store: LibraryStore, draft: MutableState<String>, inlin
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val halo = if (dark) Color(0xFF1E4672) else Color(0xFFC4E3FF)
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val mascot = minOf(138.dp, maxHeight - 100.dp)
+        val mascot = (maxHeight - 100.dp).coerceIn(0.dp, 138.dp)
         val typing = input.isNotBlank()
         // The mascot and the field sit at the optical centre and make way for matches while typing.
         val top by animateDpAsState(if (typing || maxHeight < 480.dp) 8.dp else maxHeight * .23f, spring(.85f, 320f), label = "Start page")
         val shown = rememberScrollState()
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(shown).drawBehind {
+            if (mascot < 60.dp) return@drawBehind
             // A pale moon behind her, as in the films' own skies.
             val centre = Offset(size.width / 2, top.toPx() + mascot.toPx() * .56f)
             val radius = mascot.toPx() * 1.02f
@@ -129,8 +130,11 @@ private fun Collections(store: LibraryStore, open: (ExplorePage) -> Unit, tabs: 
 
 /** The mascot rises from behind the search field, then rests her hands on its edge. She hops when tapped. */
 @Composable
-private fun MascotField(height: Dp, field: @Composable () -> Unit) {
-    if (height < 60.dp) return field()
+private fun MascotField(room: Dp, field: @Composable () -> Unit) {
+    // Without room for her the field keeps its place in the composition. Moving it would drop its focus,
+    // and with it the keyboard that took the room.
+    val shown = room >= 60.dp
+    val height = if (shown) room else 0.dp
     // Both layers share one canvas, 360 wide, with the edge of the field at 298 and the hands from 280 to 330.
     val unit = height / 298f
     var greeted by rememberSaveable { mutableStateOf(false) }
@@ -143,7 +147,7 @@ private fun MascotField(height: Dp, field: @Composable () -> Unit) {
         rise.animateTo(0f, spring(dampingRatio = .62f, stiffness = 210f))
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.size(unit * 360f, height).clipToBounds().semantics { heading(); contentDescription = "Kotolia" }
+        if (shown) Box(Modifier.size(unit * 360f, height).clipToBounds().semantics { heading(); contentDescription = "Kotolia" }
             .clickable(remember { MutableInteractionSource() }, null) {
                 scope.launch {
                     rise.animateTo(.14f, spring(.9f, 900f))
@@ -154,7 +158,7 @@ private fun MascotField(height: Dp, field: @Composable () -> Unit) {
                 .graphicsLayer { translationY = (rise.value * size.height).coerceAtLeast(0f) }, contentScale = ContentScale.FillBounds)
         }
         Box(Modifier.padding(top = height)) { field() }
-        Image(painterResource(R.drawable.mascot_hands), null, Modifier.padding(top = unit * 280f).size(unit * 360f, unit * 50f).graphicsLayer {
+        if (shown) Image(painterResource(R.drawable.mascot_hands), null, Modifier.padding(top = unit * 280f).size(unit * 360f, unit * 50f).graphicsLayer {
             alpha = (grip.value * 3f).coerceIn(0f, 1f)
             translationY = (grip.value - 1f) * 9.dp.toPx()
         }, contentScale = ContentScale.FillBounds)

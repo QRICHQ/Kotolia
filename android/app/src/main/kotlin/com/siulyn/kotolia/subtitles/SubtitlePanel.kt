@@ -38,6 +38,7 @@ import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Motion
 import com.siulyn.kotolia.shared.clock
+import com.siulyn.kotolia.shared.keyboardCrowds
 import com.siulyn.kotolia.shared.SoftField
 
 @Composable
@@ -105,8 +106,9 @@ internal fun SubtitlePanel(
         selected = row
         action = item
     }
+    val tight = searching && keyboardCrowds()
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!tight) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (timeline.bilingual) LanguageSwitch(mode, setMode, Modifier.fillMaxWidth().widthIn(max = 300.dp))
                 else Text(stringResource(if (rows.isEmpty()) R.string.subtitles else R.string.line_by_line),
@@ -124,15 +126,15 @@ internal fun SubtitlePanel(
             }
             StudioMenu(store, media, rows, mode, setMode) { showAction(R.string.edit_subtitle) }
         }
-        if (media.s("preview").isNotEmpty() && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100)
+        if (!tight && media.s("preview").isNotEmpty() && store.saving?.endpoint == media.s("preview") && store.downloadPercent < 100)
             Text(stringResource(R.string.video_progress, store.downloadPercent), style = MaterialTheme.typography.labelMedium)
-        CaptionActions(store, (online && live && !store.studio.optBoolean("needsTranslation")),
+        if (!tight) CaptionActions(store, (online && live && !store.studio.optBoolean("needsTranslation")),
             translate = !offer && !timeline.dual, ::showAction)
         AnimatedVisibility(searching && rows.isNotEmpty(),
             enter = expandVertically(tween(Motion.Emphasis), expandFrom = Alignment.Top) + fadeIn(),
             exit = shrinkVertically(tween(Motion.Emphasis), shrinkTowards = Alignment.Top) + fadeOut()) {
             SoftField(
-                query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(focus),
+                query, { query = it }, Modifier.fillMaxWidth().padding(top = if (tight) 0.dp else 12.dp).focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.search_subtitles)) },
                 singleLine = true, shape = RoundedCornerShape(20.dp),
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
