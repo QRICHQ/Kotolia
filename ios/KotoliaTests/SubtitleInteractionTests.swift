@@ -8,6 +8,21 @@ final class SubtitleInteractionTests: XCTestCase {
     ["id": 21, "start": 200, "end": 350, "text": "Third"],
   ]
 
+  func testSearchReplacesOnlyAnAnchorThatIsMissingFromTheResults() {
+    let timeline = SubtitleTimeline(rows)
+    var cursor = SubtitleCursor(query: "Second", position: 21, browsing: true, searching: true)
+    XCTAssertEqual(cursor.reconcileSearch(timeline.filtered(by: cursor.query)), 17)
+    XCTAssertEqual(cursor.position, 17)
+    XCTAssertNil(cursor.reconcileSearch(rows))
+    XCTAssertEqual(cursor.position, 17)
+    XCTAssertNil(cursor.reconcileSearch([]))
+    XCTAssertNil(cursor.position)
+    cursor.locate()
+    XCTAssertNil(cursor.reconcileSearch(rows))
+    cursor.restore()
+    XCTAssertEqual(cursor.reconcileSearch(timeline.filtered(by: cursor.query)), 17)
+  }
+
   func testRegenerationSelectsOnlyOverlappingWindowsWithOneInitSegment() throws {
     let request = CueRequest(view: ["offset": 100, "run": "run", "selectionGeneration": 3],
                              row: ["id": 7, "start": 800, "end": 1000])

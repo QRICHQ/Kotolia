@@ -25,6 +25,14 @@ struct SubtitleCursor: Equatable {
     browsing = true
     searching = true
   }
+
+  /// Filtering can remove the cue that anchors a scrolled lazy stack.
+  mutating func reconcileSearch(_ matches: [Record]) -> Int? {
+    guard searching, !query.isEmpty else { return nil }
+    if let position, matches.contains(where: { $0.cueID == position }) { return nil }
+    position = matches.first?.cueID
+    return position
+  }
 }
 
 struct SubtitleList: View {
@@ -67,11 +75,7 @@ struct SubtitleList: View {
           if filtered.isEmpty {
             Text("No matching subtitles").foregroundStyle(.secondary).padding()
           }
-          LazyVStack(spacing: 2) {
-            ForEach(filtered, id: \.cueID) { row in
-              line(row, active: active.contains(row.cueID)).id(row.cueID)
-            }
-          }.trackCues().padding(.top, 14).padding(.bottom, 200)
+          cueStack(filtered, active: active).padding(.top, 14).padding(.bottom, 200)
         }
         .trackCursor(place)
         .scrollIndicators(.hidden)
@@ -91,6 +95,13 @@ struct SubtitleList: View {
         // The next look around starts from the line being read, not from where the last one ended.
         .onChange(of: following) { active in
           if active { cursor.position = nil }
+        }
+        .task(id: cursor.searching ? cursor.query : "") { @MainActor in
+          guard cursor.searching, !cursor.query.isEmpty else { return }
+          // Let the filtered collection replace the previous scroll targets first.
+          await Task.yield()
+          guard !Task.isCancelled, let cue = cursor.reconcileSearch(filtered) else { return }
+          reader.scrollTo(cue, anchor: .top)
         }
         // Lines filled in above, or their translations, would push the current one away. Put it back before that is drawn.
         .onChange(of: ObjectIdentifier(timeline)) { _ in
@@ -193,6 +204,19 @@ struct SubtitleList: View {
     }
     .buttonStyle(PressStyle()).accessibilityIdentifier("subtitles.current").padding(.bottom, 18)
     .transition(.move(edge: .bottom).combined(with: .opacity))
+  }
+
+  @ViewBuilder private func cueStack(_ rows: [Record], active: Set<Int>) -> some View {
+    let cues = ForEach(rows, id: \.cueID) { row in
+      line(row, active: active.contains(row.cueID)).id(row.cueID)
+    }
+    // A scrolled lazy stack can keep its previous visible range after filtering
+    // to a single screen. Materialize short searches so their menus always exist.
+    if cursor.searching && rows.count <= 12 {
+      VStack(spacing: 2) { cues }.trackCues()
+    } else {
+      LazyVStack(spacing: 2) { cues }.trackCues()
+    }
   }
 
   private func line(_ row: Record, active: Bool) -> some View {
