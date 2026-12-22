@@ -291,7 +291,10 @@ struct PlayerSurface: View {
       ZStack {
         Picture(player: player, gravity: gravity, onReady: { firstFrame = true })
         // Fast clips lie over the stream, so neither switch can show an empty layer.
-        if let queue = fast.queue { Picture(player: queue, gravity: gravity) }
+        if let clips = fast.queue ?? fast.staged {
+          Picture(player: clips, gravity: gravity, onReady: { fast.pictureReady = true })
+            .id(ObjectIdentifier(clips)).opacity(fast.queue == nil ? 0 : 1)
+        }
       }
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(options.zoom)

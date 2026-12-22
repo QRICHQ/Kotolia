@@ -8,6 +8,9 @@ import Combine
 final class HLSFastPlayback: ObservableObject {
   let player = AVPlayer()
   @Published private(set) var queue: AVQueuePlayer?
+  /// Clips whose picture is being made ready, unseen, behind the stream.
+  @Published private(set) var staged: AVQueuePlayer?
+  var pictureReady = false
   @Published private(set) var preparing = false
   var active: AVPlayer { queue ?? player }
   private var producer: Task<Void, Never>?
@@ -146,6 +149,7 @@ final class HLSFastPlayback: ObservableObject {
     var files = [ObjectIdentifier: URL]()
     defer {
       // An old, cancelled producer must never detach a newer queue.
+      if staged === clips { staged = nil }
       if queue === clips { detach(sync: true) }
       else { clips.removeAllItems() }
       for file in files.values { try? FileManager.default.removeItem(at: file) }
@@ -195,8 +199,12 @@ final class HLSFastPlayback: ObservableObject {
           guard item.status == .readyToPlay else { throw URLError(.cannotDecodeContentData) }
           try Task.checkCancellation()
           // Prepare the clip slightly ahead of the picture and switch when the stream arrives there.
+          // Its layer needs a moment for the first frame, so it exists before the switch.
+          clips.isMuted = true
+          pictureReady = false
+          staged = clips
           var target = 0.0
-          for lead in [0.35, 0.9] {
+          for lead in [0.6, 1.5, 3] {
             let now = player.currentTime().seconds
             guard now.isFinite else { throw URLError(.cannotDecodeContentData) }
             target = now + lead * Double(max(1, player.rate))
@@ -207,10 +215,13 @@ final class HLSFastPlayback: ObservableObject {
             }
             try Task.checkCancellation()
             if clips.status == .readyToPlay { _ = await clips.preroll(atRate: rate) }
+            let limit = ContinuousClock.now + .seconds(3)
+            while !pictureReady && ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(8)) }
             try Task.checkCancellation()
             if player.currentTime().seconds <= target { break }
           }
           if target * 1000 >= Double(end) {
+            staged = nil
             clips.removeAllItems()
             cursor = Int(target * 1000)
             continue
@@ -224,6 +235,7 @@ final class HLSFastPlayback: ObservableObject {
           clips.defaultRate = rate
           clips.playImmediately(atRate: rate)
           queue = clips
+          staged = nil
           preparing = false
           // The stream's picture stays until the layer above it has its first frame.
           player.isMuted = true
