@@ -34,6 +34,35 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
 - Preserve UI behavior, saved preferences, existing databases, subtitle versions and original
   media during refactors. Keep model versions and hashes in [the manifest](native/resources/MODELS_MANIFEST.json).
 
+## State ownership and asynchronous work
+
+- Keep one writable owner for each value. `LibraryStore` exposes state and actions to existing
+  views. Use Compose snapshot state on Android and main-actor publication on iOS. Keep frequent
+  position samples in `PlaybackClock` and automatic-start decisions in `PlaybackCaptions`.
+- Route foreground imports, copies, model setup, recognition and translation through
+  `LibraryTasks` and `TaskCoordinator`. Use the task kind, phase and owner for admission and
+  cancellation. Labels are display text. Wait for polling, the worker and any global core
+  cancellation to finish before admitting a successor. Release ownership even if refresh fails.
+- `SubtitleSession` owns the timeline, source tracks and read tokens. Invalidate outstanding
+  reads on selection, edits and version changes. A confirmed read supersedes a poll. Preserve
+  the difference between a missing `rows` field and an empty array. Keep the same session when
+  handing the current web timeline to the native player.
+- Keep wire conversions in `CaptionContracts`. `OnlineCaptions` connects the job to
+  `CaptionSource` through `CaptionInput`. `CaptionRecovery` checks retry and resume conditions.
+  `CaptionWorker` owns each reader and producer. Give each attempt a fresh session token.
+  A seek interrupts only that attempt. A cache hit can finish before the stream opens.
+- Keep window choice, prefetch, deferred work and cache completion in
+  [the shared scheduler](native/src/subtitles/schedule.cpp). Pass the ordered half-open
+  millisecond intervals once, then send completion deltas. Each task owns one
+  [schedule handle](native/include/kotolia_schedule.h). Release it on every exit, including
+  cancellation. Apply subtitle offsets once. Count recognized time independently of translation.
+- `DownloadManager` owns background saves and the disposable preview. Preserve promoted saves
+  when playback closes. Keep transport orchestration in `VideoTransfers` and per-video state
+  in `PlaybackDownload`. Preserve playback request slots during queue changes.
+- `ModelManager` tracks download progress and checkpoints. Use Android `AppPreferences` and
+  iOS `SubtitlePreferences` for subtitle defaults. Preserve stored keys, explicit empty prompts,
+  legacy selections and the recognition settings of unfinished versions.
+
 ## English source and multilingual UI
 
 - Use English for identifiers, comments, internal messages, error descriptions, event names and logs.
@@ -86,3 +115,19 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
 - Verify changed screens, themes and flows on the relevant targets. For export changes, check
   the saved file, ordering and privacy. Report builds, automated checks and device observations
   separately, including anything left unverified.
+- On this workstation run only one build or one simulator at a time across both platforms.
+  Check `adb devices` and `xcrun simctl list devices booted` before switching. Build with
+  simulators shut down. Use one build worker with `KOTOLIA_JOBS=1`,
+  Gradle `--max-workers=1 --no-parallel` and Xcode `-jobs 1`.
+  Run the built APK on an isolated emulator. For iOS, use
+  `build-for-testing` with a generic simulator destination, then `test-without-building` on one
+  UDID with parallel testing disabled. Run `native/scripts/test-mobile.sh android` or
+  `native/scripts/test-mobile.sh ios` using prebuilt binaries and fixtures. Preserve existing
+  devices, libraries and server accounts.
+- Exercise the [shared scheduling cases](native/tests/contracts/caption-scheduling.json)
+  in Android JVM tests, iOS unit tests and native audio tests. For subtitle changes check a
+  seek, pause and resume, late reads, cached windows, partial translations and version reuse.
+  Compare fixed media, models, settings and devices against the baseline. Report sample counts,
+  timing and memory separately for scheduler measurements, inference and app startup.
+- During large refactors, make descriptive local commits at tested milestones. Keep unrelated
+  changes, generated test data and personal device settings out of those commits.
