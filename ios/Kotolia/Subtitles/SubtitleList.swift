@@ -73,7 +73,10 @@ struct SubtitleList: View {
           if abs(gesture.translation.height) > abs(gesture.translation.width) { cursor.browsing = true }
         })
         .dissolvingEdges()
-        .overlay(alignment: .bottom) { if cursor.browsing || cursor.searching || !follow { locate(reader) } }
+        .overlay(alignment: .bottom) {
+          // The keyboard leaves no room for it beside the search field.
+          if !typing && (cursor.browsing || cursor.searching || !follow) { locate(reader) }
+         }
         .animation(.spring(response: 0.36, dampingFraction: 0.84), value: cursor.browsing)
         .onChange(of: spoken) { cue in
           if following, let cue { glide(reader, cue) }
