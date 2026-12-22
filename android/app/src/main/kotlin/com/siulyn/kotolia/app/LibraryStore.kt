@@ -21,6 +21,7 @@ import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.downloads.PlaybackDownload
+import com.siulyn.kotolia.downloads.VideoRequests
 import com.siulyn.kotolia.downloads.prepareStream
 import com.siulyn.kotolia.downloads.discardStreamFiles
 import com.siulyn.kotolia.downloads.releasePlaybackDownload
@@ -80,11 +81,22 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
     var streamCache by mutableStateOf<PlaybackDownload?>(null)
     val transfers = mutableStateListOf<PlaybackDownload>()
-    var pendingPlayback: String? = null
+    @Volatile var pendingPlayback: String? = null
     val saving get() = transfers.firstOrNull { it.source == selected?.s("url") || (id.isNotEmpty() && it.mediaId == id) }
     val downloadPercent get() = saving?.percent ?: 0
     var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 3).coerceIn(1, 6))
     var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 6).coerceIn(1, 16))
+    var globalRequestLimit by mutableIntStateOf(VideoRequests.valid(prefs.getInt("globalRequestLimit", VideoRequests.DEFAULT)))
+        private set
+
+    init { VideoRequests.shared.resize(globalRequestLimit) }
+
+    fun changeRequestLimit(limit: Int) {
+        globalRequestLimit = VideoRequests.valid(limit)
+        VideoRequests.shared.resize(globalRequestLimit)
+        prefs.edit().putInt("globalRequestLimit", globalRequestLimit).apply()
+    }
+
     val canDownload get() = transfers.count { !it.completed && !it.queued } < videoLimit
     private var inferring by mutableStateOf(false)
     val captions = CaptionProgress()

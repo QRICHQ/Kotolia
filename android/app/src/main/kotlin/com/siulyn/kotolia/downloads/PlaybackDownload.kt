@@ -35,6 +35,13 @@ internal class PlaybackDownload(
     var onDemand = false
     @Volatile var live = false
     @Volatile var promoted = false
+    // A playback cache becomes a background producer when saved. The core
+    // marks individual player reads separately from speculative prefetch.
+    val streaming get() = onDemand && !promoted
+    fun startingPlayback(store: LibraryStore) =
+        streaming || (!plainTransfer && endpoint.isEmpty() &&
+            (store.pendingPlayback == token || store.selected?.s("waitingForCache") == token))
+
     var registerSave: (suspend () -> Unit)? = null
     var endpoint by mutableStateOf("")
     var finalizing by mutableStateOf(false)
@@ -157,7 +164,7 @@ internal class PlaybackDownload(
             store.transfer(source, file, video = this@PlaybackDownload)
         }
         if (File(file.path + ".resume").exists()) return@withContext plain()
-        val probe = budget.run {
+        val probe = budget.run(playback = startingPlayback(store)) {
             val request = open(0, 0)
             try {
                 request.checkThrottle()

@@ -658,6 +658,8 @@
     <string name="open_player">打开播放器</string>
     <string name="video_limit">同时下载的视频数</string>
     <string name="segment_limit">单个视频的并发请求数</string>
+    <string name="global_request_limit">全局并发请求数</string>
+    <string name="playback_reserve_hint">其中 4 个名额专供在线播放使用。</string>
     <string name="download_queued">排队中</string>
     <string name="brightness">亮度</string>
     <string name="volume">音量</string>

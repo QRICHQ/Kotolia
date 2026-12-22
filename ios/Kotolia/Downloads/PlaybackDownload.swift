@@ -29,6 +29,14 @@ final class PlaybackDownload: ObservableObject {
   var onDemand = false
   var live = false
   var promoted = false
+  // A playback cache becomes a background producer when saved. The core
+  // marks individual player reads separately from speculative prefetch.
+  var streaming: Bool { onDemand && !promoted }
+  func startingPlayback(_ store: LibraryStore) -> Bool {
+    streaming || (!plainTransfer && endpoint.isEmpty &&
+      (store.pendingPlayback == token || store.selected?.s("waitingForCache") == token))
+  }
+
   var registerSave: (() async throws -> Void)?
   @Published var endpoint = ""
   @Published var finalizing = false
@@ -169,7 +177,7 @@ final class PlaybackDownload: ObservableObject {
     if store.manager.fileExists(atPath: file.appendingPathExtension("resume").path) {
       return try await plain()
     }
-    let header = try await budget.run {
+    let header = try await budget.run(playback: startingPlayback(store)) {
       let client = URLSession(configuration: .ephemeral)
       defer { client.invalidateAndCancel() }
       let (_, response) = try await client.bytes(for: rangeRequest(source, start: 0, count: 1))

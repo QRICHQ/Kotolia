@@ -26,13 +26,14 @@ internal suspend fun PlaybackDownload.fetchRanges(
                 val jobs = plan.getJSONArray("jobs")
                 repeat(jobs.length()) { slot ->
                     val index = jobs.getInt(slot)
+                    val playback = streaming || slot < plan.optInt("playbackCount")
                     pending++
                     launch {
                         val start = index * 1048576L
                         val count = minOf(length - start, 1048576L).toInt()
                         val chunk = if (parallel) File(staging, index.toString()) else single
-                        if (!onDemand || promoted) store.playbackTraffic.yieldToPlayer(download = true)
-                        budget.run { fetch(start, count, chunk) }
+                        if (!playback) store.playbackTraffic.yieldToPlayer(download = true)
+                        budget.run(playback) { fetch(start, count, chunk) }
                         finished.send(index)
                     }
                 }

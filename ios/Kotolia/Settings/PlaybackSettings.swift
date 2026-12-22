@@ -43,14 +43,25 @@ struct DownloadSettings: View {
   @EnvironmentObject private var store: LibraryStore
   @AppStorage("videoLimit") private var videoLimit = 3
   @AppStorage("segmentLimit") private var segmentLimit = 6
+  @AppStorage(VideoRequests.key) private var globalRequestLimit = VideoRequests.defaultLimit
 
   var body: some View {
     PageForm {
-      Picker("Simultaneous downloads", selection: $videoLimit) {
-        ForEach(1...6, id: \.self) { Text(String($0)) }
-      }
-      Picker("Parallel requests per video", selection: $segmentLimit) {
-        ForEach(1...16, id: \.self) { Text(String($0)) }
+      Section {
+        Picker("Simultaneous downloads", selection: $videoLimit) {
+          ForEach(1...6, id: \.self) { Text(String($0)) }
+        }
+        Picker("Parallel requests per video", selection: $segmentLimit) {
+          ForEach(1...16, id: \.self) { Text(String($0)) }
+        }
+        Picker("Total parallel requests", selection: Binding(
+          get: { VideoRequests.valid(globalRequestLimit) },
+          set: { globalRequestLimit = $0; VideoRequests.shared.resize($0) }
+        )) {
+          ForEach(VideoRequests.choices, id: \.self) { Text(String($0)) }
+        }
+      } footer: {
+        Text("Four of these requests are reserved for playback.")
       }
     }
     .onChange(of: videoLimit) { _ in store.startQueuedDownloads() }

@@ -100,7 +100,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 preview.begin(this@downloadHls, "plan" to plan)
                 val keys = mutableMapOf<String, File>()
                 coroutineScope {
-                    val finished = Channel<Int>(16)
+                    val finished = Channel<Pair<Int, Boolean>>(16)
                     var pending = 0
                     var done = -1
                     while (true) {
@@ -109,20 +109,22 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                         val jobs = order.getJSONArray("jobs")
                         repeat(jobs.length()) { slot ->
                             val index = jobs.getInt(slot)
+                            val playback = preview.streaming || slot < order.optInt("playbackCount")
                             val url = resolve(parts[index].s("url")).toString()
                             pending++
                             launch {
                                 val saved = File(pieces, index.toString())
                                 if (!saved.isFile) {
                                     val tmp = File(pieces, "$index.tmp")
-                                    transfer(url, tmp, limit = 64L * 1024 * 1024, video = preview)
+                                    transfer(url, tmp, limit = 64L * 1024 * 1024, video = preview, playback = playback)
                                     check(tmp.renameTo(saved))
                                 }
-                                finished.send(index)
+                                finished.send(index to playback)
                             }
                         }
                         if (pending == 0) break
-                        done = finished.receive()
+                        val (index, playback) = finished.receive()
+                        done = index
                         pending--
                         val saved = File(pieces, done.toString())
                         val part = parts[done]
@@ -132,7 +134,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                             val dest = File(saved.path + ".key")
                             val cached = keys[url]
                             if (cached == null) {
-                                transfer(url, dest, 16, video = preview)
+                                transfer(url, dest, 16, video = preview, playback = playback)
                                 keys[url] = dest
                             } else dest.writeBytes(cached.readBytes())
                         }

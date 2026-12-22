@@ -28,7 +28,8 @@ final class DownloadTests: XCTestCase {
   }
 
   func testDownloadsShareRequestSlots() async throws {
-    let budgets = (0..<6).map { _ in DownloadBudget() }
+    let pool = VideoRequests()
+    let budgets = (0..<6).map { _ in DownloadBudget(pool: pool) }
     var active = 0, peak = 0
     try await withThrowingTaskGroup(of: Void.self) { group in
       for budget in budgets {
@@ -45,8 +46,49 @@ final class DownloadTests: XCTestCase {
       }
       try await group.waitForAll()
     }
-    XCTAssertEqual(peak, 24)
+    XCTAssertEqual(peak, 28)
     XCTAssertEqual(active, 0)
+  }
+
+  func testPlaybackHasDedicatedSlotsDuringLiveResize() async throws {
+    let pool = VideoRequests()
+    XCTAssertEqual(VideoRequests.choices, [8, 16, 24, 32, 48, 64])
+    XCTAssertEqual(VideoRequests.valid(0), 32)
+    var downloads = 0, playback = 0
+    func request(_ player: Bool) -> Task<Void, Never> {
+      Task { @MainActor in
+        try? await DownloadBudget(pool: pool).run(playback: player) {
+          if player { playback += 1 } else { downloads += 1 }
+          defer { if player { playback -= 1 } else { downloads -= 1 } }
+          try await Task.sleep(for: .seconds(10))
+        }
+      }
+    }
+    func check(_ background: Int, _ foreground: Int) async throws {
+      for _ in 0..<100 where downloads != background || playback != foreground {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      XCTAssertEqual(downloads, background)
+      XCTAssertEqual(playback, foreground)
+    }
+    let workers = (0..<60).map { _ in request(false) }
+    try await check(28, 0)
+    let players = (0..<5).map { _ in request(true) }
+    try await check(28, 4)
+    players[0].cancel()
+    await players[0].value
+    try await check(28, 4)
+    pool.resize(64)
+    try await check(60, 4)
+    let queued = (0..<4).map { _ in request(false) }
+    pool.resize(8)
+    try await check(60, 4)
+    // Let 57 admitted background requests leave without cancelling queued ones.
+    for worker in workers.prefix(57) { worker.cancel() }
+    try await check(4, 4)
+    for task in workers + queued + players { task.cancel() }
+    for task in workers + queued + players { await task.value }
+    try await check(0, 0)
   }
 
   func testCancellingWaiterReturnsSlot() async throws {

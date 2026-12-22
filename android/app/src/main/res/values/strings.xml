@@ -659,6 +659,8 @@
     <string name="open_player">Open player</string>
     <string name="video_limit">Simultaneous downloads</string>
     <string name="segment_limit">Parallel requests per video</string>
+    <string name="global_request_limit">Total parallel requests</string>
+    <string name="playback_reserve_hint">Four of these requests are reserved for playback.</string>
     <string name="download_queued">Queued</string>
     <string name="brightness">Brightness</string>
     <string name="volume">Volume</string>

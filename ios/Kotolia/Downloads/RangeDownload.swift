@@ -17,12 +17,13 @@ extension PlaybackDownload {
         while true {
           let plan = try await next(done, parallel: parallel)
           bytes = plan.n("cached")
-          for index in plan["jobs"] as? [Int] ?? [] {
+          for (slot, index) in (plan["jobs"] as? [Int] ?? []).enumerated() {
+            let playback = streaming || slot < plan.n("playbackCount")
             let start = index * 1048576, count = min(length - start, 1048576)
             let chunk = parallel ? staging.appendingPathComponent(String(index)) : staging
             group.addTask { @MainActor in
-              if !self.onDemand || self.promoted { try await store.playbackTraffic.yieldToPlayer(download: true) }
-              try await self.budget.run { try await fetch(start, count, chunk) }
+              if !playback { try await store.playbackTraffic.yieldToPlayer(download: true) }
+              try await self.budget.run(playback: playback) { try await fetch(start, count, chunk) }
               return index
             }
           }

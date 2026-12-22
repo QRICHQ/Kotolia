@@ -658,6 +658,8 @@
     <string name="open_player">プレーヤーを開く</string>
     <string name="video_limit">同時ダウンロード数</string>
     <string name="segment_limit">動画ごとの同時リクエスト数</string>
+    <string name="global_request_limit">全体の同時リクエスト数</string>
+    <string name="playback_reserve_hint">このうち4件はストリーミング再生専用です。</string>
     <string name="download_queued">待機中</string>
     <string name="brightness">明るさ</string>
     <string name="volume">音量</string>

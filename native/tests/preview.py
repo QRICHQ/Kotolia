@@ -49,6 +49,7 @@ def run():
                 (folder/f'{task}.{index}').write_bytes(f'piece{index}'.encode())
                 got=call('previewNext',done=index)
                 assert got['index']==want,(index,want,got)
+                assert got['playbackCount'] == (1 if want == 2 else 0), got
                 if index == 2:
                     assert got['downloaded'] == [dict(start=0,end=3000),dict(start=6000,end=9000)]
             assert got['downloaded'] == [dict(start=0,end=9000)]
@@ -56,6 +57,14 @@ def run():
             assert captions.result()==(200,b'piece1')
             assert read(url.replace('index.m3u8','p0.ts'))==(200,b'piece0')
             call('previewClose')
+            # A seek and sequential prefetch in the same batch must use distinct budgets.
+            url=call('previewOpen',plan=plan)['url']
+            waiting=pool.submit(read,url.replace('index.m3u8','p2.ts'))
+            time.sleep(.15)
+            mixed=call('previewNext',parallel=True)
+            assert mixed['jobs']==[2,0,1] and mixed['playbackCount']==1, mixed
+            call('previewClose')
+            assert waiting.result()[0]==404
             # Six saved videos must not block a separate playback cache.
             sessions = [(str(uuid.uuid4()),str(uuid.uuid4())) for _ in range(7)]
             for index,(task,token) in enumerate(sessions):
@@ -81,6 +90,7 @@ def run():
                 (folder/f'{task}.{done}').write_bytes(f'piece{done}'.encode())
                 batch=call('previewNext',parallel=True,connections=3,done=done)
                 assert batch['jobs']==expected, batch
+                assert batch['playbackCount']==(1 if expected==[5] else 0), batch
             assert waiting.result()==(200,b'piece5')
             assert batch['readyCount']==6 and batch['downloaded']==[dict(start=0,end=12000)]
             call('previewClose')
@@ -163,6 +173,7 @@ def run():
                 (folder/f'{task}.block').write_bytes(bytes([index])*(3 if index==2 else block))
                 got=call('previewNext',done=index)
                 assert got['index']==want,(index,want,got)
+                assert got['playbackCount'] == (1 if want == 2 else 0), got
             assert waiting.result()==(206,b'\x02'*3)
             assert cached(block-1,2) and not cached(2*block,4)
             assert not cached(-1,1) and not cached(0,0)

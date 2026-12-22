@@ -345,8 +345,11 @@ final class ViewingFlowTests: XCTestCase {
     tap(item("downloads.settings"))
     let videos = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Simultaneous downloads")).firstMatch
     let requests = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Parallel requests per video")).firstMatch
+    let total = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Total parallel requests")).firstMatch
     XCTAssertTrue(videos.waitForExistence(timeout: 5))
     XCTAssertTrue(requests.exists)
+    XCTAssertTrue(total.exists)
+    XCTAssertTrue(app.staticTexts["Four of these requests are reserved for playback."].exists)
     save("download-settings")
     tap(videos)
     tap(app.buttons["6"].firstMatch)
@@ -354,7 +357,13 @@ final class ViewingFlowTests: XCTestCase {
     tap(app.buttons["16"].firstMatch)
     XCTAssertTrue(videos.label.hasSuffix(", 6") || videos.value as? String == "6")
     XCTAssertTrue(requests.label.hasSuffix(", 16") || requests.value as? String == "16")
+    tap(total)
+    tap(app.buttons["64"].firstMatch)
+    XCTAssertTrue(total.label.hasSuffix(", 64") || total.value as? String == "64")
     save("download-max")
+    tap(total)
+    tap(app.buttons["32"].firstMatch)
+    XCTAssertTrue(total.label.hasSuffix(", 32") || total.value as? String == "32")
     tap(videos)
     tap(app.buttons["3"].firstMatch)
     tap(requests)

@@ -297,6 +297,8 @@ struct Preview {
             ++cursor;
         const size_t slots = parallel && !temporary ? std::clamp(connections, 1, 16) : 1;
         std::vector<int> jobs;
+        // Player requests form a prefix. Captions and prefetch use ordinary download slots.
+        size_t playbackCount = 0;
         auto available = [&](int index) {
             return !ready[index] && std::find(outstanding.begin(), outstanding.end(), index) == outstanding.end();
         };
@@ -304,10 +306,12 @@ struct Preview {
         while (outstanding.size() < slots) {
             int next = -1;
             while (!demand.empty() || !captionDemand.empty()) {
-                auto &queue = demand.empty() ? captionDemand : demand;
+                const bool playback = !demand.empty();
+                auto &queue = playback ? demand : captionDemand;
                 int candidate = queue.back();
                 queue.pop_back();
                 if (available(candidate)) {
+                    if (playback) ++playbackCount;
                     next = candidate;
                     break;
                 }
@@ -325,7 +329,8 @@ struct Preview {
         J spans = J::array();
         for (auto [start, end] : downloaded)
             spans.push_back({{"start", start}, {"end", end}});
-        return {{"index", index}, {"jobs", jobs}, {"idle", temporary && index < 0}, {"count", ready.size()},
+        return {{"index", index}, {"jobs", jobs}, {"playbackCount", playbackCount},
+                {"idle", temporary && index < 0}, {"count", ready.size()},
                 {"cached", cached}, {"readyCount", readyCount}, {"downloaded", spans}};
     }
     bool waitFor(int index, bool captions, std::unique_lock<std::mutex> &guard) {

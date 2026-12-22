@@ -15549,6 +15549,52 @@
         }
       }
     },
+    "Total parallel requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total parallel requests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全局并发请求数"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全体の同時リクエスト数"
+          }
+        }
+      }
+    },
+    "Four of these requests are reserved for playback.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four of these requests are reserved for playback."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中 4 个名额专供在线播放使用。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このうち4件はストリーミング再生専用です。"
+          }
+        }
+      }
+    },
     "Queued": {
       "extractionState": "manual",
       "localizations": {

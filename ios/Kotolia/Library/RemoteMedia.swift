@@ -147,7 +147,7 @@ extension LibraryStore {
     guard let server = try await MediaAccounts.shared.all().first(where: { $0.id == source.host }) else {
       throw ServerFailure()
     }
-    let open = try await session.budget.run {
+    let open = try await session.budget.run(playback: session.startingPlayback(self)) {
       try await RemoteMedia.downloadCall(["Op": "open", "Server": server.payload, "Source": source.absoluteString]).0
     }
     let handle = open.s("handle")

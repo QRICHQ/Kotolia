@@ -21,17 +21,18 @@ internal suspend fun LibraryStore.transfer(
     limit: Long = Long.MAX_VALUE,
     video: PlaybackDownload? = null,
     packOffset: Long? = null,
+    playback: Boolean = false,
     responseUrl: ((URL) -> Unit)? = null,
 ) =
     withContext(Dispatchers.IO) {
         // An on-demand segment is already requested by playback or recognition.
         // Repeated four-second delays per MiB can exhaust the caption reader timeout.
-        val background = video != null && (!video.onDemand || video.promoted)
+        val background = video != null && !playback && !video.startingPlayback(this@transfer)
         if (background) playbackTraffic.yieldToPlayer(download = true)
         suspend fun perform() {
             transferFile(url, file, expected, limit, video, packOffset, responseUrl, background)
         }
-        if (video == null) perform() else video.budget.run { perform() }
+        if (video == null) perform() else video.budget.run(playback = !background) { perform() }
     }
 
 private suspend fun LibraryStore.transferFile(

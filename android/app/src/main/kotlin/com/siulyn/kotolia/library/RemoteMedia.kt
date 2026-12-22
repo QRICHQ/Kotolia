@@ -117,7 +117,7 @@ internal object RemoteMedia {
     suspend fun transfer(store: LibraryStore, server: MediaServer, session: PlaybackDownload, file: File, ext: String) {
         // Always pair a successful open with close, even when the user dismisses the player mid-dial.
         val opened = withContext(Dispatchers.IO + NonCancellable) {
-            session.budget.run {
+            session.budget.run(playback = session.startingPlayback(store)) {
                 downloadCall(obj("Op" to "open", "Server" to server.payload(), "Source" to session.source))
             }
         }
