@@ -136,5 +136,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   [the real overlap test](native/tests/regenerate.py) with an installed model directory and
   the Station-EN-JA fixture. Check each speaker independently, including the selected language,
   the untouched translation and the original offset. These optional fixtures are local.
+- For HLS changes, exercise the [merge tests](native/tests/check.py) and reopen a saved
+  stream with the source offline. Compare the first audio and video timestamps, relative
+  track delay, player duration and selected subtitle version against the online timeline.
+  File size and duration alone cannot detect a leading gap.
 - During large refactors, make descriptive local commits at tested milestones. Keep unrelated
   changes, generated test data and personal device settings out of those commits.

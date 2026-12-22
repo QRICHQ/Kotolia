@@ -779,6 +779,10 @@ def test_hls():
         def call(op, **kw):
             args = json.dumps(dict(op=op, **kw)).encode()
             return json.loads(subprocess.check_output([work/'host/core/kotolia_cli',tmp],input=args))
+        def track_starts(path):
+            streams = json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries',
+                'stream=codec_type,start_time','-of','json',path]))['streams']
+            return {s['codec_type']: float(s['start_time']) for s in streams}
         base = '#EXTM3U\n#EXTINF:2,\n0.ts\n'
         assert 'error' in call('playlist',content=base)
         live = '#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:42\n' + ''.join(
@@ -803,13 +807,19 @@ def test_hls():
                 (dest/part['url']).rename(target)
             result = call('merge',id='video',plan=plan)
             assert 'error' not in result,result
+            saved = track_starts(dest/'video')
+            assert set(saved) == {'video', 'audio'} and abs(min(saved.values())) < .002, saved
             subprocess.run(['ffmpeg','-v','error','-xerror','-i',dest/'video','-f','null','-'],check=True)
             if kind == 'mpegts':
+                # A saved movie must use the same clock as preview captions, while
+                # retaining the encoder's relative delay between audio and video.
+                source = track_starts(dest/'video.0')
+                delay = source['video'] - source['audio']
+                assert abs(saved['video'] - saved['audio'] - delay) < .002, (source, saved)
                 window = call('merge', id='video', plan=dict(plan, playbackWindow=True), preview=True)
                 assert 'error' not in window, window
-                start = subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
-                    '-show_entries','stream=start_time','-of','csv=p=0',dest/'video'])
-                assert abs(float(start)) < .1, start
+                preview = track_starts(dest/'video')
+                assert abs(preview['video']) < .1 and preview == saved, (preview, saved)
                 # Joining the same TS twice reproduces a new epoch with a reset clock.
                 count = len(plan['parts'])
                 for j in range(count):
@@ -818,10 +828,21 @@ def test_hls():
                 reset['parts'][count]['boundary'] = True
                 stitched = call('merge', id='video',plan=reset)
                 assert 'error' not in stitched, stitched
+                assert track_starts(dest/'video') == saved
                 duration = subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
                     '-show_entries','stream=duration','-of','csv=p=0',dest/'video'])
                 assert abs(float(duration)-6) < .1, duration
                 subprocess.run(['ffmpeg','-v','error','-xerror','-i',dest/'video','-f','null','-'],check=True)
+        # The separate audio rendition starts before the video in these fixtures.
+        for i, name in enumerate(['rest.ts', 'tone.ts']):
+            shutil.copyfile(work/'fixtures'/name, dest/f'early.{i}')
+        delay = track_starts(dest/'early.0')['video'] - track_starts(dest/'early.1')['audio']
+        assert delay > 1
+        early = dict(parts=[{}, {}], split=1, fragmented=False, audioFragmented=False)
+        result = call('merge', id='early', plan=early)
+        assert 'error' not in result, result
+        starts = track_starts(dest/'early')
+        assert abs(starts['audio']) < .002 and abs(starts['video'] - delay) < .002, starts
         fixture=work.parent/'tests/hls'
         master=call('playlist',content='#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="audio.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO="a"\nvideo.m3u8\n')
         assert master['variants'][0]['audio']=='audio.m3u8'
