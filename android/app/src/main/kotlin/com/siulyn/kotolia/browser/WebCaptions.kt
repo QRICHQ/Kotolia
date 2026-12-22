@@ -61,13 +61,14 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
             title = { Text(stringResource(R.string.web_generate)) },
             text = { Text(stringResource(if (share) R.string.live_cache_note else R.string.web_generate_note)) },
             confirmButton = {
-                Column {
-                    TextButton({ media.startCaptions(store, web, share) }) {
-                        Text(stringResource(if (share) R.string.live_cache_player else R.string.start))
-                    }
-                    if (share) TextButton({ media.startCaptions(store, web) }) { Text(stringResource(R.string.live_cache_page)) }
+                TextButton({ media.startCaptions(store, web, share) }) {
+                    Text(stringResource(if (share) R.string.live_cache_player else R.string.start), textAlign = TextAlign.Center)
                 }
-            }, dismissButton = { TextButton({ media.prompt = "" }) { Text(stringResource(R.string.cancel)) } })
+            }, alternativeButton = if (!share) null else ({
+                TextButton({ media.startCaptions(store, web) }) {
+                    Text(stringResource(R.string.live_cache_page), textAlign = TextAlign.Center)
+                }
+            }), dismissButton = { TextButton({ media.prompt = "" }) { Text(stringResource(R.string.cancel)) } })
     }
     val source = store.webCaptionSource
     if (source.isEmpty()) return

@@ -93,7 +93,7 @@ struct StudioBar: View {
   }
 
   private var header: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 8) {
       if store.timeline.bilingual { LanguageSwitch(mode: $mode) }
       else { Text(empty ? AppLanguage.text("Subtitles") : AppLanguage.text("Lines")).font(.title2.weight(.bold)).padding(.leading, 4) }
       Spacer(minLength: 0)
@@ -144,9 +144,7 @@ struct StudioBar: View {
         Button("Retry") { start(true) }.buttonStyle(.bordered)
           .disabled(store.hasActiveTask).accessibilityIdentifier("subtitles.retry")
       }.statusCard()
-    } else if !empty && online && partial {
-      OnlineButton(time: time).buttonStyle(.bordered).frame(maxWidth: .infinity, alignment: .leading).statusCard()
-    } else if !empty && partial && !store.canAutoTranslate {
+    } else if partial && (online || empty || !store.canAutoTranslate) {
       RestCard(title: AppLanguage.text("Subtitles paused"), detail: planned, amount: heard, action: AppLanguage.text("Continue"),
                identifier: "subtitles.resumeSource", resume: resumeOriginal)
     } else if !empty && !offersTranslation && !store.timeline.dual && (done < required || partial) {
@@ -164,7 +162,7 @@ struct StudioBar: View {
 
   @ViewBuilder private var beginning: some View {
     // Nothing can be said about a film's subtitles before they have been looked for.
-    if empty && studio["rows"] != nil && !store.captionActive && store.playbackDownload == nil {
+    if empty && studio["rows"] != nil && studio.n("watch") == 0 && !store.captionActive && store.playbackDownload == nil {
       let hint = !store.pictureCues.isEmpty
         ? AppLanguage.text("These subtitles are pictures and appear on the film itself. Create subtitles to read and translate them line by line.")
         : studio.heardNothing ? AppLanguage.text("No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.")

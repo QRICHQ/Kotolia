@@ -77,10 +77,28 @@ internal fun SubtitlePanel(
             jump = null
         }
     }
-    LaunchedEffect(first, follow, browsing, searching, menu, action, run) {
-        if (follow && !browsing && !searching && !menu && action == 0 && first != null && jump == null) {
-            list.glideTo(first)
-        }
+    // Follow the line itself. While subtitles are being generated its place in the list keeps changing.
+    val spoken = first?.let { rows[it].getLong("id") }
+    val following = follow && !browsing && !searching && !menu && action == 0 && jump == null
+    val order = remember(timeline) { rows.map { it.getLong("id") } }
+    val latest by rememberUpdatedState(order)
+    var held by remember(run) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(spoken, following, run) {
+        if (!following || spoken == null) return@LaunchedEffect
+        held = null
+        val index = latest.indexOf(spoken)
+        if (index < 0) return@LaunchedEffect
+        list.glideTo(index)
+        // Lines may have arrived during the glide.
+        latest.indexOf(spoken).takeIf { it >= 0 && it != index }?.let { list.keepAt(it) }
+        held = spoken
+    }
+    // New lines and arriving translations move the current one. Put it back at once instead of playing the glide again.
+    LaunchedEffect(timeline) {
+        val line = held
+        if (!following || line == null || spoken != null && spoken != line) return@LaunchedEffect
+        val index = order.indexOf(line)
+        if (index >= 0) list.keepAt(index)
     }
     fun showAction(item: Int, row: RowData? = null) {
         if (item == R.string.edit_subtitle || item == R.string.regenerate_line) pause()
@@ -95,7 +113,7 @@ internal fun SubtitlePanel(
                     Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (offer) TranslateOffer(store.canEditStudio) { showAction(R.string.continue_translation) }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(12.dp))
             if (rows.isNotEmpty()) {
                 val restore = !searching && query.isNotEmpty()
                 IconButton({ searching = !searching }, Modifier.testTag("subtitle.search")) {
@@ -114,7 +132,7 @@ internal fun SubtitlePanel(
             enter = expandVertically(tween(Motion.Emphasis), expandFrom = Alignment.Top) + fadeIn(),
             exit = shrinkVertically(tween(Motion.Emphasis), shrinkTowards = Alignment.Top) + fadeOut()) {
             SoftField(
-                query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.search_subtitles)) },
                 singleLine = true, shape = RoundedCornerShape(20.dp),
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -146,7 +164,7 @@ internal fun SubtitlePanel(
                 itemsIndexed(filtered, key = { _, row -> row.getLong("id") }) { index, row ->
                     CueRow(store, row, offset, row in highlighted, canSeek, mode, row.cueText(timeline.dual),
                         named = timeline.conversation && (index == 0 || filtered[index - 1].s("speaker") != row.s("speaker")),
-                        browsing = browsing || searching, modifier = Modifier.animateItem(), seek = {
+                        browsing = browsing || searching, modifier = if (store.captionActive) Modifier else Modifier.animateItem(), seek = {
                             browsing = false
                             searching = false
                             seek(it)

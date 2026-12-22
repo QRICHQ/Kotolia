@@ -40,6 +40,8 @@ struct SubtitleList: View {
   @State private var retranslate: EditItem?
   @State private var clearCue: EditItem?
   @State private var instructions = ""
+  /// The line brought to reading height last, and when that glide ends.
+  @State private var held: (cue: Int, until: Date)?
   @FocusState private var typing: Bool
   @Environment(\.accessibilityReduceMotion) private var still
 
@@ -76,8 +78,16 @@ struct SubtitleList: View {
         .onChange(of: spoken) { cue in
           if following, let cue { glide(reader, cue) }
         }
+        // Lines filled in above, or their translations, would push the current one away. Put it back once its glide has ended.
+        .task(id: ObjectIdentifier(timeline)) {
+          guard following, let line = held else { return }
+          let rest = line.until.timeIntervalSinceNow
+          if rest > 0 { try? await Task.sleep(for: .seconds(rest)) }
+          guard !Task.isCancelled, following, held?.cue == line.cue, spoken == nil || spoken == line.cue else { return }
+          reader.scrollTo(line.cue, anchor: Self.reading)
+        }
         .onAppear {
-          if following, let nearest { reader.scrollTo(nearest, anchor: Self.reading) }
+          if following, let nearest { held = (nearest, Date()); reader.scrollTo(nearest, anchor: Self.reading) }
         }
       }
     }
@@ -115,6 +125,7 @@ struct SubtitleList: View {
   private static let reading = UnitPoint(x: 0, y: 0.14)
 
   private func glide(_ reader: ScrollViewProxy, _ cue: Int) {
+    held = (cue, Date().addingTimeInterval(still ? 0 : 0.65))
     withAnimation(still ? nil : .timingCurve(0.3, 0, 0.1, 1, duration: 0.62)) { reader.scrollTo(cue, anchor: Self.reading) }
   }
 
@@ -130,7 +141,7 @@ struct SubtitleList: View {
       }
     }
     .padding(.leading, 16).frame(minHeight: 46).background(.white.opacity(0.10), in: Capsule())
-    .padding(.horizontal, 16).padding(.top, 8)
+    .padding(.horizontal, 16).padding(.top, 14)
     .onAppear { if cursor.query.isEmpty { typing = true } }
   }
 

@@ -29,6 +29,7 @@ internal fun SoftAlert(
     onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier,
     dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
+    alternativeButton: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < .5f
@@ -53,9 +54,17 @@ internal fun SoftAlert(
                         ProvideTextStyle(MaterialTheme.typography.bodyLarge, text)
                     }
                 }
-                Row(Modifier.padding(top = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (dismissButton != null) Answer(colors.onSurface.copy(.07f), colors.onSurface, dismissButton)
-                    Answer(colors.primary.copy(if (dark) .20f else .12f), colors.primary, confirmButton)
+                val accent = colors.primary.copy(if (dark) .20f else .12f)
+                val quiet = colors.onSurface.copy(.07f)
+                // Three answers do not fit beside each other, so they stand in one column of equal capsules.
+                if (alternativeButton != null) Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Answer(accent, colors.primary, Modifier.fillMaxWidth(), confirmButton)
+                    Answer(accent, colors.primary, Modifier.fillMaxWidth(), alternativeButton)
+                    if (dismissButton != null) Answer(quiet, colors.onSurface, Modifier.fillMaxWidth(), dismissButton)
+                } else Row(Modifier.padding(top = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val half = Modifier.weight(1f).fillMaxHeight()
+                    if (dismissButton != null) Answer(quiet, colors.onSurface, half, dismissButton)
+                    Answer(accent, colors.primary, half, confirmButton)
                 }
             }
         }
@@ -63,10 +72,10 @@ internal fun SoftAlert(
 }
 
 @Composable
-private fun RowScope.Answer(fill: Color, ink: Color, button: @Composable () -> Unit) {
+private fun Answer(fill: Color, ink: Color, modifier: Modifier, button: @Composable () -> Unit) {
     // Callers pass plain text buttons, which fill the capsule and take its colour.
     val scheme = MaterialTheme.colorScheme.copy(primary = ink)
-    Box(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(CircleShape).background(fill), propagateMinConstraints = true) {
+    Box(modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill), propagateMinConstraints = true) {
         MaterialTheme(scheme) { button() }
     }
 }

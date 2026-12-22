@@ -35,6 +35,12 @@ import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import kotlinx.coroutines.flow.first
 
+/** Hold a line at reading height while others are filled in around it. Nothing moves if it is there already. */
+internal suspend fun LazyListState.keepAt(index: Int) {
+    val height = snapshotFlow { layoutInfo.viewportSize.height }.first { it > 0 }
+    scrollToItem(index, -(height * .16f).toInt())
+}
+
 /** Bring a line to reading height. Neighbours glide, distant ones appear at once. */
 internal suspend fun LazyListState.glideTo(index: Int) {
     val height = snapshotFlow { layoutInfo.viewportSize.height }.first { it > 0 }
