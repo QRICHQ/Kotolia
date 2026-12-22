@@ -10,7 +10,6 @@
     <a href="https://github.com/QRICHQ/Kotolia/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/QRICHQ/Kotolia?style=flat&amp;logo=github&amp;label=Stars&amp;color=E6A419"></a>
     <a href="https://github.com/QRICHQ/Kotolia/releases"><img alt="GitHub Releases 附件累计下载次数" src="https://img.shields.io/github/downloads/QRICHQ/Kotolia/total?style=flat&amp;label=Downloads&amp;color=16866B"></a>
   </p>
-  <p><a href="https://github.com/QRICHQ/Kotolia/releases/latest"><strong>下载 Android 版（arm64-v8a）</strong></a></p>
   <p>
     <a href="#start">快速开始</a> ·
     <a href="#offline">离线字幕</a> ·
