@@ -56,6 +56,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   millisecond intervals once, then send completion deltas. Each task owns one
   [schedule handle](native/include/kotolia_schedule.h). Release it on every exit, including
   cancellation. Apply subtitle offsets once. Count recognized time independently of translation.
+- When regenerating one side of an existing separated pair, use the saved overlap interval
+  and validate the separated signals. Keep the other line, its translation, the surrounding
+  speech and the previous version intact. Single-speaker portions may flank the pair.
 - `DownloadManager` owns background saves and the disposable preview. Preserve promoted saves
   when playback closes. Keep transport orchestration in `VideoTransfers` and per-video state
   in `PlaybackDownload`. Preserve playback request slots during queue changes.
@@ -129,5 +132,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   seek, pause and resume, late reads, cached windows, partial translations and version reuse.
   Compare fixed media, models, settings and devices against the baseline. Report sample counts,
   timing and memory separately for scheduler measurements, inference and app startup.
+- For single-line regeneration, use the host CLI and
+  [the real overlap test](native/tests/regenerate.py) with an installed model directory and
+  the Station-EN-JA fixture. Check each speaker independently, including the selected language,
+  the untouched translation and the original offset. These optional fixtures are local.
 - During large refactors, make descriptive local commits at tested milestones. Keep unrelated
   changes, generated test data and personal device settings out of those commits.
