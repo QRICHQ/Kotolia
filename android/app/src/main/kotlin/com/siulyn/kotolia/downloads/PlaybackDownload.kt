@@ -18,14 +18,16 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal class PlaybackDownload(
-    val source: String, val title: String, private val position: Long, val key: String, private val autoplay: Boolean,
+    val source: String, val title: String, private val position: Long, val key: String,
 ) {
+    private var requestedStart = 0L
+    private var opening = false
     val token = UUID.randomUUID().toString()
     val cachedParts = java.util.concurrent.ConcurrentHashMap<String, File>()
     @Volatile var captionManifest: String? = null
     @Volatile var rangeValidator = ""
     var mediaId = ""
-    @Volatile var plainTransfer = false
+    var plainTransfer by mutableStateOf(false)
     var onDemand = false
     @Volatile var live = false
     @Volatile var promoted = false
@@ -62,43 +64,52 @@ internal class PlaybackDownload(
     }
 
     suspend fun begin(store: LibraryStore, vararg args: Pair<String, Any>) {
-        endpoint = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
+        val url = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
         withContext(Dispatchers.Main) {
+            endpoint = url
             val row = store.selected
             if (row?.s("waitingForCache") == token) {
                 store.selected = JSONObject(row.toString()).put("preview", endpoint).apply { remove("waitingForCache") }
             }
+            if (store.pendingPlayback == token) requestPlay(store, requestedStart)
         }
-        if (autoplay) show(store)
     }
 
-    suspend fun show(store: LibraryStore, start: Long = 0) {
-        withContext(Dispatchers.Main) {
-            if (this@PlaybackDownload !in store.transfers || completed || endpoint.isEmpty()) return@withContext
-            if (store.selected?.s("preview") == endpoint) {
-                if (store.webCaptionSource.isNotEmpty()) store.select(JSONObject(store.selected.toString()).apply {
-                    remove("webCaptionSource")
-                })
-                return@withContext
-            }
-            if (mediaId.isEmpty()) mediaId = store.request("add", "url" to source, "title" to title, "playOnly" to true).s("id")
-            store.reload()
-            val item = store.playableMedia.first { it.s("id") == mediaId }
-            if (item.s("kind") == "downloaded") {
-                store.select(item)
-                return@withContext
-            }
-            if (this@PlaybackDownload !in store.transfers) return@withContext
-            if (store.selected == null || store.id == mediaId) {
-                val row = JSONObject(item.toString()).put("preview", endpoint)
-                if (store.id == mediaId) {
-                    row.put("position", store.playbackMs)
-                    if (store.captionActive && store.webCaptionSource.isEmpty()) store.cancel()
-                } else if (start > 0) row.put("position", start)
-                else if (position > 0 && row.optLong("position") == 0L) row.put("position", position)
-                store.select(row)
-            }
+    fun requestPlay(store: LibraryStore, start: Long) {
+        store.pendingPlayback = token
+        requestedStart = start
+        if (plainTransfer) {
+            store.pendingPlayback = null
+            store.note = store.message(R.string.play_when_downloaded)
+            return
         }
+        // Opening a player must never fail the transfer or block its producer.
+        if (endpoint.isEmpty() || opening) return
+        opening = true
+        store.launch {
+            try { show(store) } finally { opening = false }
+        }
+    }
+
+    private suspend fun show(store: LibraryStore) {
+        if (store.pendingPlayback != token || this !in store.transfers) return
+        if (store.selected?.s("preview") == endpoint) {
+            store.pendingPlayback = null
+            if (store.webCaptionSource.isNotEmpty()) store.select(JSONObject(store.selected.toString()).apply {
+                remove("webCaptionSource")
+            })
+            return
+        }
+        if (mediaId.isEmpty()) mediaId = store.request("add", "url" to source, "title" to title, "playOnly" to true).s("id")
+        store.reload()
+        if (store.pendingPlayback != token || this !in store.transfers) return
+        val item = store.playableMedia.first { it.s("id") == mediaId }
+        val row = JSONObject(item.toString())
+        if (item.s("kind") == "online_stream") row.put("preview", endpoint)
+        if (store.id == mediaId) row.put("position", store.playbackMs)
+        else if (requestedStart > 0) row.put("position", requestedStart)
+        else if (position > 0 && row.optLong("position") == 0L) row.put("position", position)
+        store.select(row)
     }
 
     suspend fun next(store: LibraryStore, done: Int = -1, parallel: Boolean = false): JSONObject {
@@ -136,9 +147,7 @@ internal class PlaybackDownload(
                     registerSave?.invoke()
                     registerSave = null
                 }
-            }
-            if (autoplay) withContext(Dispatchers.Main) {
-                store.note = store.message(R.string.play_when_downloaded)
+                if (store.pendingPlayback == token) requestPlay(store, requestedStart)
             }
             File(file.path + ".ranges").delete()
             store.transfer(source, file, video = this@PlaybackDownload)
@@ -213,15 +222,18 @@ internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
     }
     if (item.s("kind") != "online_stream" || inlineLive) return item
     val ext = downloadableExtension(source) ?: return item
-    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { it.source == source && !it.completed }
+    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed }
     if (shared != null) {
-        if (shared.endpoint.isNotEmpty()) return JSONObject(item.toString()).put("preview", shared.endpoint)
+        if (shared.mediaId.isEmpty()) shared.mediaId = item.s("id")
+        if (shared.endpoint.isNotEmpty()) return JSONObject(item.toString()).put("preview", shared.endpoint).apply {
+            remove("waitingForCache")
+        }
         if (!shared.plainTransfer && !shared.finalizing) return JSONObject(item.toString()).put("waitingForCache", shared.token)
         return item
     }
     if (!source.startsWith("nas://") && state.list("tasks").any { it.s("url") == source }) return item
     val key = UUID.randomUUID().toString()
-    val session = PlaybackDownload(source, item.s("title"), item.optLong("position"), key, false)
+    val session = PlaybackDownload(source, item.s("title"), item.optLong("position"), key)
     session.onDemand = true
     session.mediaId = item.s("id")
     streamCache = session
@@ -263,14 +275,9 @@ internal fun LibraryStore.downloadVideo(
     source: String, title: String, position: Long = 0, key: String = UUID.randomUUID().toString(), play: Boolean = false,
     streamId: String = "",
 ) {
-    transfers.find { it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId) }?.let { active ->
-        if (play && active.source == source && !active.completed && active.endpoint.isNotEmpty())
-            launch { active.show(this@downloadVideo, position) }
+    transfers.find { it.key == key || it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId) }?.let { active ->
+        if (play) active.requestPlay(this, position)
         else note = message(R.string.another_video_is_downloading)
-        return
-    }
-    if (!canDownload) {
-        note = message(R.string.download_limit_reached)
         return
     }
     val ext = downloadableExtension(source)
@@ -282,10 +289,14 @@ internal fun LibraryStore.downloadVideo(
         if (play) select(it) else note = message(R.string.video_already_downloaded)
         return
     }
+    if (!canDownload) {
+        note = message(R.string.download_limit_reached)
+        return
+    }
     // Resume a paused NAS task with its checkpoint instead of promoting
     // an independent playback cache into a second download.
     val existing = state.list("tasks").find { it.s("url") == source }
-    streamCache?.takeIf { it.source == source && (existing == null || it.key == existing.s("id")) }?.let { stream ->
+    streamCache?.takeIf { (it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId)) && (existing == null || it.key == existing.s("id")) }?.let { stream ->
         if (stream.live) {
             note = message(R.string.stream_only)
             return
@@ -294,14 +305,15 @@ internal fun LibraryStore.downloadVideo(
         streamCache = null
         stream.promoted = true
         if (!play) note = message(R.string.added_to_downloads)
-        else if (stream.endpoint.isNotEmpty()) launch { stream.show(this@downloadVideo, position) }
+        else stream.requestPlay(this, position)
         return
     }
-    val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key, play)
+    val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key)
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
     if (!play) note = message(R.string.added_to_downloads)
     transfers.add(session)
+    if (play) session.requestPlay(this, position)
     runTransfer(session, ext)
 }
 
@@ -338,21 +350,22 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             session.finalizing = true
             withContext(NonCancellable) {
                 checkForUser(file.renameTo(File(root,path))) { message(R.string.unable_to_save_video) }
-                request("add","url" to source,"path" to path,"title" to title,"preview" to true,
+                val saved = request("add","url" to source,"path" to path,"title" to title,"preview" to true,
                     "streamId" to session.mediaId)
                 status("completed")
                 Diagnostics.event("download.completed")
                 session.completed = true
+                session.mediaId = saved.s("id")
                 if (session.endpoint.isEmpty() || selected?.s("preview") != session.endpoint) releasePlaybackDownload(session)
                 else if (hls) prefs.edit().putString("finishedPreview", key).apply()
                 note = message(R.string.saved_to_library)
             }
         } catch (e: Exception) {
             withContext(NonCancellable) {
+                if (pendingPlayback == session.token) pendingPlayback = null
                 if (selected?.s("waitingForCache") == session.token)
                     selected = JSONObject(selected.toString()).apply { remove("waitingForCache") }
                 if (session.endpoint.isNotEmpty() && selected?.s("preview") == session.endpoint) {
-                    if (captionActive) cancel()
                     selected = JSONObject(selected.toString()).put("position", playbackMs).apply { remove("preview") }
                 }
                 request("previewClose","token" to session.token)
@@ -381,7 +394,11 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             session.registerSave = null
             meter.cancel()
             session.worker = null
-            if (!session.onDemand || session.promoted) withContext(NonCancellable) { reload() }
+            if (!session.onDemand || session.promoted) withContext(NonCancellable) {
+                reload()
+                if (session.completed && pendingPlayback == session.token)
+                    media.firstOrNull { it.s("id") == session.mediaId }?.let { select(it) }
+            }
         }
     }
 }

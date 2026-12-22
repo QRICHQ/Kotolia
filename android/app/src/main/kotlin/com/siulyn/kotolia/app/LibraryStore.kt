@@ -32,6 +32,7 @@ import com.siulyn.kotolia.models.reconcileModels
 import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.shared.parsePlaybackSpeed
+import com.siulyn.kotolia.subtitles.isCaptionSeek
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
 import com.siulyn.kotolia.subtitles.pollCaptionTask
 import com.siulyn.kotolia.subtitles.CaptionProgress
@@ -79,7 +80,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val playbackTraffic = com.siulyn.kotolia.downloads.PlaybackTraffic()
     var streamCache by mutableStateOf<PlaybackDownload?>(null)
     val transfers = mutableStateListOf<PlaybackDownload>()
-    val saving get() = transfers.firstOrNull { it.source == selected?.s("url") }
+    var pendingPlayback: String? = null
+    val saving get() = transfers.firstOrNull { it.source == selected?.s("url") || (id.isNotEmpty() && it.mediaId == id) }
     val downloadPercent get() = saving?.percent ?: 0
     var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 1).coerceIn(1, 3))
     var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 3).coerceIn(1, 6))
@@ -137,17 +139,22 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var onWindowReady: ((Long) -> Unit)? = null
     private var translationSession = ""
     private var translationMedia by mutableStateOf("")
+    private var lastSample: Long? = null
+    val captionPosition get() = (playbackMs - studio.optLong("offset")).coerceAtLeast(0L)
     private var lastPriority = 0L
     private var priorityRevision = 0L
 
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
         if (mediaId != id) return
         playbackDuration = duration
-        if (ms >= 0 && (ms + 900 < playbackMs || ms > playbackMs + 2000)) onWindowSeek?.invoke(ms)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val seek = isCaptionSeek(playbackMs, ms, now - (lastSample ?: now))
+        lastSample = now
         playbackMs = ms.coerceAtLeast(0L)
+        val position = captionPosition
+        if (seek) onWindowSeek?.invoke(position)
         if (mediaId != translationMedia || translationSession.isEmpty()) return
-        val position = (playbackMs - studio.optLong("offset")).coerceAtLeast(0L)
-        if (position >= lastPriority && position - lastPriority < 600) return
+        if (!seek && position >= lastPriority && position - lastPriority < 250) return
         lastPriority = position
         val session = translationSession
         val revision = ++priorityRevision
@@ -228,8 +235,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         inferring = true
     }
 
-    fun prepareTranslation(mediaId: String): Pair<String, Long> {
-        translationSession = UUID.randomUUID().toString()
+    fun prepareTranslation(mediaId: String, session: String = UUID.randomUUID().toString()): Pair<String, Long> {
+        translationMedia = mediaId
+        translationSession = session
         lastPriority = if (mediaId == id) (playbackMs - studio.optLong("offset")).coerceAtLeast(0L) else 0L
         return translationSession to lastPriority
     }
@@ -261,12 +269,17 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun select(source: RowData) {
-        // Hand the same timeline to native playback without cancelling an inline caption task.
-        if (webCaptionSource.isNotEmpty() && source.s("webCaptionSource").isEmpty() &&
-            source.s("id") == id && !webLive && !source.optBoolean("browserMedia")) {
+        pendingPlayback = null
+        // Hand the same timeline to the native player without resetting the clock or subtitles.
+        if (id.isNotEmpty() && id == source.s("id") && !webLive && !source.optBoolean("webLive") &&
+            source.s("webCaptionSource").isEmpty() && selected?.optBoolean("browserMedia") != true &&
+            (webCaptionSource.isNotEmpty() || selected?.s("kind") == "online_stream" || captionActive)) {
             selected = JSONObject(selected.toString()).put("position", playbackMs).apply {
                 remove("webCaptionSource")
-                if (source.s("preview").isNotEmpty()) put("preview", source.s("preview"))
+                if (source.s("preview").isNotEmpty()) {
+                    put("preview", source.s("preview"))
+                    remove("waitingForCache")
+                }
             }
             return
         }
@@ -278,6 +291,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         val item = prepareStream(source)
         playbackCaptions.select(item.isEpisode && selected?.collectionId == item.collectionId)
         recorded = false
+        lastSample = null
         playbackMs = item.optLong("position")
         playbackDuration = item.optLong("duration")
         sourceTracks = emptyList()
@@ -289,6 +303,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun close() {
+        pendingPlayback = null
         webAudio?.end()
         webAudio = null
         streamCache?.worker?.cancel()

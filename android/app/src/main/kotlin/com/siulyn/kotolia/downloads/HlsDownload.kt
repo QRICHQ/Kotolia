@@ -137,7 +137,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                             } else dest.writeBytes(cached.readBytes())
                         }
                         preview.bytes += saved.length()
-                        if (!preview.onDemand) preview.cachedParts[resolve(part.s("url")).toString()] = saved
+                        preview.cachedParts[resolve(part.s("url")).toString()] = saved
                     }
                 }
                 check(preview.segments == parts.size)

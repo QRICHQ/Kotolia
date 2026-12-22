@@ -13,6 +13,13 @@ import com.siulyn.kotolia.models.missing
 import com.siulyn.kotolia.models.preferredStyle
 import com.siulyn.kotolia.models.selectedModels
 
+// Delayed player samples at up to 3x are still continuous playback.
+internal fun isCaptionSeek(from: Long, to: Long, elapsedMs: Long) =
+    to >= 0 && (from - to > 900 || to - from > maxOf(2000L, elapsedMs * 3 + 500))
+
+internal fun nextCaptionWindow(pending: List<RowData>, position: Long) =
+    pending.indexOfFirst { it.getLong("end") > position }.coerceAtLeast(0)
+
 internal class PlaybackCaptions {
     private var autoPending = false
     private var offeredThisSession = false

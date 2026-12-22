@@ -3,8 +3,8 @@ import Combine
 import Foundation
 
 extension LibraryStore {
-  func cachedPart(_ address: URL, source: URL) -> URL? {
-    guard let saving, saving.source.absoluteString == source.absoluteString else { return nil }
+  func cachedPart(_ address: URL, source: String) -> URL? {
+    guard let saving, saving.source.absoluteString == source else { return nil }
     return saving.cachedParts[address.absoluteString]
   }
 
@@ -117,7 +117,7 @@ extension LibraryStore {
           }
           preview.bytes += (try target.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
           let address = try webURL(part.s("url"), relativeTo: base)
-          if !preview.onDemand { preview.cachedParts[address.absoluteString] = target }
+          preview.cachedParts[address.absoluteString] = target
           done = index
         }
       }
