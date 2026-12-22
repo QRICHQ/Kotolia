@@ -366,9 +366,9 @@
     <string name="shared_translation_hint">端末内翻訳とクラウド翻訳で設定を共有します。クラウドには字幕とともにプロンプトと指定した行数までの前文が送信されます。</string>
     <string name="voice_database_usage">声紋テーブルの使用量は %1$s です。消去後の空き領域は再利用されます。</string>
     <string name="task_progress">タスクの進捗</string>
-    <string name="default_overlap">重なった二人の声を分離</string>
+    <string name="default_overlap">重なった声を分離</string>
     <string name="split_overlap">同時に話したら別々に表示</string>
-    <string name="overlap_hint">2 人が同時に話すと、できる限り別々の字幕で表示します。分離できない場合は元の字幕を使います。</string>
+    <string name="overlap_hint">2 人が同時に話すと、できる限り 2 つの字幕に分けます。これから生成する字幕に適用されます。</string>
     <string name="voiceprints_detail">すべての動画の声紋を削除します。既存の字幕と話者ラベルは残ります。</string>
     <string name="voiceprints_removed">保存した声紋を消去しました</string>
     <string name="models_and_services">モデルとサービス</string>

@@ -68,6 +68,18 @@ final class OfflineResourcesTests: XCTestCase {
     }
   }
 
+  func testUnfinishedSubtitlesKeepTheirOverlapChoice() throws {
+    try withPreferences { prefs in
+      for setting in [true, false] {
+        prefs.defaults.set(setting, forKey: "splitOverlappingSpeech")
+        XCTAssertTrue(prefs.splitOverlap(resuming: ["watch": true, "watchSplit": true]))
+        XCTAssertFalse(prefs.splitOverlap(resuming: ["watch": true, "watchSplit": false]))
+        XCTAssertEqual(prefs.splitOverlap(resuming: ["watch": false, "watchSplit": false]), setting)
+        XCTAssertEqual(prefs.splitOverlap(resuming: [:]), setting)
+      }
+    }
+  }
+
   func testPlaybackPlanIncludesOnlyNeededResources() {
     func categories(translate: Bool, resume: Bool = false, automatic: Bool = false, cloud: Bool = false) -> [String] {
       SubtitleResources.inferenceCategories(translate: translate, resumeWatch: resume,

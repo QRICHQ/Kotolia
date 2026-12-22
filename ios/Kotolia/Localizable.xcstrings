@@ -4877,25 +4877,25 @@
         }
       }
     },
-    "Separate two overlapping voices": {
+    "Split overlapping voices": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Separate two overlapping voices"
+            "value": "Split overlapping voices"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "区分两人说话"
+            "value": "分开重叠人声"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "重なった二人の声を分離"
+            "value": "重なった声を分離"
           }
         }
       }
@@ -10328,25 +10328,25 @@
         }
       }
     },
-    "Overlapping voices are shown as two lines when possible. Otherwise the original line is kept.": {
+    "When two people speak at once, their words become two subtitles if possible. Applies to subtitles generated from now on.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlapping voices are shown as two lines when possible. Otherwise the original line is kept."
+            "value": "When two people speak at once, their words become two subtitles if possible. Applies to subtitles generated from now on."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "两人同时说话时，尝试把各自的话分成两条字幕。分不清时保留原字幕。"
+            "value": "两人同时说话时拆成两条字幕，分不清时保留一条。只影响之后新生成的字幕。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 人が同時に話すと、できる限り別々の字幕で表示します。分離できない場合は元の字幕を使います。"
+            "value": "2 人が同時に話すと、できる限り 2 つの字幕に分けます。これから生成する字幕に適用されます。"
           }
         }
       }

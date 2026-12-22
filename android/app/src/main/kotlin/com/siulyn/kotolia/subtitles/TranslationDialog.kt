@@ -14,7 +14,7 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
-import com.siulyn.kotolia.models.splitOverlap
+import com.siulyn.kotolia.models.captionSplit
 import com.siulyn.kotolia.models.preferredStyle
 import com.siulyn.kotolia.models.missing
 import com.siulyn.kotolia.models.selectedModels
@@ -43,7 +43,7 @@ internal fun TranslationDialog(
         mode, row?.getLong("id"), preserveEdits, instructions,
         includeAllLanguages = resume?.allLanguages == true && resume.cue == null,
     )
-    val split = store.splitOverlap
+    val split = store.captionSplit(intent.foreignOnly)
     val resources = store.translationResources(intent, split)
     val missing = store.selectedModels(resources).missing
     val count = remember(store.studio, store.target, preserveEdits) {

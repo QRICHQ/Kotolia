@@ -83,8 +83,9 @@ private func feed(_ url: URL, _ session: String, client: URLSession, cached: URL
 extension LibraryStore {
   func listen(_ position: Int, _ bilingual: Bool, _ missing: [Record], local: Bool = false,
               automatic: Bool = false, foreignOnly: Bool = false, inputLanguage: String? = nil, requestedStyle: String? = nil,
-              split: Bool = SubtitlePreferences().splitOverlap, cue: CueRequest? = nil, fresh: Bool = false) {
+              split: Bool? = nil, cue: CueRequest? = nil, fresh: Bool = false) {
     guard busy.isEmpty, let item = selected else { return }
+    let split = split ?? captionSplit(resuming: !fresh)
     if !missing.isEmpty {
       preparePlaybackResources(missing, automatic: automatic) { store in
         store.listen(store.playbackMs, bilingual, [], local: local, automatic: automatic,

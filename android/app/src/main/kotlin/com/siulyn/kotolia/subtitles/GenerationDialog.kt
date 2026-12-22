@@ -21,7 +21,7 @@ internal fun GenerationDialog(
     importFile: (() -> Unit)? = null, onStart: () -> Unit = {},
 ) {
     val bilingual = store.autoTranslateCurrent
-    val split = store.splitOverlap
+    val split = store.captionSplit(resume)
     val missing = (if (online || resume) store.playbackRequirements(split) else store.requirements(false, split, split)) +
         if (bilingual) store.requirements(true, false) else emptyList()
     fun start() {

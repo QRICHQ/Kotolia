@@ -18,7 +18,7 @@ import com.siulyn.kotolia.models.translationContext
 import com.siulyn.kotolia.models.installMissingModels
 import com.siulyn.kotolia.models.modelId
 import com.siulyn.kotolia.models.preferredStyle
-import com.siulyn.kotolia.models.splitOverlap
+import com.siulyn.kotolia.models.captionSplit
 import java.io.File
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -121,7 +121,7 @@ private suspend fun sendBytes(store: LibraryStore, url: URL, session: String,
 internal fun LibraryStore.listen(
     position: Long, bilingual: Boolean, missing: List<RowData>, local: Boolean,
     automatic: Boolean = false, foreignOnly: Boolean = automatic, inputLanguage: String = studio.s("watchLanguage").ifEmpty { language },
-    style: String = preferredStyle, split: Boolean = splitOverlap, cue: CueRequest? = null, fresh: Boolean = false,
+    style: String = preferredStyle, fresh: Boolean = false, split: Boolean = captionSplit(!fresh), cue: CueRequest? = null,
 ) {
     if (!canEditStudio) return
     beginCaptions(cue != null || bilingual || (!local && !automatic), true, generate = cue == null)

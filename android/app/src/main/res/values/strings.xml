@@ -367,9 +367,9 @@
     <string name="shared_translation_hint">On-device and cloud translation share these settings. Cloud requests include the prompt and up to the selected number of previous lines.</string>
     <string name="voice_database_usage">Voice database tables use %1$s. Cleared space can be reused.</string>
     <string name="task_progress">Task progress</string>
-    <string name="default_overlap">Separate two overlapping voices</string>
+    <string name="default_overlap">Split overlapping voices</string>
     <string name="split_overlap">Show simultaneous lines separately</string>
-    <string name="overlap_hint">Overlapping voices are shown as two lines when possible. Otherwise the original line is kept.</string>
+    <string name="overlap_hint">When two people speak at once, their words become two subtitles if possible. Applies to subtitles generated from now on.</string>
     <string name="voiceprints_detail">Remove saved voiceprints for all videos? Existing subtitles and labels will stay.</string>
     <string name="voiceprints_removed">Saved voices cleared</string>
     <string name="models_and_services">Models and services</string>

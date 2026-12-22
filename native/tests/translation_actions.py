@@ -112,6 +112,15 @@ def exercise(root, models=None):
             assert state["run"] == run and state["translation"] == version
             assert state["translated"] == 1 and state["rows"][0]["translation"] == "你好"
             assert len(state["versions"]) == 1 and len(state["rows"]) == 2
+            assert state["watchSplit"] is False
+        # Clients resume with the choice an unfinished run began with, whatever the setting says by then.
+        with sqlite3.connect(root / "kotolia.sqlite") as db:
+            config = db.execute("select engine_config_json from transcription_runs where id=?", (run,)).fetchone()[0]
+            db.execute("update transcription_runs set engine_config_json=? where id=?",
+                       (json.dumps(dict(json.loads(config), overlapOnly=True)), run))
+        assert call("studio", **stream)["watchSplit"] is True
+        with sqlite3.connect(root / "kotolia.sqlite") as db:
+            db.execute("update transcription_runs set engine_config_json=? where id=?", (config, run))
         # Keep a paid reply in flight across a cached ASR window and offline conversion.
         batch = call("cloudPlan", **stream, run=run, model="fixture", revision="a" * 64,
                      selectionGeneration=state["selectionGeneration"])

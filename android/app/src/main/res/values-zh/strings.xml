@@ -366,9 +366,9 @@
     <string name="shared_translation_hint">本地和云端共用这些设置。启用云端后，提示词和所选句数以内的前文会随字幕发送。</string>
     <string name="voice_database_usage">声纹表占用 %1$s，清空后预留空间可复用。</string>
     <string name="task_progress">任务进度</string>
-    <string name="default_overlap">区分两人说话</string>
+    <string name="default_overlap">分开重叠人声</string>
     <string name="split_overlap">同时说话时分开显示</string>
-    <string name="overlap_hint">两人同时说话时，尝试把各自的话分成两条字幕。分不清时保留原字幕。</string>
+    <string name="overlap_hint">两人同时说话时拆成两条字幕，分不清时保留一条。只影响之后新生成的字幕。</string>
     <string name="voiceprints_detail">将清空所有视频的声纹，保留现有字幕和说话人标签。</string>
     <string name="voiceprints_removed">本地声纹已清空</string>
     <string name="models_and_services">模型与服务</string>

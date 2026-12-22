@@ -204,14 +204,14 @@ private struct VoiceprintStorage: View {
 
   var body: some View {
     Section {
-      Toggle("Separate two overlapping voices", isOn: $split)
+      Toggle("Split overlapping voices", isOn: $split)
         .accessibilityIdentifier("overlap.default")
       if let vectorBytes, vectorBytes > 0 {
         clearButton
       }
     } footer: {
       VStack(alignment: .leading, spacing: 4) {
-        Text("Overlapping voices are shown as two lines when possible. Otherwise the original line is kept.")
+        Text("When two people speak at once, their words become two subtitles if possible. Applies to subtitles generated from now on.")
         if let allocatedBytes, (vectorBytes ?? 0) > 0 {
           Text(String(format: AppLanguage.text("Voice database tables use %@. Cleared space can be reused."), sizeLabel(allocatedBytes)))
         }

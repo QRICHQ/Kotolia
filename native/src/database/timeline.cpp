@@ -120,17 +120,19 @@ J Database::timeline(const string &id, string run, string tr, const string &targ
     }
     const bool missingText = translated < required;
     string watchLanguage, edition;
+    bool watchSplit = false;
     if (unfinished && current.value("watch", 0)) {
         auto config = query("SELECT engine_config_json FROM transcription_runs WHERE id=?", {run});
         if (!config.empty()) {
             auto options = J::parse(str(config[0], "engine_config_json"), nullptr, false);
             watchLanguage = str(options, "language");
             edition = str(options, "edition");
+            watchSplit = options.value("overlapOnly", false);
         }
     }
     return {{"runs", runs},
             {"selectionGeneration", choice.empty() ? 0 : choice[0].value("generation", int64_t(0))},
-            {"watchLanguage", watchLanguage}, {"edition", edition},
+            {"watchLanguage", watchLanguage}, {"edition", edition}, {"watchSplit", watchSplit},
             {"watch", current.value("watch", 0) == 1 && unfinished},
             {"needsTranslation", missingText},
             {"translationPaused", !hold.empty()},
