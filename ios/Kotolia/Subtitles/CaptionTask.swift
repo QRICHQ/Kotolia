@@ -9,7 +9,20 @@ struct CaptionTask {
   var following = false
   var progress = CaptionProgress()
   var cloud: CloudSession?
-  var attempt: WindowAttempt?
+  // Connection changes are private to the worker and should not invalidate the view tree.
+  private final class Reader { var current: WindowAttempt? }
+  private let reader = Reader()
+  var attempt: WindowAttempt? {
+    get { reader.current }
+    nonmutating set { reader.current = newValue }
+  }
+
+  init(input: Input = .idle, media: String = "", generating: Bool = false, following: Bool = false) {
+    self.input = input
+    self.media = media
+    self.generating = generating
+    self.following = following
+  }
 }
 
 /// A new identity for every reader, including retries of the same window.
@@ -28,10 +41,14 @@ final class WindowAttempt {
 
   func interrupt(at position: Int) -> Bool {
     guard !interrupted, !window.contains(position) else { return false }
+    stop()
+    return true
+  }
+
+  func stop() {
     interrupted = true
     ready = nil
     client?.invalidateAndCancel()
-    return true
   }
 
   func confirm(_ end: Int) {

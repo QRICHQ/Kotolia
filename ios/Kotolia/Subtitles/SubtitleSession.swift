@@ -111,7 +111,8 @@ extension LibraryStore {
   /// A confirmed window supersedes an older poll. An unchanged payload can
   /// still confirm a resumed run whose source was already in the cache.
   func refreshSubtitles(_ key: String, confirmed: Bool = false) async throws {
-    guard !key.isEmpty, key == id, let token = subtitles.reads.begin(confirmed: confirmed) else { return }
+    guard !key.isEmpty, key == id, tasks.ownsSelection(key, subtitleRevision),
+          let token = subtitles.reads.begin(confirmed: confirmed) else { return }
     defer { subtitles.reads.finish(token) }
     let next = try await SubtitleSnapshot.poll(key, previous: subtitles.snapshot.reference)
     // An explicit Stop still needs the last committed rows and their undo flags.

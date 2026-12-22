@@ -11,6 +11,9 @@ final class CaptionContractsTests: XCTestCase {
     XCTAssertTrue(window.contains(10))
     XCTAssertFalse(window.contains(20))
     XCTAssertTrue(WindowResult(row: ["deferred": true]).completed.isEmpty)
+    XCTAssertTrue(WindowResult(row: ["prefetched": true]).completed.isEmpty)
+    let cached: [Record] = [[:], ["anchor": -1], ["anchor": 0]]
+    XCTAssertEqual(WindowResult(row: ["cached": true, "completed": cached]).completed, [0])
     XCTAssertEqual(WindowResult(row: ["completed": [row]]).completed, [10])
     let version = SubtitleVersion(["watch": true, "run": "source"])
     XCTAssertEqual(version.resumeRun(fresh: false), "source")

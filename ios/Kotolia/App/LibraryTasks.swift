@@ -20,7 +20,7 @@ extension LibraryStore {
         if Task.isCancelled || cloudSession?.cancelled == true {
           outcome = .cancelled
         } else {
-          outcome = cloudSession?.failed == true ? .failed : .succeeded
+          outcome = cloudSession?.failed == true ? .failed(code: nil) : .succeeded
         }
         switch outcome {
         case .succeeded: Diagnostics.event("task.completed")
@@ -30,9 +30,11 @@ extension LibraryStore {
       } catch {
         cloudSession?.cancel()
         await cloudSession?.finish()
-        outcome = Task.isCancelled ? .cancelled : .failed
+        outcome = Task.isCancelled ? .cancelled : .failed(code: (error as? CoreFailure)?.code)
         Diagnostics.event(Task.isCancelled ? "task.cancelled" : "task.failed", code: (error as NSError).code)
-        if !Task.isCancelled { note = failureMessage(error) }
+        if !Task.isCancelled && (!run.captions || run.matches(id, subtitleRevision)) {
+          note = failureMessage(error)
+        }
       }
       tasks.finishing(run, outcome)
       poll.cancel()
@@ -52,6 +54,7 @@ extension LibraryStore {
     guard let run = tasks.stop() else { return }
     playbackCaptions.stop()
     cloudSession?.cancel()
+    captionTask.attempt?.stop()
     run.worker?.cancel()
     // Keep ownership until the unscoped core cancellation has returned.
     if run.usesCore && cloudSession?.watch != false {

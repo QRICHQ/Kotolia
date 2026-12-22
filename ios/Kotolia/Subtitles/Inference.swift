@@ -78,7 +78,7 @@ extension LibraryStore {
             "translationBackend": backend.rawValue,
             "target": self.translationTarget,
           ].merging(options) { _, value in value })
-        if key == self.id && result.n("unchanged") == 1 {
+        if self.captionActive && result.n("unchanged") == 1 {
           self.note = AppLanguage.text("Translation unchanged")
         }
       } else {

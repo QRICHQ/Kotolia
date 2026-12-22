@@ -5,7 +5,6 @@ import com.siulyn.kotolia.core.CaptionRequest
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.WindowResult
 import com.siulyn.kotolia.core.s
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 import org.json.JSONArray
 
@@ -38,7 +37,7 @@ internal class CaptionWorker(
             val open = awaitCaptionStream(token,
                 finished = { reader.isCompleted }, interrupted = { attempt?.interrupted == true },
                 status = { store.request("status").s("stream") })
-            if (open) source.feed(input, token, attempt?.connection ?: AtomicReference(null))
+            if (open) source.feed(input, token, store.captionTask.connection)
             reader.await()
         } finally {
             if (!reader.isCompleted) withContext(NonCancellable) {

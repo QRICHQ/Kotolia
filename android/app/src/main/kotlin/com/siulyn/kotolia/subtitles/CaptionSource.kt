@@ -27,10 +27,11 @@ private fun URL.relative(access: CaptionInput, link: String): URL {
 private class SegmentKey {
     private var cached: Pair<String, JSONArray>? = null
 
-    suspend fun read(access: CaptionInput, url: URL): JSONArray = withContext(Dispatchers.IO) {
+    suspend fun read(access: CaptionInput, url: URL, active: AtomicReference<HttpURLConnection?>): JSONArray = withContext(Dispatchers.IO) {
         val source = url.toString()
         cached?.takeIf { it.first == source }?.let { return@withContext it.second }
         val connection = url.openConnection() as HttpURLConnection
+        active.set(connection)
         try {
             connection.useCaches = false
             connection.connectTimeout = 15000
@@ -49,6 +50,7 @@ private class SegmentKey {
             cached = source to key
             key
         } finally {
+            active.compareAndSet(connection, null)
             connection.disconnect()
         }
     }
@@ -230,7 +232,7 @@ internal class CaptionSource(
                 if (!live && cached == null) yieldToPlayer()
                 val encrypted = part.s("key").isNotEmpty()
                 if (encrypted) {
-                    val key = segmentKey.read(access, base.relative(access, part.s("key")))
+                    val key = segmentKey.read(access, base.relative(access, part.s("key")), connection)
                     access.request(AudioCommand.Cipher, "session" to token, "key" to key, "iv" to part.s("iv"))
                 }
                 sendBytes(access, address, token, connection, cached)

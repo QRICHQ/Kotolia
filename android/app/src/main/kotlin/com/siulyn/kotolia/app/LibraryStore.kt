@@ -81,7 +81,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val canDownload get() = downloads.queue.hasRoom(downloads.videoLimit)
     val captionTask = CaptionTask()
     val captions get() = captionTask.progress
-    val captionActive get() = taskRunning && captionTask.media == id && id.isNotEmpty()
+    val captionActive get() = id.isNotEmpty() && captionTask.media == id && tasks.ownsSelection(id, studioRevision)
     val studioRevision get() = subtitles.revision
     val sourceTracks get() = subtitles.sourceTracks
     val pictureCues get() = subtitles.pictureCues
@@ -101,7 +101,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
     val generating get() = captionTask.generating
 
-    val autoTranslate get() = preferences.autoTranslate
     private val following get() = captionTask.following
 
     fun followPlayback(mediaId: String, playing: Boolean) = playbackCaptions.follow(this, mediaId, playing)
@@ -123,7 +122,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         if (mediaId != id) return
         val seek = playback.sample(ms, duration, android.os.SystemClock.elapsedRealtime())
         val position = captionPosition
-        if (mediaId != captionTask.media) return
+        if (!captionActive) return
         val attempt = captionTask.attempt
         if (seek && attempt != null && attempt.interrupt(position)) {
             attempt.connection.getAndSet(null)?.let { active ->
@@ -259,8 +258,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun studioAction(op: String, vararg args: Pair<String, Any>) = subtitles.update(this, core, op, *args)
 
-    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? =
-        subtitles.refresh(this, core, mediaId, confirmed)
+    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? {
+        if (!tasks.ownsSelection(mediaId, studioRevision)) return null
+        return subtitles.refresh(this, core, mediaId, confirmed)
+    }
 
     fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
         runLibraryTask(kind, label, translating, { captionTask.inferring }, work)

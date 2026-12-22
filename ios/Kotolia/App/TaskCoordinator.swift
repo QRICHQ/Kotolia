@@ -2,7 +2,7 @@ import Foundation
 
 enum LibraryTask: CaseIterable { case importing, copying, models, inference, watch, cloud }
 enum TaskPhase { case idle, preparing, running, cancelling, finishing }
-enum TaskOutcome: Equatable { case succeeded, cancelled, failed }
+enum TaskOutcome: Equatable { case succeeded, cancelled, failed(code: String?) }
 
 /// A run's identity survives cancellation until both the worker and the stop request return.
 final class TaskRun {
@@ -19,6 +19,7 @@ final class TaskRun {
   }
 
   func matches(_ id: String, _ version: Int) -> Bool { media == id && revision == version }
+  var captions: Bool { kind == .watch || kind == .inference || kind == .cloud }
   var usesCore: Bool { kind != .cloud }
 }
 
@@ -31,6 +32,11 @@ struct TaskCoordinator {
   var progress = 0.0
   var busy: Bool { owner != nil }
   var stopping: Bool { phase == .cancelling || owner?.cancellation != nil }
+
+  // A reader may start after the selection has already changed, including A -> B -> A.
+  func ownsSelection(_ media: String, _ revision: Int) -> Bool {
+    owner?.matches(media, revision) == true
+  }
 
   mutating func begin(_ kind: LibraryTask, media: String, revision: Int, label: String) -> TaskRun? {
     guard !busy else { return nil }

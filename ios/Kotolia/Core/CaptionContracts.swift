@@ -45,8 +45,18 @@ struct CaptionWindow {
 
 struct WindowResult {
   let row: Record
-  var deferred: Bool { row.n("deferred") == 1 }
-  var completed: [Int] { row.list("completed").map { $0.n("anchor") } }
+  let deferred: Bool
+  let completed: [Int]
+
+  init(row: Record) {
+    self.row = row
+    deferred = row.n("deferred") == 1
+    // A missing anchor must never be mistaken for the first window.
+    completed = row.list("completed").compactMap { entry in
+      guard let anchor = entry["anchor"] as? Int, anchor >= 0 else { return nil }
+      return anchor
+    }
+  }
 }
 
 struct CaptionRequest {

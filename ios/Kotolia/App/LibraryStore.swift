@@ -4,7 +4,6 @@ import SwiftUI
 final class LibraryStore: ObservableObject {
   @Published var modelManager = ModelManager()
   var packDownload: PackDownload? { modelManager.download }
-  var downloadingPack: Bool { packDownload?.paused == false }
 
   @Published var state: Record = [:]
   var webAudio: WebCapture?
@@ -41,7 +40,8 @@ final class LibraryStore: ObservableObject {
   @Published var note = ""
   var inferring: Bool { captionTask.input == .inference }
   var captionActive: Bool {
-    !id.isEmpty && captionTask.media == id && (listening || inferring || cloudSession?.mediaID == id)
+    !id.isEmpty && captionTask.media == id && tasks.ownsSelection(id, subtitleRevision) &&
+      (listening || inferring || cloudSession?.mediaID == id)
   }
   var following: Bool { captionTask.following }
   let playbackCaptions = PlaybackCaptions()
@@ -83,7 +83,7 @@ final class LibraryStore: ObservableObject {
     guard mediaID == id else { return }
     let seek = playback.sample(ms, now: ProcessInfo.processInfo.systemUptime)
     let position = captionPosition
-    guard mediaID == captionTask.media else { return }
+    guard captionActive else { return }
     if seek, let attempt = captionTask.attempt, attempt.interrupt(at: position) {
       let token = attempt.token
       Task { _ = try? await Core.call("interruptWindow", ["session": token]) }

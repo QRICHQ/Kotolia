@@ -78,7 +78,7 @@ internal fun LibraryStore.infer(
                 "translationPrompt" to prompt,
                 "target" to outputLanguage,
             )
-            if (mediaId == id && result.optBoolean("unchanged")) note = message(R.string.translation_unchanged)
+            if (captionActive && result.optBoolean("unchanged")) note = message(R.string.translation_unchanged)
         } else
             request(
                 "asr", "edition" to java.util.UUID.randomUUID().toString(),

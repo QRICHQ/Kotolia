@@ -35,7 +35,10 @@ internal class CaptionWindow private constructor(val start: Long, val end: Long,
 
 internal class WindowResult(val row: RowData) {
     val deferred = row.optBoolean("deferred")
-    val completed = row.list("completed").map { it.getLong("anchor") }
+    // A missing anchor must never be mistaken for the first window.
+    val completed = row.list("completed").mapNotNull { entry ->
+        entry.optLong("anchor", -1L).takeIf { it >= 0L }
+    }
 }
 
 internal class CaptionRequest(

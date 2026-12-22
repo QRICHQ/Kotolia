@@ -1,10 +1,11 @@
 package com.siulyn.kotolia.app
 
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class TaskCoordinatorTest {
-    @Test fun allOperationsKeepExclusiveOwnershipUntilCleanup() {
+    @Test fun allOperationsKeepExclusiveOwnershipUntilCleanup() = runBlocking {
         for (kind in LibraryTask.entries) {
             val tasks = TaskCoordinator()
             val run = requireNotNull(tasks.begin(kind, "A", 2, ""))
@@ -19,31 +20,57 @@ class TaskCoordinatorTest {
             assertNull(tasks.stop())
             tasks.started(run)
             assertEquals(TaskPhase.Cancelling, tasks.phase)
-            tasks.finishing(run, TaskOutcome.Failed)
-            assertNull(tasks.stop())
-            assertNull(tasks.begin(kind, "A", 2, ""))
-            tasks.release(run)
+            tasks.finish(run, TaskOutcome.Failed("audio_decode_failed")) {
+                assertNull(tasks.stop())
+                assertNull(tasks.begin(kind, "A", 2, ""))
+            }
             assertEquals(TaskOutcome.Cancelled, tasks.lastOutcome)
             assertFalse(tasks.busy)
         }
     }
 
-    @Test fun lateCleanupCannotReleaseAnotherOwnerEvenOnTheSameMedia() {
+    @Test fun lateCleanupCannotReleaseAnotherOwnerEvenOnTheSameMedia() = runBlocking {
         val tasks = TaskCoordinator()
         val old = requireNotNull(tasks.begin(LibraryTask.Watch, "A", 1, ""))
         assertSame(old, tasks.stop())
-        tasks.finishing(old, TaskOutcome.Cancelled)
-        tasks.release(old)
+        tasks.finish(old, TaskOutcome.Cancelled)
         val current = requireNotNull(tasks.begin(LibraryTask.Watch, "A", 3, ""))
+        assertFalse(tasks.ownsSelection("A", 1))
+        assertTrue(tasks.ownsSelection("A", 3))
         assertFalse(old.matches("A", 3))
         assertFalse(old.matches("B", 1))
         assertTrue(current.matches("A", 3))
-        tasks.finishing(old, TaskOutcome.Succeeded)
-        tasks.release(old)
+        tasks.finish(old, TaskOutcome.Succeeded) { fail("Stale cleanup ran") }
         assertSame(current, tasks.owner)
-        tasks.finishing(current, TaskOutcome.Failed)
-        tasks.release(current)
-        assertEquals(TaskOutcome.Failed, tasks.lastOutcome)
+        tasks.finish(current, TaskOutcome.Failed("source_changed"))
+        assertEquals(TaskOutcome.Failed("source_changed"), tasks.lastOutcome)
         assertEquals(TaskPhase.Idle, tasks.phase)
+    }
+
+    @Test fun globalCancelMustFinishAndFailedRefreshCannotBlockTheNextTask() = runBlocking {
+        val tasks = TaskCoordinator()
+        val run = requireNotNull(tasks.begin(LibraryTask.Models, "A", 1, ""))
+        assertSame(run, tasks.stop())
+        val cancel = CompletableDeferred<Unit>()
+        run.cancellation = cancel
+        var refreshed = false
+        val finishing = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                tasks.finish(run, TaskOutcome.Succeeded) { result ->
+                    assertEquals(TaskOutcome.Cancelled, result)
+                    refreshed = true
+                    error("Synthetic refresh failure")
+                }
+                fail("Refresh failure disappeared")
+            } catch (_: IllegalStateException) { }
+        }
+        assertFalse(refreshed)
+        assertEquals(TaskPhase.Finishing, tasks.phase)
+        assertNull(tasks.begin(LibraryTask.Import, "B", 2, ""))
+        cancel.complete(Unit)
+        finishing.join()
+        assertTrue(refreshed)
+        assertNull(run.cancellation)
+        assertNotNull(tasks.begin(LibraryTask.Import, "B", 2, ""))
     }
 }

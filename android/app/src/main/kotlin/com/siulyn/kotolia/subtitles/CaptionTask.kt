@@ -20,6 +20,8 @@ internal class CaptionTask {
     val inferring get() = input == Input.Inference
     val progress = CaptionProgress()
     var attempt: WindowAttempt? = null
+    private val sequential = AtomicReference<HttpURLConnection?>(null)
+    val connection get() = attempt?.connection ?: sequential
 
     fun begin(id: String, follow: Boolean, generate: Boolean) {
         media = id
@@ -36,6 +38,7 @@ internal class CaptionTask {
         media = ""
         input = Input.Idle
         attempt = null
+        sequential.set(null)
         following = false
         generating = false
         progress.reset()
