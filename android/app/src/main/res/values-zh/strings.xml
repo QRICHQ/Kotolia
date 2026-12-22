@@ -726,6 +726,7 @@
         <item quantity="other">共 %d 季</item>
     </plurals>
     <string name="picture_subtitle_hint">这是图片字幕，会直接显示在画面上。生成字幕后，就能逐句阅读和翻译。</string>
+    <string name="downloads_active">进行中</string>
     <string name="download_settings">下载设置</string>
     <string name="space_free">可用 %1$s</string>
     <string name="subtitle_source">字幕来源</string>

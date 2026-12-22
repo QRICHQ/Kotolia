@@ -12,24 +12,25 @@ struct DownloadsView: View {
     let tasks = store.state.list("tasks")
     let finished = store.media.filter { $0.s("kind") == "downloaded" }
     ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 28) {
         if tasks.isEmpty && finished.isEmpty {
           EmptyState(icon: "arrow.down.circle", title: "No downloads yet",
                      hint: "Tap Download in the player or the browser’s video list.")
         }
         if !tasks.isEmpty {
-          LazyVStack(spacing: 10) {
-            ForEach(tasks, id: \.identifier) { task in
-              DownloadRow(task: task).padding(.vertical, 8).padding(.leading, 12).padding(.trailing, 8)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            }
+          VStack(alignment: .leading, spacing: 12) {
+            ShelfTitle(title: "In progress", count: tasks.count)
+            ForEach(tasks, id: \.identifier) { DownloadRow(task: $0) }
           }
         }
         if !finished.isEmpty {
-          SavedSpace(films: finished)
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 14) {
-            ForEach(finished, id: \.identifier) { film in
-              SavedFilm(item: film, add: { adding = film }, remove: { removing = film })
+          VStack(alignment: .leading, spacing: 14) {
+            ShelfTitle(title: "Downloaded", count: finished.count)
+            SavedSpace(films: finished)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)], spacing: 18) {
+              ForEach(finished, id: \.identifier) { film in
+                SavedFilm(item: film, add: { adding = film }, remove: { removing = film })
+              }
             }
           }
         }
@@ -50,21 +51,35 @@ struct DownloadsView: View {
   }
 }
 
+private struct ShelfTitle: View {
+  let title: LocalizedStringKey
+  let count: Int
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(title).font(.title3.bold())
+      Text(String(count)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+    }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+  }
+}
+
 /// How much the saved films take up beside what is still free.
 private struct SavedSpace: View {
   let films: [Record]
   @State private var space: (used: Int, free: Int)?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .lastTextBaseline) {
-        Text(verbatim: space.map { sizeLabel($0.used) } ?? " ").font(.title.bold())
-        Spacer(minLength: 12)
-        if let space { Text(String(format: AppLanguage.text("%@ free"), sizeLabel(space.free))).font(.subheadline).foregroundStyle(.secondary) }
+    let share = space.map { max(0.02, Double($0.used) / Double(max(1, $0.used + $0.free))) } ?? 0
+    HStack(spacing: 12) {
+      Label { Text(verbatim: space.map { sizeLabel($0.used) } ?? " ").foregroundStyle(.primary) } icon: {
+        Image(systemName: "internaldrive").foregroundStyle(Palette.accent)
+      }.font(.subheadline.weight(.semibold).monospacedDigit())
+      ProgressLine(amount: share)
+      if let space {
+        Text(String(format: AppLanguage.text("%@ free"), sizeLabel(space.free))).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
       }
-      ProgressView(value: space.map { max(0.02, Double($0.used) / Double(max(1, $0.used + $0.free))) } ?? 0)
-      Text(String(format: AppLanguage.text("Downloaded · %@"), String(films.count))).font(.footnote).foregroundStyle(.secondary)
     }
+    .padding(.horizontal, 16).frame(minHeight: 48)
+    .background(Palette.surface, in: Capsule())
     .accessibilityElement(children: .combine)
     .task(id: films.map(\.identifier)) {
       let files = films.map { Core.root.appending(path: $0.s("path")) }
@@ -118,23 +133,22 @@ private struct DownloadRow: View {
 
   var body: some View {
     if let session = store.transfers.first(where: { $0.key == task.identifier }) {
-      ActiveDownload(session: session)
+      ActiveDownload(session: session, film: film)
     } else {
       let source = try? PlaybackDownload.mediaURL(task.s("url"))
-      DownloadLine(title: task.s("title"), status: task.s("status") == "failed" ? AppLanguage.text("Download failed") : AppLanguage.text("Paused"),
+      let failed = task.s("status") == "failed"
+      let ready = source != nil && store.canDownload
+      DownloadCard(film: film, status: failed ? AppLanguage.text("Download failed") : AppLanguage.text("Paused"), failed: failed,
         bytes: task.n("downloaded_bytes"), total: task.n("total_bytes"),
         segments: task.n("completed_segments"), count: task.n("total_segments"),
-        playable: source != nil && store.canDownload, play: {
-          if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier, play: true) }
-        }) {
-          Button("Resume") {
-            if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier) }
-          }.disabled(!store.canDownload || source == nil).frame(minWidth: 44, minHeight: 44)
+        play: ready ? { if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier, play: true) } } : nil) {
           Menu {
-            Button("Remove download", role: .destructive) { removing = true }
-          } label: {
-            Image(systemName: "ellipsis").frame(width: 44, height: 44)
-          }.accessibilityLabel("Download options")
+            Button(role: .destructive) { removing = true } label: { Label("Remove download", systemImage: "trash") }
+          } label: { RoundIcon(name: "ellipsis") }.accessibilityLabel("Download options")
+          Button {
+            if let source { store.downloadVideo(source, title: task.s("title"), key: task.identifier) }
+          } label: { RoundIcon(name: failed ? "arrow.clockwise" : "arrow.down", strong: true) }
+            .disabled(!ready).accessibilityLabel(failed ? AppLanguage.text("Retry") : AppLanguage.text("Resume"))
         }
         .alert("Remove download?", isPresented: $removing) {
           Button("Remove", role: .destructive) {
@@ -146,59 +160,96 @@ private struct DownloadRow: View {
         } message: { Text("This clears the cached data.") }
     }
   }
+
+  /// The title being saved, so its artwork can stand for the download.
+  private var film: Record {
+    var item = store.playableMedia.first { !$0.s("url").isEmpty && $0.s("url") == task.s("url") } ?? ["id": task.identifier]
+    if !task.s("title").isEmpty { item["title"] = task.s("title") }
+    return item
+  }
 }
 
 private struct ActiveDownload: View {
   @EnvironmentObject var store: LibraryStore
   @ObservedObject var session: PlaybackDownload
+  let film: Record
 
   var body: some View {
-    DownloadLine(title: session.title,
+    DownloadCard(film: film,
       status: session.finalizing ? AppLanguage.text("Saving…") : String(format: AppLanguage.text("Downloading · %@/s"), amount(session.speed)),
-      bytes: session.bytes, total: session.total, segments: session.segments, count: session.count,
-      playable: !session.finalizing && !session.endpoint.isEmpty,
-      play: { store.downloadVideo(session.source, title: session.title, play: true) }) {
+      failed: false, bytes: session.bytes, total: session.total, segments: session.segments, count: session.count,
+      // Opening is possible before the first bytes arrive. The player then waits for them.
+      play: session.finalizing || session.plainTransfer ? nil
+        : { store.downloadVideo(session.source, title: session.title, play: true) }) {
         if !session.finalizing {
-          Button("Pause") { session.worker?.cancel() }.frame(minWidth: 44, minHeight: 44)
+          Button { session.worker?.cancel() } label: { RoundIcon(name: "pause.fill", strong: true) }.accessibilityLabel("Pause")
         }
       }
   }
 }
 
-private struct DownloadLine<Actions: View>: View {
-  let title, status: String
+private struct RoundIcon: View {
+  let name: String
+  var strong = false
+  @Environment(\.isEnabled) private var enabled
+  var body: some View {
+    Image(systemName: name).font(.system(size: 14, weight: .bold))
+      .foregroundStyle(strong ? Palette.accent : Color.secondary)
+      .frame(width: 36, height: 36)
+      .background(strong ? Palette.accent.opacity(0.13) : Color.primary.opacity(0.06), in: Circle())
+      .frame(width: 44, height: 44).contentShape(Circle()).opacity(enabled ? 1 : 0.4)
+  }
+}
+
+private struct ProgressLine: View {
+  let amount: Double
+  var color = Palette.accent
+  var body: some View {
+    Capsule().fill(.primary.opacity(0.1)).frame(height: 5)
+      .overlay { GeometryReader { bar in Capsule().fill(color).frame(width: bar.size.width * min(1, max(0, amount))) } }
+      .clipShape(Capsule()).animation(.smooth(duration: 0.4), value: amount).accessibilityHidden(true)
+  }
+}
+
+/// The picture opens the film, the line below shows how far it is, and one round button moves it on or stops it.
+private struct DownloadCard<Actions: View>: View {
+  let film: Record
+  let status: String
+  let failed: Bool
   let bytes, total, segments, count: Int
-  let playable: Bool
-  let play: () -> Void
+  let play: (() -> Void)?
   @ViewBuilder let actions: () -> Actions
 
   private var detail: String {
-    if count > 0 { return String(format: AppLanguage.text("%@/%@ segments"), String(segments), String(count)) }
     if total > 0 { return "\(amount(bytes)) / \(amount(total))" }
+    if count > 0 { return String(format: AppLanguage.text("%@/%@ segments"), String(segments), String(count)) }
     return bytes > 0 ? amount(bytes) : ""
   }
 
   var body: some View {
     let progress = count > 0 ? Double(segments) / Double(count) : total > 0 ? Double(bytes) / Double(total) : nil
-    let percent = progress.map { " · \(min(100, Int($0 * 100)))%" } ?? ""
-    HStack(spacing: 0) {
-      Button(action: play) {
-        Image(systemName: playable ? "play.fill" : "arrow.down")
-          .font(.system(size: 15, weight: .semibold))
-          .frame(width: 36, height: 36).background(Color.accentColor.opacity(0.1), in: Circle())
-          .frame(width: 44, height: 44)
-      }.disabled(!playable).accessibilityLabel(playable ? AppLanguage.text("Play") : AppLanguage.text("Download"))
-      VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-        ViewThatFits(in: .horizontal) {
-          if !detail.isEmpty {
-            Text(status + percent + " · " + detail).fixedSize(horizontal: true, vertical: false)
+    HStack(spacing: 14) {
+      Button { play?() } label: {
+        VideoCover(item: film, fills: true).frame(width: 112, height: 70)
+          .overlay {
+            if play != nil {
+              Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32).background(.black.opacity(0.5), in: Circle())
+            }
           }
-          Text(status + percent)
-        }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-        if let progress { ProgressView(value: min(1, progress)) }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
-      actions()
-    }.font(.subheadline).buttonStyle(.borderless)
+      }.buttonStyle(PressStyle()).disabled(play == nil).accessibilityLabel("Play").accessibilityIdentifier("downloads.play")
+      VStack(alignment: .leading, spacing: 5) {
+        Text(film.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+        Text(status).font(.caption.monospacedDigit()).foregroundStyle(failed ? Color.red : Color.secondary).lineLimit(1)
+        ProgressLine(amount: progress ?? 0, color: failed ? .red : Palette.accent).padding(.top, 2)
+        HStack(spacing: 6) {
+          if let progress { Text(verbatim: "\(min(100, Int(progress * 100)))%").fontWeight(.semibold) }
+          Text(detail).foregroundStyle(.secondary)
+        }.font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+      HStack(spacing: -4) { actions() }.buttonStyle(.plain)
+    }
+    .padding(.leading, 10).padding(.vertical, 10).padding(.trailing, 8)
+    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
   }
 }

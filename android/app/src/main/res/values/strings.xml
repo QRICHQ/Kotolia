@@ -729,6 +729,7 @@
         <item quantity="other">%d seasons</item>
     </plurals>
     <string name="picture_subtitle_hint">These subtitles are pictures and appear on the film itself. Create subtitles to read and translate them line by line.</string>
+    <string name="downloads_active">In progress</string>
     <string name="download_settings">Download settings</string>
     <string name="space_free">%1$s free</string>
     <string name="subtitle_source">Subtitle source</string>

@@ -726,6 +726,7 @@
         <item quantity="other">全 %d シーズン</item>
     </plurals>
     <string name="picture_subtitle_hint">画像の字幕なので、映像の上に直接表示されます。字幕を作成すると、1行ずつ読んだり翻訳したりできます。</string>
+    <string name="downloads_active">進行中</string>
     <string name="download_settings">ダウンロード設定</string>
     <string name="space_free">空き %1$s</string>
     <string name="subtitle_source">字幕の種類</string>
