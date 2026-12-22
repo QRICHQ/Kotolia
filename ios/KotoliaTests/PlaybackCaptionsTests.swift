@@ -9,13 +9,15 @@ final class PlaybackCaptionsTests: XCTestCase {
       XCTAssertEqual(CaptionScheduling.isSeek(from: sample.n("from"), to: sample.n("to"),
                                               elapsedMs: sample.n("elapsed")), sample.n("seek") == 1)
     }
-    let windows = cases.list("windows")
+    let plan = try XCTUnwrap(CaptionPlan(cases))
+    let queue = try CaptionScheduler(plan.windows)
     for sample in cases.list("choices") {
-      XCTAssertEqual(CaptionScheduling.next(windows, at: sample.n("position")), sample.n("index"))
+      let choice = try XCTUnwrap(queue.next(at: sample.n("position"), interrupted: false))
+      XCTAssertEqual(Int(choice.index), sample.n("index"))
     }
     for sample in cases.list("progress") {
       let heard = try XCTUnwrap(sample["completed"] as? [Int])
-      let coverage = WindowCoverage(windows: windows, completed: Set(heard))
+      let coverage = plan.coverage(Set(heard))
       XCTAssertEqual(coverage.heard(in: sample.list("rows")), sample.n("heard"))
     }
   }

@@ -21,10 +21,17 @@ final class LibraryStore: ObservableObject {
   var studio: Record { subtitles.snapshot.studio }
   var timeline: SubtitleTimeline { subtitles.snapshot.timeline }
 
-  @Published var captionProgress = CaptionProgress()
+  @Published var captionTask = CaptionTask()
+  var captionProgress: CaptionProgress {
+    get { captionTask.progress }
+    set { captionTask.progress = newValue }
+  }
   @Published private(set) var cloudEnabled = CloudConsent.active
   @Published var cloudFailures = CloudFailures()
-  var cloudSession: CloudSession?
+  var cloudSession: CloudSession? {
+    get { captionTask.cloud }
+    set { captionTask.cloud = newValue }
+  }
 
   func setCloudEnabled(_ enabled: Bool) {
     cloudSession?.cancel()
@@ -32,11 +39,11 @@ final class LibraryStore: ObservableObject {
     CloudConsent.save(enabled)
   }
   @Published var note = ""
-  @Published private(set) var inferring = false
+  var inferring: Bool { captionTask.input == .inference }
   var captionActive: Bool {
-    listening || cloudSession?.mediaID == id || (inferring && translationMedia == id && !id.isEmpty)
+    !id.isEmpty && captionTask.media == id && (listening || inferring || cloudSession?.mediaID == id)
   }
-  private(set) var following = false
+  var following: Bool { captionTask.following }
   let playbackCaptions = PlaybackCaptions()
   @Published var autoOffer: [Record] = []
   var playableMedia: [Record] { media + state.list("streams") }
@@ -48,7 +55,7 @@ final class LibraryStore: ObservableObject {
     guard key == id, playback.recordOnce() else { return }
     change("played", ["id": key])
   }
-  @Published private(set) var generating = false
+  var generating: Bool { captionTask.generating }
 
   var autoTranslate: Bool { SubtitlePreferences().autoTranslate }
   var canAutoTranslate: Bool {
@@ -58,12 +65,10 @@ final class LibraryStore: ObservableObject {
 
   func beginCaptions(_ bilingual: Bool, follow: Bool, generate: Bool = false) {
     if generate { subtitles.clearPictures() }
-    generating = generate
+    captionTask = CaptionTask(input: .preparing, media: id, generating: generate, following: follow)
     playbackPreparation = nil
     autoOffer = []
     playbackCaptions.afterRecognition(translate: !bilingual && autoTranslate, live: webLive)
-    following = follow
-    captionProgress = CaptionProgress()
   }
 
   var playbackMs: Int { playback.position }
@@ -71,22 +76,23 @@ final class LibraryStore: ObservableObject {
     get { playback.duration }
     set { playback.duration = newValue }
   }
-  var onWindowSeek: ((Int) -> Void)?
-  var onWindowReady: ((Int) -> Void)?
-  private var translationMedia = ""
   var captionPosition: Int { playback.captionPosition(offset: studio.n("offset")) }
 
   func playbackPosition(_ mediaID: String, _ ms: Int) {
     guard mediaID == id else { return }
     let seek = playback.sample(ms, now: ProcessInfo.processInfo.systemUptime)
     let position = captionPosition
-    if seek { onWindowSeek?(position) }
-    guard mediaID == translationMedia, let priority = playback.priority(position, seek: seek) else { return }
+    guard mediaID == captionTask.media else { return }
+    if seek, let attempt = captionTask.attempt, attempt.interrupt(at: position) {
+      let token = attempt.token
+      Task { _ = try? await Core.call("interruptWindow", ["session": token]) }
+    }
+    guard let priority = playback.priority(position, seek: seek) else { return }
     let args: Record = ["session": priority.session, "position": position, "revision": priority.revision]
     launch { _ = try await Core.call("translationPosition", args) }
   }
 
-  @Published var listening = false
+  var listening: Bool { captionTask.input == .listening }
   @Published var tasks = TaskCoordinator()
   var taskLabel: String {
     get { tasks.label }
@@ -240,23 +246,13 @@ final class LibraryStore: ObservableObject {
     launch { try await self.reload() }
   }
   func finishCaptions() {
-    cloudSession = nil
-    inferring = false
     playback.stopFollowing()
-    translationMedia = ""
-    generating = false
-    following = false
+    captionTask = CaptionTask()
   }
 
   var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selected != nil && studio["rows"] == nil) }
 
-  func markInference(_ key: String) {
-    translationMedia = key
-    inferring = true
-  }
-
   func prepareTranslation(_ key: String, session: String = UUID().uuidString) -> (String, Int) {
-    translationMedia = key
     let position = key == id ? captionPosition : 0
     return playback.follow(session, at: position)
   }

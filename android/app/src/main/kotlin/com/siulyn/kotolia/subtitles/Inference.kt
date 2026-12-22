@@ -57,7 +57,7 @@ internal fun LibraryStore.infer(
     val backend = translationBackend
     perform(LibraryTask.Inference, message(R.string.preparing_subtitles), translating = translate) {
         installMissingModels(missing)
-        markInference(mediaId)
+        captionTask.infer()
         taskLabel = if (translate) message(R.string.translating) else message(R.string.transcribing)
         progress = 0f
         if (translate) {

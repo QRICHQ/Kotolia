@@ -74,12 +74,8 @@ final class SubtitleInteractionTests: XCTestCase {
   }
 
   func testCoverageNeverCountsSkippedTimeAndDeduplicatesCachedWindows() {
-    let windows: [Record] = [
-      ["anchor": 900, "end": 1000], ["anchor": 0, "end": 100],
-      ["anchor": 80, "end": 170], ["anchor": 80, "end": 100],
-      ["anchor": 170, "end": 300],
-    ]
-    let coverage = WindowCoverage(windows: windows, completed: [0, 80, 900])
+    let ranges = [0..<100, 80..<170, 80..<100, 170..<300, 900..<1000]
+    let coverage = WindowCoverage(ranges: ranges, completed: [0, 80, 900])
     XCTAssertEqual(coverage.covered, 270)
     XCTAssertEqual(coverage.open, [170..<300])
     XCTAssertEqual(CaptionProgress(coverage: coverage, streaming: true).fraction, 0.27)
@@ -87,7 +83,7 @@ final class SubtitleInteractionTests: XCTestCase {
   }
 
   func testListeningAndTranslatingAreCountedInLayers() {
-    let coverage = WindowCoverage(windows: [["anchor": 0, "end": 100], ["anchor": 100, "end": 200]], completed: [0])
+    let coverage = WindowCoverage(ranges: [0..<100, 100..<200], completed: [0])
     let rows: [Record] = [["start": 10, "end": 90], ["start": 110, "end": 150], ["start": 190, "end": 230]]
     XCTAssertEqual(coverage.heard(in: []), 100)
     XCTAssertEqual(coverage.heard(in: Array(rows.prefix(2))), 150)

@@ -17,9 +17,6 @@ import com.siulyn.kotolia.models.selectedModels
 internal fun isCaptionSeek(from: Long, to: Long, elapsedMs: Long) =
     to >= 0 && (from - to > 900 || to - from > maxOf(2000L, elapsedMs * 3 + 500))
 
-internal fun nextCaptionWindow(pending: List<RowData>, position: Long) =
-    pending.indexOfFirst { it.getLong("end") > position }.coerceAtLeast(0)
-
 internal class PlaybackCaptions {
     private var autoPending = false
     private var offeredThisSession = false

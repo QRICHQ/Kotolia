@@ -7,14 +7,16 @@ extension LibraryStore {
     var previousCloudCount: Int?
     while !Task.isCancelled {
       try await Task.sleep(for: .milliseconds(waiting ? 60 : 500))
+      let attempt = captionTask.attempt
       let result = try await Core.call("status")
       try Task.checkCancellation()
+      guard attempt === captionTask.attempt, attempt?.interrupted != true else { continue }
       if captionActive {
         var next = captionProgress
         next.observe(result)
         if next != captionProgress { captionProgress = next }
         let end = result.n("readyWindowEnd")
-        if end > 0 && result.n("running") == 1 { onWindowReady?(end) }
+        if end > 0 && result.n("running") == 1 { attempt?.confirm(end) }
       }
       if waiting && (inferring() || listening) {
         waiting = result.n("firstTranslation") == 0

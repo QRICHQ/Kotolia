@@ -11,13 +11,15 @@ internal suspend fun LibraryStore.pollCaptionTask(translating: Boolean, inferrin
     var cloudCount: Int? = null
     while (currentCoroutineContext().isActive) {
         delay(if (waiting && (inferring() || listening)) 60L else if (timeline.rows.size > 400) 1200L else 500L)
+        val attempt = captionTask.attempt
         val s = request("status")
+        if (attempt !== captionTask.attempt || attempt?.interrupted == true) continue
         if (s.optBoolean("running")) {
             progress = s.optInt("percent") / 100f
             if (captionActive) {
                 captions.status = s
                 val end = s.optLong("readyWindowEnd")
-                if (end > 0) onWindowReady?.invoke(end)
+                if (end > 0) attempt?.confirm(end)
             }
         }
         if (waiting && (inferring() || listening)) {

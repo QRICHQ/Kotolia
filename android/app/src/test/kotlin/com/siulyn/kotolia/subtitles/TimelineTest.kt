@@ -71,18 +71,16 @@ class TimelineTest {
     }
 
     @Test fun intervalsCountOnlyCompletedAudioAndDeduplicateOverlap() {
-        fun window(a: Long, b: Long) = obj("anchor" to a, "end" to b)
-        val coverage = WindowCoverage.from(
-            listOf(window(5_400_000, 5_430_000), window(0, 30_000), window(0, 30_000), window(20_000, 40_000)),
-            7_200_000,
+        val coverage = WindowCoverage.measure(
+            listOf(0L until 30000L, 0L until 30000L, 20000L until 40000L, 5400000L until 5430000L),
+            7200000L, setOf(0L, 20000L, 5400000L),
         )
         assertEquals(70_000L, coverage.completedMs)
     }
 
     @Test fun listeningAndTranslatingAreCountedInLayers() {
-        fun window(a: Long, b: Long) = obj("anchor" to a, "end" to b)
         fun line(a: Long, b: Long) = obj("start" to a, "end" to b)
-        val coverage = WindowCoverage.from(listOf(window(0, 100)), 200, listOf(window(0, 100), window(100, 200)))
+        val coverage = WindowCoverage.measure(listOf(0L until 100L, 100L until 200L), 200, setOf(0L))
         assertEquals(100L, coverage.heardMs(emptyList()))
         assertEquals(150L, coverage.heardMs(listOf(line(10, 90), line(110, 150))))
         assertEquals(200L, coverage.heardMs(listOf(line(110, 150), line(190, 230))))

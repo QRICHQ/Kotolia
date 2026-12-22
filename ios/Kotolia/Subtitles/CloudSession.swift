@@ -278,7 +278,7 @@ extension LibraryStore {
     cloudSession = session
     perform(.cloud, AppLanguage.text("Translating…")) {
       try Task.checkCancellation()
-      self.markInference(session.mediaID)
+      self.captionTask.input = .inference
       session.observe(self.studio, confirmed: true)
     }
   }

@@ -16,13 +16,13 @@ class PlaybackCaptionsTest {
             assertEquals(sample.getBoolean("seek"),
                 isCaptionSeek(sample.getLong("from"), sample.getLong("to"), sample.getLong("elapsed")))
         }
-        val windows = cases.list("windows")
-        for (sample in cases.list("choices"))
-            assertEquals(sample.getInt("index"), nextCaptionWindow(windows, sample.getLong("position")))
+        val plan = requireNotNull(CaptionPlan.decode(cases))
+        // The native queue runs the same selection cases in kotolia_audio_tests on each ABI.
+        assertEquals(listOf(15000L, 45000L, 60000L), plan.ends)
         for (sample in cases.list("progress")) {
             val anchors = sample.getJSONArray("completed")
             val heard = (0 until anchors.length()).map { anchors.getLong(it) }
-            val coverage = WindowCoverage.from(windows.filter { it.getLong("anchor") in heard }, 60000, windows)
+            val coverage = plan.coverage(heard.toSet())
             assertEquals(sample.getLong("heard"), coverage.heardMs(sample.list("rows")))
         }
     }

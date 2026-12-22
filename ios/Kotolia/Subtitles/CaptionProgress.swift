@@ -3,39 +3,41 @@ import Foundation
 /// Measure decoded windows by duration, independent of the user's seek position.
 struct WindowCoverage: Equatable {
   let duration: Int
-  let intervals: [Range<Int>]
-  /// Windows that are still being worked on, or waiting for their turn.
   let open: [Range<Int>]
-  var covered: Int { intervals.reduce(0) { $0 + $1.count } }
+  let covered: Int
 
-  init(windows: [Record], completed: Set<Int> = []) {
-    let ranges = windows.compactMap { window -> Range<Int>? in
-      let start = window.n("anchor"), end = window.n("end")
-      return start >= 0 && end > start ? start..<end : nil
-    }.sorted { $0.lowerBound < $1.lowerBound }
-    duration = ranges.map(\.upperBound).max() ?? 0
-    open = ranges.filter { !completed.contains($0.lowerBound) }
-    var combined = [Range<Int>]()
-    for range in ranges where completed.contains(range.lowerBound) {
-      if let last = combined.last, last.upperBound >= range.lowerBound {
-        combined[combined.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+  /// The validated VOD plan is sorted once. Reuse its ranges across progress updates.
+  init(ranges: [Range<Int>], completed: Set<Int>) {
+    var pending = [Range<Int>]()
+    var total = 0, last = 0, duration = 0
+    for range in ranges {
+      duration = max(duration, range.upperBound)
+      if completed.contains(range.lowerBound) {
+        total += max(0, range.upperBound - max(range.lowerBound, last))
+        last = max(last, range.upperBound)
       } else {
-        combined.append(range)
+        pending.append(range)
       }
     }
-    intervals = combined
+    self.duration = duration
+    covered = total
+    open = pending
   }
 
-  /// Finished windows count whole. An open one counts up to the last line written in it.
+  /// A partial window counts only through its last committed line, even after a seek.
   func heard(in rows: [Record]) -> Int {
     guard !open.isEmpty, !rows.isEmpty else { return covered }
-    let partial = open.reduce(0) { sum, window in
-      let last = rows.reduce(window.lowerBound) { end, row in
-        window.contains(row.n("start")) ? max(end, min(window.upperBound, row.n("end"))) : end
-      }
-      return sum + last - window.lowerBound
+    var partial = Array(repeating: 0, count: open.count)
+    var index = 0
+    for row in rows {
+      let start = row.n("start")
+      if index > 0, start < open[index - 1].upperBound { index = 0 }
+      while index < open.count, open[index].upperBound <= start { index += 1 }
+      guard index < open.count, open[index].contains(start) else { continue }
+      let range = open[index]
+      partial[index] = max(partial[index], min(range.upperBound, row.n("end")) - range.lowerBound)
     }
-    return min(duration, covered + partial)
+    return min(duration, covered + partial.reduce(0, +))
   }
 }
 

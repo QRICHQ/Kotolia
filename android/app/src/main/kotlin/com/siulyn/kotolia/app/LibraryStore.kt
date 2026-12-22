@@ -34,7 +34,7 @@ import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.shared.parsePlaybackSpeed
 import com.siulyn.kotolia.playback.PlaybackClock
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
-import com.siulyn.kotolia.subtitles.CaptionProgress
+import com.siulyn.kotolia.subtitles.CaptionTask
 import com.siulyn.kotolia.subtitles.SubtitleSession
 import java.io.File
 import java.util.UUID
@@ -93,9 +93,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     val canDownload get() = transfers.count { !it.completed && !it.queued } < videoLimit
-    private var inferring by mutableStateOf(false)
-    val captions = CaptionProgress()
-    val captionActive get() = taskRunning && translationMedia == id && id.isNotEmpty()
+    val captionTask = CaptionTask()
+    val captions get() = captionTask.progress
+    val captionActive get() = taskRunning && captionTask.media == id && id.isNotEmpty()
     val studioRevision get() = subtitles.revision
     val sourceTracks get() = subtitles.sourceTracks
     val pictureCues get() = subtitles.pictureCues
@@ -113,11 +113,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         if (key != id || !playback.recordOnce()) return
         change("played", "id" to key)
     }
-    var generating by mutableStateOf(false)
-        private set
+    val generating get() = captionTask.generating
 
     val autoTranslate get() = prefs.getBoolean("autoTranslate", true)
-    private var following = false
+    private val following get() = captionTask.following
 
     fun followPlayback(mediaId: String, playing: Boolean) = playbackCaptions.follow(this, mediaId, playing)
 
@@ -125,34 +124,34 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun beginCaptions(bilingual: Boolean, follow: Boolean, generate: Boolean = false) {
         if (generate) subtitles.clearPictures()
-        generating = generate
+        captionTask.begin(id, follow, generate)
         playbackCaptions.clearOffer()
-        captions.reset()
-        translationMedia = id
         playbackCaptions.afterRecognition(!bilingual && autoTranslateCurrent, webLive)
-        following = follow
     }
 
     val playbackMs get() = playback.position
     val playbackDuration get() = playback.duration
-    var onWindowSeek: ((Long) -> Unit)? = null
-    var onWindowReady: ((Long) -> Unit)? = null
-    private var translationMedia by mutableStateOf("")
     val captionPosition get() = playback.captionPosition(studio.optLong("offset"))
 
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
         if (mediaId != id) return
         val seek = playback.sample(ms, duration, android.os.SystemClock.elapsedRealtime())
         val position = captionPosition
-        if (seek) onWindowSeek?.invoke(position)
-        if (mediaId != translationMedia) return
+        if (mediaId != captionTask.media) return
+        val attempt = captionTask.attempt
+        if (seek && attempt != null && attempt.interrupt(position)) {
+            attempt.connection.getAndSet(null)?.let { active ->
+                launch { withContext(Dispatchers.IO) { active.disconnect() } }
+            }
+            launch { request("interruptWindow", "session" to attempt.token) }
+        }
         val priority = playback.priority(position, seek) ?: return
         launch {
             request("translationPosition", "session" to priority.session,
                 "position" to position, "revision" to priority.revision)
         }
     }
-    var listening by mutableStateOf(false)
+    val listening get() = captionTask.listening
     var progress: Float by tasks::progress
     // Migrate the original display labels once. New preferences never depend on the UI language.
     var appearance by mutableStateOf(when (val saved = prefs.getString("theme", "system")) {
@@ -219,13 +218,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     suspend fun request(op: String, vararg args: Pair<String, Any>) = core.request(op, *args)
 
-    fun markInference(mediaId: String) {
-        translationMedia = mediaId
-        inferring = true
-    }
-
     fun prepareTranslation(mediaId: String, session: String = UUID.randomUUID().toString()): Pair<String, Long> {
-        translationMedia = mediaId
         return playback.follow(session, if (mediaId == id) captionPosition else 0L)
     }
 
@@ -308,7 +301,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         subtitles.refresh(this, core, mediaId, confirmed)
 
     fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
-        runLibraryTask(kind, label, translating, { inferring }, work)
+        runLibraryTask(kind, label, translating, { captionTask.inferring }, work)
 
     fun cancel() {
         playbackCaptions.stop()
@@ -316,11 +309,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun finishCaptions() {
-        inferring = false
         playback.stopFollowing()
-        translationMedia = ""
-        captions.reset()
-        generating = false
-        following = false
+        captionTask.finish()
     }
 }

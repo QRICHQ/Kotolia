@@ -31,7 +31,7 @@ internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, inte
     val source = studio
     beginCaptions(bilingual = true, follow = true)
     perform(LibraryTask.Cloud, message(R.string.translating)) {
-        markInference(media)
+        captionTask.infer()
         cloud.whileEnabled { config ->
             CloudTranslation(this, config, media, style, automatic, intent).process(source)
         }

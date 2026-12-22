@@ -5,10 +5,6 @@ enum CaptionScheduling {
   static func isSeek(from: Int, to: Int, elapsedMs: Int) -> Bool {
     to >= 0 && (from - to > 900 || to - from > max(2000, elapsedMs * 3 + 500))
   }
-
-  static func next(_ pending: [Record], at position: Int) -> Int {
-    pending.firstIndex { $0.n("end") > position } ?? 0
-  }
 }
 
 final class PlaybackCaptions {

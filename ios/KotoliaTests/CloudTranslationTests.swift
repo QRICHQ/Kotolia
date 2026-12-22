@@ -391,7 +391,7 @@ final class CloudTranslationTests: XCTestCase {
   }
 
   func testSourceCompletionSurfacesRemainingTranslationProgress() {
-    let coverage = WindowCoverage(windows: [["anchor": 0, "end": 30000]], completed: [0])
+    let coverage = WindowCoverage(ranges: [0..<30000], completed: [0])
     var status = CaptionProgress(phase: "recognize", required: 50, translated: 10, coverage: coverage, streaming: true)
     XCTAssertEqual(status.fraction, 1)
     status.finishSource()

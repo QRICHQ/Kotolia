@@ -63,7 +63,7 @@ extension LibraryStore {
     let backend = TranslationBackend.current
     perform(.inference, AppLanguage.text("Preparing subtitles…"), translating: translate) {
       try Task.checkCancellation()
-      self.markInference(key)
+      self.captionTask.input = .inference
       self.taskLabel = translate ? AppLanguage.text("Translating…") : AppLanguage.text("Transcribing…")
       self.progress = 0
       if translate {
