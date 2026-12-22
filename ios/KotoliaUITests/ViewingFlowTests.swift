@@ -25,6 +25,20 @@ final class ViewingFlowTests: XCTestCase {
     element.tap()
   }
 
+  private func checkCaptionedPlayer() {
+    // The locator appears only after browsing. Verify the loaded transcript before leaving follow mode.
+    XCTAssertTrue(item("subtitles.find").waitForExistence(timeout: 8))
+    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "subtitles.row."))
+    XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+    // Following can move a row while XCTest resolves it. Drag inside the stable list frame.
+    let list = app.scrollViews.containing(.button, identifier: rows.firstMatch.identifier).firstMatch
+    XCTAssertTrue(list.waitForExistence(timeout: 5))
+    let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
+    let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+    start.press(forDuration: 0.1, thenDragTo: end)
+    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 5))
+  }
+
   private func save(_ title: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
     shot.name = title
@@ -76,7 +90,7 @@ final class ViewingFlowTests: XCTestCase {
     field.typeText(address)
     tap(item("server.connect"))
     // A new connection opens in the library, already showing what is on it.
-    let film = app.buttons["Sample.mp4"].firstMatch
+    let film = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Sample", "MP4")).firstMatch
     XCTAssertTrue(film.waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["WebDAV"].firstMatch.isSelected)
     // Connecting is offered here. Managing connections belongs to Settings.
@@ -91,7 +105,8 @@ final class ViewingFlowTests: XCTestCase {
   func testServersAreManagedInSettings() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }
-    let address = try await page.start()
+    let movie = try await TestMovie.make()
+    let address = try await page.start(movie: Data(base64Encoded: movie))
     start(language: "en")
     tap(app.tabBars.buttons["Settings"].firstMatch)
     tap(item("settings.servers"))
@@ -101,7 +116,7 @@ final class ViewingFlowTests: XCTestCase {
     tap(field)
     field.typeText(address)
     tap(item("server.connect"))
-    XCTAssertTrue(app.buttons["Sample.mp4"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Sample", "MP4")).firstMatch.waitForExistence(timeout: 10))
     tap(app.tabBars.buttons["Settings"].firstMatch)
     XCTAssertTrue(item("servers.open").waitForExistence(timeout: 5))
     save("server-list")
@@ -125,6 +140,10 @@ final class ViewingFlowTests: XCTestCase {
     let field = item("server.address")
     tap(field)
     field.typeText(address)
+    let username = app.textFields["Username"].firstMatch
+    tap(username)
+    username.typeText("fixture-user")
+    XCTAssertTrue(item("server.connect").isEnabled)
     tap(item("server.connect"))
     XCTAssertTrue(app.buttons["Cinema"].firstMatch.waitForExistence(timeout: 10))
     tap(app.buttons["Cinema"].firstMatch)
@@ -168,7 +187,7 @@ final class ViewingFlowTests: XCTestCase {
 
   func testLibraryScopesAndSort() async throws {
     start(language: "en", movie: try await TestMovie.make())
-    let cover = item("library.featuredCover")
+    let cover = app.buttons["library.featuredCover"].firstMatch
     XCTAssertTrue(cover.waitForExistence(timeout: 8))
     XCTAssertFalse(app.sliders.firstMatch.exists)
     XCTAssertTrue(item("library.resume").isHittable)
@@ -184,14 +203,16 @@ final class ViewingFlowTests: XCTestCase {
     app.swipeDown()
     app.swipeDown()
     tap(cover)
-    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+    checkCaptionedPlayer()
   }
 
   func testShelfCoverOpensCaptionedPlayer() async throws {
     start(language: "en", movie: try await TestMovie.make())
     tap(item("library.shelfCover"))
-    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
-    XCTAssertTrue(item("player.playPause").isHittable)
+    let pause = item("player.playPause")
+    XCTAssertTrue(pause.waitForExistence(timeout: 8))
+    XCTAssertTrue(pause.isHittable)
+    checkCaptionedPlayer()
     XCTAssertFalse(item("library.featuredCover").exists)
   }
 
@@ -261,7 +282,7 @@ final class ViewingFlowTests: XCTestCase {
   func testDirectFullscreenRotationOnlyLastsUntilExit() async throws {
     start(language: "en", movie: try await TestMovie.make(),
           arguments: ["-movieWithoutSubtitles", "-fullscreenDirection", "video"])
-    let cover = item("library.featuredCover")
+    let cover = item("library.resume")
     let rotate = item("player.orientation")
     tap(cover)
     XCTAssertTrue(rotate.waitForExistence(timeout: 8))
@@ -285,7 +306,7 @@ final class ViewingFlowTests: XCTestCase {
   func testUncaptionedMovieStartsFullscreenWithoutGeneration() async throws {
     start(language: "en", movie: try await TestMovie.make(),
           arguments: ["-movieWithoutSubtitles", "-autoPlayback", "YES"])
-    tap(item("library.featuredCover"))
+    tap(item("library.resume"))
     let full = item("player.fullscreen")
     XCTAssertTrue(full.waitForExistence(timeout: 8))
     XCTAssertEqual(full.label, "Back")
@@ -319,12 +340,12 @@ final class ViewingFlowTests: XCTestCase {
 
   func testCaptionMenu() async throws {
     start(movie: try await TestMovie.make())
-    let harbor = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Harbor")).firstMatch
-    tap(harbor)
-    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+    tap(item("library.resume"))
+    checkCaptionedPlayer()
     save("player")
     if item("player.playPause").exists { item("player.playPause").tap() }
     // Search pins the test row while the picture and playhead continue.
+    tap(item("subtitles.find"))
     let search = app.textFields["subtitles.search"].firstMatch
     tap(search)
     search.typeText("55\n")
@@ -502,7 +523,7 @@ final class ViewingFlowTests: XCTestCase {
         }
         let button = app.buttons[destination].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 6))
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        button.tap()
         let tab = app.tabBars.buttons[destination].firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 6))
         XCTAssertTrue(tab.isSelected)
@@ -541,7 +562,7 @@ final class ViewingFlowTests: XCTestCase {
   func testLibraryPinchAndReset() async throws {
     start(language: "en", movie: try await TestMovie.make(),
           arguments: ["-movieWithoutSubtitles", "-fullscreenDirection", "system"])
-    tap(item("library.featuredCover"))
+    tap(item("library.resume"))
     tap(item("player.playPause"))
     checkPinch(item("player.surface"), menu: item("player.more"))
   }
@@ -813,7 +834,12 @@ final class ViewingFlowTests: XCTestCase {
     zoom.adjust(toNormalizedSliderPosition: 0.55)
     tap(item("player.resetZoom"))
     let adjust = item("player.adjustBox")
-    if !adjust.isHittable { item("player.ratio").swipeUp() }
+    for _ in 0..<3 {
+      if adjust.exists && adjust.isHittable { break }
+      let drawer = app.collectionViews.firstMatch
+      XCTAssertTrue(drawer.waitForExistence(timeout: 4))
+      drawer.swipeUp()
+    }
     tap(adjust)
     let box = item("player.box")
     XCTAssertTrue(box.waitForExistence(timeout: 4))
@@ -832,7 +858,7 @@ final class ViewingFlowTests: XCTestCase {
     tap(item("player.lockBox"))
     XCTAssertFalse(resize.exists)
     tap(item("player.fullscreen"))
-    XCTAssertTrue(item("subtitles.current").waitForExistence(timeout: 8))
+    checkCaptionedPlayer()
   }
 
   func testOverlappingCaptionsAtLargeSize() async throws {
