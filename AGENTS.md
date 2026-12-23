@@ -136,6 +136,9 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   players use the same zoom screenshot names. Match the language, theme and model selection
   as well as the media fixture. Each `-viewingTest` launch gets a fresh library. Standard
   preferences can persist across launches.
+  Keep each build in its own products directory. When reusing a UI runner, resolve both
+  `UITargetAppPath` and `DependentProductPaths` against that directory. Compare the installed
+  app binary with the intended build during the run, including the debug dylib when present.
 - Exercise the [shared scheduling cases](native/tests/contracts/caption-scheduling.json)
   in Android JVM tests, iOS unit tests and native audio tests. For subtitle changes check a
   seek, pause and resume, late reads, cached windows, partial translations and version reuse.
