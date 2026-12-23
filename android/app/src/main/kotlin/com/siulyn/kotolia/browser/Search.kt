@@ -1,5 +1,9 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
+import androidx.core.content.edit
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -57,7 +61,7 @@ internal fun LibraryStore.destination(input: String, engine: SearchEngine = defa
 }
 
 internal fun LibraryStore.defaultEngine() = SearchEngine.entries.firstOrNull {
-    it.name == prefs.getString("searchEngine", null)
+    it.name == prefs[Settings.searchEngine]
 } ?: SearchEngine.Bing
 
 @Composable
@@ -95,7 +99,7 @@ internal fun EngineSetting(store: LibraryStore) {
                 SearchEngine.entries.forEach { item ->
                     Row(Modifier.fillMaxWidth().selectable(engine == item, role = Role.RadioButton) {
                         engine = item
-                        store.prefs.edit().putString("searchEngine", item.name).apply()
+                        store.prefs.edit { this[Settings.searchEngine] = item.name }
                         show = false
                     }.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(item.logo), null, Modifier.size(28.dp))

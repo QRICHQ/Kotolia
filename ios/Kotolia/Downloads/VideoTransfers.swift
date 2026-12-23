@@ -3,10 +3,10 @@ import Foundation
 extension LibraryStore {
   func cleanAbandonedPreviews() {
     let preferences = UserDefaults.standard
-    for name in ["transientPreview", "finishedPreview"] {
-      if let key = preferences.string(forKey: name) {
+    for preview in [Preference.transientPreview, .finishedPreview] {
+      if let key = preferences[preview] {
         cleanDownload(key)
-        preferences.removeObject(forKey: name)
+        preferences.remove(preview)
       }
     }
   }
@@ -29,7 +29,7 @@ extension LibraryStore {
     session.preparePreview()
     item = item.waitingFor(session.token)
     downloads.preview = session
-    UserDefaults.standard.set(key, forKey: "transientPreview")
+    UserDefaults.standard[.transientPreview] = key
     runTransfer(session)
   }
 
@@ -38,8 +38,8 @@ extension LibraryStore {
     launch {
       _ = try await Core.call("previewClose", ["token": session.token])
       self.cleanDownload(session.key)
-      if UserDefaults.standard.string(forKey: "finishedPreview") == session.key {
-        UserDefaults.standard.removeObject(forKey: "finishedPreview")
+      if UserDefaults.standard[.finishedPreview] == session.key {
+        UserDefaults.standard.remove(.finishedPreview)
       }
     }
   }
@@ -94,8 +94,8 @@ extension LibraryStore {
     }
     if streamCache === session { downloads.preview = nil }
     cleanDownload(key)
-    if UserDefaults.standard.string(forKey: "transientPreview") == key {
-      UserDefaults.standard.removeObject(forKey: "transientPreview")
+    if UserDefaults.standard[.transientPreview] == key {
+      UserDefaults.standard.remove(.transientPreview)
     }
   }
 
@@ -120,8 +120,8 @@ extension LibraryStore {
       func register() async throws {
         Diagnostics.event("download.started")
         try await status("downloading")
-        if UserDefaults.standard.string(forKey: "transientPreview") == key {
-          UserDefaults.standard.removeObject(forKey: "transientPreview")
+        if UserDefaults.standard[.transientPreview] == key {
+          UserDefaults.standard.remove(.transientPreview)
         }
         try await reload()
       }
@@ -150,7 +150,7 @@ extension LibraryStore {
         session.complete()
         session.mediaID = saved.identifier
         if session.endpoint.isEmpty || selectedMedia?.preview != session.endpoint { releasePlaybackDownload(session) }
-        else if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
+        else if hls { UserDefaults.standard[.finishedPreview] = key }
         note = AppLanguage.text("Saved to library")
       } catch {
         detachPreview(session)

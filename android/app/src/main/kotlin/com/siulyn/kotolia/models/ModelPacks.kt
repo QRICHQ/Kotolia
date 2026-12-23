@@ -1,5 +1,8 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.set
+import com.siulyn.kotolia.core.remove
 import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
@@ -36,7 +39,7 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
     val setup = plan.key
     val remaining = plan.remaining
     val base = modelManager.begin(setup, remaining)
-    prefs.edit { remove("pausedPack") }
+    prefs.edit { remove(Settings.pausedPack) }
     try {
         var offset = base
         for (model in plan.members.missing) {
@@ -51,8 +54,8 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
                 request("releaseTranslation")
             currentCoroutineContext().ensureActive()
             prefs.edit {
-                if (setup.startsWith("select:")) remove("modelPack") else putString("modelPack", setup)
-                plan.members.forEach { putString(it.category, it.id) }
+                if (setup.startsWith("select:")) remove(Settings.modelPack) else this[Settings.modelPack] = setup
+                plan.members.forEach { set(Settings.model(it.category), it.id) }
             }
             if (setup.startsWith("select:") && plan.members.single().category == "translation" && cloud.enabled)
                 cloud.disable()

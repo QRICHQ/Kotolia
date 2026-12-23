@@ -7,8 +7,8 @@ struct PlayerCaptionPrompt: ViewModifier {
   let media: MediaRecord
   let time: Int
   @EnvironmentObject private var store: LibraryStore
-  @AppStorage("language") private var language = "auto"
-  @AppStorage("style") private var style = "natural"
+  @AppStorage(.language) private var language: String
+  @AppStorage(.style) private var style: String
   @State private var importing = false
   private var online: Bool { media.stream }
   private var missing: [ModelRecord] {
@@ -20,7 +20,7 @@ struct PlayerCaptionPrompt: ViewModifier {
       Button(missing.isEmpty ? AppLanguage.text("Start") : AppLanguage.text("Download and start")) {
         guard store.id == media.id, !store.hasActiveTask, store.timeline.rows.isEmpty,
               store.pictureCues.isEmpty else { return }
-        if mode == "hidden" { mode = UserDefaults.standard.string(forKey: "subtitleMode") ?? "bilingual" }
+        if mode == "hidden" { mode = UserDefaults.standard[.subtitleMode] }
         if online { store.listen(CaptionStart(position: time, bilingual: store.canAutoTranslate), missing: missing) }
         else { store.infer(false, language, style) }
       }.disabled(store.hasActiveTask)

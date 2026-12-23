@@ -1,5 +1,9 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
+import com.siulyn.kotolia.core.remove
 import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.app.LibraryStore
@@ -11,20 +15,20 @@ internal fun LibraryStore.reconcileModels() {
     val packs = state.modelPacks
     prefs.edit {
         for (category in listOf("vad", "asr", "translation", "diarization", "separation")) {
-            val saved = prefs.getString(category, null) ?: continue
+            val saved = prefs[Settings.model(category)] ?: continue
             if (catalog.none { it.category == category && it.id == saved }) remove(category)
         }
-        val pack = prefs.getString("modelPack", null)
+        val pack = prefs[Settings.modelPack]
         if (pack != null && packs.none { it.s("id") == pack }) {
-            remove("modelPack")
+            remove(Settings.modelPack)
         }
         val pending = packDownload
         if (pending != null && pending.paused && modelPlan(pending.id) == null) {
             modelManager.clear()
-            remove(SPLIT_PENDING)
-            remove("pausedPack")
-            remove("packTotal")
-            remove("packBytes")
+            remove(Settings.splitOverlapPending)
+            remove(Settings.pausedPack)
+            remove(Settings.packTotal)
+            remove(Settings.packBytes)
         }
     }
 }
@@ -40,22 +44,18 @@ internal fun LibraryStore.modelId(category: String): String {
             else -> "offlineTranslationId"
         }
     val fallback = defaults?.s(key).orEmpty()
-    return prefs.getString(category, fallback) ?: fallback
+    return prefs[Settings.model(category)] ?: fallback
 }
 
-internal const val SPLIT_OVERLAP = "splitOverlappingSpeech"
-
-private const val SPLIT_PENDING = "splitOverlapPending"
-
 internal val LibraryStore.splitOverlap: Boolean
-    get() = prefs.getBoolean(SPLIT_OVERLAP, false)
+    get() = prefs[Settings.splitOverlap]
 
 internal val List<ModelRecord>.splitsOverlap: Boolean
     get() = any { it.category in setOf("diarization", "separation") }
 
 internal fun LibraryStore.setSplitOverlap(enabled: Boolean) = prefs.edit {
-    remove(SPLIT_PENDING)
-    putBoolean(SPLIT_OVERLAP, enabled)
+    remove(Settings.splitOverlapPending)
+    this[Settings.splitOverlap] = enabled
 }
 
 /**
@@ -63,12 +63,12 @@ internal fun LibraryStore.setSplitOverlap(enabled: Boolean) = prefs.edit {
  * The wish outlives the app, as such a download may be resumed later and from another page.
  */
 internal fun LibraryStore.splitOverlapWhenReady(plan: ModelPlan) {
-    prefs.edit { putBoolean(SPLIT_PENDING, true) }
+    prefs.edit { this[Settings.splitOverlapPending] = true }
     acquireModels(plan)
 }
 
 internal fun LibraryStore.finishSplitOverlap(installed: List<ModelRecord>) {
-    if (prefs.getBoolean(SPLIT_PENDING, false) && installed.splitsOverlap) setSplitOverlap(true)
+    if (prefs[Settings.splitOverlapPending] && installed.splitsOverlap) setSplitOverlap(true)
 }
 
 /**
@@ -94,18 +94,18 @@ internal val LibraryStore.translationContext: Int
 
 /** Migrate the active provider once. Never silently send a formerly local-only prompt. */
 internal fun LibraryStore.shareTranslationSettings() {
-    if (prefs.getBoolean("sharedTranslationV1", false)) return
+    if (prefs[Settings.sharedTranslation]) return
     val legacy = cloud.profile?.takeIf { cloud.enabled }
     prefs.edit {
         if (legacy != null) {
-            putString("contextLines", legacy.context.coerceIn(0, 20).toString())
-            putBoolean("promptEnabled", legacy.prompt.isNotBlank())
+            this[Settings.contextLines] = legacy.context.coerceIn(0, 20).toString()
+            this[Settings.promptEnabled] = legacy.prompt.isNotBlank()
             if (legacy.prompt.isNotBlank()) {
-                val previous = prefs.getString("translationPrompt", null)
-                if (previous != null && previous != legacy.prompt) putString("previousLocalPrompt", previous)
-                putString("translationPrompt", legacy.prompt)
+                val previous = prefs[Settings.translationPrompt]
+                if (previous != null && previous != legacy.prompt) this[Settings.previousLocalPrompt] = previous
+                this[Settings.translationPrompt] = legacy.prompt
             }
         }
-        putBoolean("sharedTranslationV1", true)
+        this[Settings.sharedTranslation] = true
     }
 }

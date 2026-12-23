@@ -11,12 +11,11 @@ struct CloudFailures {
   }
 
   private let defaults: UserDefaults
-  private static let key = "pendingCloudRetries"
   private var entries: [Failure]
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
-    entries = (try? JSONDecoder().decode([Failure].self, from: defaults.data(forKey: Self.key) ?? Data())) ?? []
+    entries = (try? JSONDecoder().decode([Failure].self, from: defaults[.pendingCloudRetries] ?? Data())) ?? []
   }
 
   func count(run: String, target: String) -> Int {
@@ -36,7 +35,7 @@ struct CloudFailures {
     if count > 0 {
       entries.append(Failure(run: run, target: target, translation: translation, count: count))
     }
-    defaults.set(try? JSONEncoder().encode(entries), forKey: Self.key)
+    defaults[.pendingCloudRetries] = try? JSONEncoder().encode(entries)
   }
 }
 

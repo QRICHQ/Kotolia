@@ -87,7 +87,7 @@ struct PlaybackView: View {
     initialFullscreen = !hasSubtitles
   }
   @ObservedObject var orientation: PlaybackOrientation
-  @AppStorage("autoPlayNext") private var autoPlayNext = true
+  @AppStorage(.autoPlayNext) private var autoPlayNext: Bool
   @State private var edit: EditItem?
   private let clock = Timer.publish(every: 0.2, on: .main, in: .common).autoconnect()
   private var live: Bool {

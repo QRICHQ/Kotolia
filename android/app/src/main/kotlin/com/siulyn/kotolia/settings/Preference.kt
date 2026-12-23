@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.Setting
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
 import com.siulyn.kotolia.shared.SwitchRow
 import com.siulyn.kotolia.shared.PopMenu
 import com.siulyn.kotolia.shared.PopMenuItem
@@ -36,11 +39,11 @@ internal fun ObserveSettings(store: LibraryStore) {
 }
 
 @Composable
-internal fun BooleanPreference(store: LibraryStore, key: String, @StringRes label: Int, default: Boolean = true) {
-    var value by remember(key) { mutableStateOf(store.prefs.getBoolean(key, default)) }
+internal fun BooleanPreference(store: LibraryStore, setting: Setting<Boolean>, @StringRes label: Int) {
+    var value by remember(setting.key) { mutableStateOf(store.prefs[setting]) }
     SwitchRow(stringResource(label), value) {
         value = it
-        store.prefs.edit { putBoolean(key, it) }
+        store.prefs.edit { this[setting] = it }
     }
 }
 
@@ -48,17 +51,17 @@ internal fun BooleanPreference(store: LibraryStore, key: String, @StringRes labe
 internal fun Preference(
     store: LibraryStore,
     label: String,
-    key: String,
+    setting: Setting<String>,
     options: Map<String, String>,
-    default: String = options.keys.first(),
+    default: String = setting.default.takeIf { it in options } ?: options.keys.first(),
     onChange: () -> Unit = {},
 ) {
     var selected by remember {
-        mutableStateOf(store.prefs.getString(key, null)?.takeIf { it in options } ?: default)
+        mutableStateOf(store.prefs[setting].takeIf { it in options } ?: default)
     }
     ChoiceRow(label, options, selected) { id ->
         selected = id
-        store.prefs.edit().putString(key, id).apply()
+        store.prefs.edit { this[setting] = id }
         onChange()
     }
 }

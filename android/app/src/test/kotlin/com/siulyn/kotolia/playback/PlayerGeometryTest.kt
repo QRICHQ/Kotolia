@@ -22,7 +22,7 @@ class PlayerGeometryTest {
         values["autoRotateFullscreen"] = false
         assertEquals(ScreenDirection.System, ScreenDirection.saved(prefs))
         for (setting in ScreenDirection.entries) {
-            values[ScreenDirection.KEY] = setting.id
+            values["fullscreenDirection"] = setting.id
             val options = PlayerOptions(prefs, 3f, initialFullscreen = true)
             assertEquals(setting, options.direction)
             options.direction = ScreenDirection.rotated(isLandscape = false)

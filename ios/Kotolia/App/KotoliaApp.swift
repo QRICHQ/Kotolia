@@ -5,13 +5,12 @@ struct KotoliaApp: App {
   @UIApplicationDelegateAdaptor private var playbackDelegate: PlaybackAppDelegate
   init() {
     let defaults = UserDefaults.standard
-    if let old = defaults.string(forKey: "theme"),
-       let value = [
+    if let value = [
          AppLanguage.text("legacy_system"): "system",
          AppLanguage.text("legacy_dark"): "dark",
          AppLanguage.text("legacy_light"): "light",
-       ][old] {
-      defaults.set(value, forKey: "theme")
+       ][defaults[.theme]] {
+      defaults[.theme] = value
     }
   }
   @Environment(\.scenePhase) private var scene
@@ -19,8 +18,8 @@ struct KotoliaApp: App {
   @StateObject private var remote = RemoteShelves()
   /// Kept here so the way through the library survives a film.
   @StateObject private var pages = LibraryPages()
-  @AppStorage(AppLanguage.key) private var appLanguage = AppLanguage.system
-  @AppStorage("theme") private var theme = "system"
+  @AppStorage(.appLanguage) private var appLanguage: AppLanguage
+  @AppStorage(.theme) private var theme: String
   @State private var tab = 1
   @State private var libraryFolder = "all"
   @State private var explorePath: [ExploreRoute] = []

@@ -133,7 +133,7 @@ private struct StageTitle: View {
   let actions: LibraryActions
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.dynamicTypeSize) private var typeSize
-  @AppStorage("target") private var target = "zh-CN"
+  @AppStorage(.target) private var target: String
   @State private var line: (translation: String, text: String)?
   @State private var pickingCover: String?
   @State private var rename: DisplayNameEdit?

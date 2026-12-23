@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
@@ -54,7 +56,7 @@ internal fun SubtitlePanel(
     val online = media.stream
     val list = rememberLazyListState()
     val run = store.subtitleVersion.run
-    val follow = remember { store.prefs.getBoolean("follow", true) }
+    val follow = remember { store.prefs[Settings.follow] }
     var browsing by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }

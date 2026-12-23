@@ -23,7 +23,7 @@ internal class MemorySettings {
             javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java),
         ) { instance, method, args ->
             when (method.name) {
-                "putBoolean", "putString", "putLong", "putInt" -> { changes[args[0] as String] = args[1]; instance }
+                "putBoolean", "putString", "putLong", "putInt", "putFloat" -> { changes[args[0] as String] = args[1]; instance }
                 "remove" -> { changes.remove(args[0]); instance }
                 "clear" -> { changes.clear(); instance }
                 "apply" -> { writes++; data.clear(); data.putAll(changes) }

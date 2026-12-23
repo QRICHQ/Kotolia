@@ -119,7 +119,7 @@ struct SuggestionRow: View {
 /// Everything kept in the browser, behind one button.
 struct ExploreMenu: View {
   @EnvironmentObject private var store: LibraryStore
-  @AppStorage("exploreTabs") private var exploreTabs = true
+  @AppStorage(.exploreTabs) private var exploreTabs: Bool
   let showsTabs: Bool
   let tabs: () -> Void
   let open: (ExploreRoute) -> Void

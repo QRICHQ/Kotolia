@@ -49,7 +49,7 @@ struct SubtitleSource: Identifiable {
 
   static func languageName(_ code: String) -> String {
     guard !code.isEmpty else { return "" }
-    let chosen = UserDefaults.standard.string(forKey: AppLanguage.key).flatMap(AppLanguage.init(rawValue:)) ?? .system
+    let chosen = UserDefaults.standard[.appLanguage]
     let locale = Locale(identifier: chosen == .system ? Bundle.main.preferredLocalizations.first ?? "en" : chosen.rawValue)
     return locale.localizedString(forLanguageCode: code) ?? code
   }

@@ -161,9 +161,9 @@ final class PlaybackDownload: ObservableObject {
         try await registerSave()
         self.registerSave = nil
       }
-      let connections = UserDefaults.standard.integer(forKey: "segmentLimit")
+      let connections = UserDefaults.standard[.segmentLimit]
       let plan = try await Core.call("previewNext", ["token": token, "done": finished, "save": promoted, "wait": onDemand, "parallel": parallel,
-        "connections": budget.limited || traffic?.lowBuffer == true ? 1 : (connections == 0 ? 6 : connections)])
+        "connections": budget.limited || traffic?.lowBuffer == true ? 1 : connections])
       if plan["downloaded"] != nil { downloaded = plan.list("downloaded") }
       if plan.n("idle") == 0 { return plan }
       finished = -1

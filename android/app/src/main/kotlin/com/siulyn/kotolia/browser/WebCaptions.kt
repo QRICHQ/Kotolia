@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -44,7 +46,7 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
             "page" to page, "videoKey" to info.s("videoKey")).s("id")
         store.reload()
         if (epoch != generation || blocked || source != info.s("source") || store.selectedMedia != null ||
-            !store.prefs.getBoolean("inlinePlayer", true)) return@launch
+            !store.prefs[Settings.inlinePlayer]) return@launch
         val item = store.playableMedia.firstOrNull { it.s("id") == id } ?: return@launch
         store.select(JSONObject(item.toString()).put("webCaptionSource", if (inPlayer) "" else source).put("webLive", live)
             .put("webTracks", info.optJSONArray("subtitles")))
@@ -95,7 +97,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     }
     if (frame.optInt("hide") == 1 || !frame.has("time")) return
     val cursor = store.timeline.index.at(frame.optLong("time"), store.subtitleSnapshot.offsetMs)
-    val mode = store.prefs.getString("subtitleMode", "bilingual")?.takeUnless { it == "hidden" } ?: "bilingual"
+    val mode = store.prefs[Settings.subtitleMode].takeUnless { it == "hidden" } ?: "bilingual"
     // Recognition may finish after the spoken interval has passed on live streams.
     val rows = store.timeline.rows
     val liveRow = if (store.webLive && store.previousWebRun != null &&

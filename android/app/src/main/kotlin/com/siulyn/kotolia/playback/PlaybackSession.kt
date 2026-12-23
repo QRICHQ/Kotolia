@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.playback
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.MediaRecord
 import android.net.Uri
 import androidx.compose.runtime.*
@@ -91,7 +93,7 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: MediaRecord): P
                 if (playbackState == Player.STATE_READY) Diagnostics.event("player.ready")
                 if (playbackState == Player.STATE_ENDED && player.playWhenReady && !session.failed &&
                     !player.isCurrentMediaItemLive && store.id == id &&
-                    lifecycle.currentState == Lifecycle.State.RESUMED && store.prefs.getBoolean("autoPlayNext", true)) {
+                    lifecycle.currentState == Lifecycle.State.RESUMED && store.prefs[Settings.autoPlayNext]) {
                     adjacentEpisode(store.media, media.row)?.let { store.openMedia(it) }
                 }
             }

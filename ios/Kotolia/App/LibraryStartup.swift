@@ -15,7 +15,7 @@ enum LibraryStartup {
   }
 
   static func migrateTranslationSettings(cloudEnabled: Bool) async throws {
-    guard !UserDefaults.standard.bool(forKey: "sharedTranslationV1") else { return }
+    guard !UserDefaults.standard[.sharedTranslation] else { return }
     if cloudEnabled {
       guard let profile = try await CloudVault.shared.profile() else { throw CloudIssue.storage }
       SubtitlePreferences().shareTranslationSettings(legacy: profile.options)

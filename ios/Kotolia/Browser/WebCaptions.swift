@@ -10,7 +10,7 @@ struct WebCaptions: View {
   @State private var recent = ""
   @State private var expires = Date.distantPast
   @State private var frame: Record = [:]
-  @AppStorage("subtitleMode") private var mode = "bilingual"
+  @AppStorage(.subtitleMode) private var mode: String
 
   private var shareLive: Bool {
     page.captionPrompt?.pathExtension.lowercased() == "m3u8" && page.info.n("liveStream") == 1

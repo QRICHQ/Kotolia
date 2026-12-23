@@ -149,7 +149,7 @@ final class PlayerInteractionTests: XCTestCase {
     defaults.set(false, forKey: "autoRotateFullscreen")
     XCTAssertEqual(ScreenDirection.saved(in: defaults), .system)
     for choice in ScreenDirection.allCases {
-      defaults.set(choice.rawValue, forKey: ScreenDirection.key)
+      defaults.set(choice.rawValue, forKey: "fullscreenDirection")
       XCTAssertEqual(ScreenDirection.saved(in: defaults), choice)
     }
     XCTAssertEqual(ScreenDirection.rotated(from: .portrait), .landscape)

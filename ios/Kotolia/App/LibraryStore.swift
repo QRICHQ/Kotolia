@@ -111,8 +111,8 @@ final class LibraryStore: ObservableObject {
   @Published var seriesArtwork = Set<String>()
   var checkedSeriesArtwork = false
   @Published var coverRevision = 0
-  @Published var hiddenBookmarks = Set(UserDefaults.standard.stringArray(forKey: "hiddenBookmarks") ?? []) {
-    didSet { UserDefaults.standard.set(Array(hiddenBookmarks), forKey: "hiddenBookmarks") }
+  @Published var hiddenBookmarks = Set(UserDefaults.standard[.hiddenBookmarks]) {
+    didSet { UserDefaults.standard[.hiddenBookmarks] = Array(hiddenBookmarks) }
   }
   @Published var webTabs = LibraryStore.restoredTabs()
   @Published var browser: BrowserPage?

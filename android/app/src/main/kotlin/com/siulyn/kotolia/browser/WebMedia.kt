@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import android.net.Uri
 import android.webkit.WebView
 import androidx.compose.runtime.*
@@ -82,12 +84,12 @@ internal class WebMedia(private val store: LibraryStore) {
         val epoch = generation
         val host = Uri.parse(web.url ?: return).host?.lowercase().orEmpty()
         val script = if (action.isEmpty()) adapterFor(store.prefs, host) else ""
-        val input = obj("blockAds" to store.prefs.getBoolean("blockAds", false),
+        val input = obj("blockAds" to store.prefs[Settings.blockAds],
             "fastLabel" to store.message(R.string.fast_forwarding),
             "playLabel" to store.message(R.string.playing), "holdSpeed" to store.holdSpeed,
             "action" to action, "host" to host, "script" to script)
         if (rate != null) input.put("rate", rate.toDouble())
-        if (action.isEmpty() && store.prefs.getBoolean("inlinePlayer", true)) {
+        if (action.isEmpty() && store.prefs[Settings.inlinePlayer]) {
             val source = info.s("source")
             val captions = if (source.isNotEmpty() && store.webCaptionSource == source)
                 store.subtitleSnapshot.webRanges else null
@@ -103,7 +105,7 @@ internal class WebMedia(private val store: LibraryStore) {
                 "active" to (store.webCaptionSource.isNotEmpty()),
                 "stop" to store.message(R.string.stop),
                 "exit" to store.message(R.string.exit_full_screen),
-                "swipe" to store.prefs.getBoolean("swipeToSeek", true),
+                "swipe" to store.prefs[Settings.swipeToSeek],
                 "play" to store.message(R.string.play_or_pause), "sound" to store.message(R.string.mute),
                 "unmute" to store.message(R.string.unmute), "download" to store.message(R.string.download),
                 "position" to store.message(R.string.playback_position), "rate" to store.message(R.string.playback_speed),
@@ -134,7 +136,7 @@ internal class WebMedia(private val store: LibraryStore) {
         if (action.isEmpty()) {
             store.playbackTraffic.update(result.optBoolean("needsBuffer"))
             info = result
-            if (blocked || !result.optBoolean("inlineControls") || !store.prefs.getBoolean("inlinePlayer", true)) {
+            if (blocked || !result.optBoolean("inlineControls") || !store.prefs[Settings.inlinePlayer]) {
                 settings = null
             } else {
                 val id = result.optInt("settingsID")
@@ -151,7 +153,7 @@ internal class WebMedia(private val store: LibraryStore) {
             else store.webCaptionSource == source && result.optBoolean("inlineControls")
             if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
             if (!blocked && result.has("inlineIntent") && source in links &&
-                store.prefs.getBoolean("inlinePlayer", true)) {
+                store.prefs[Settings.inlinePlayer]) {
                 val intent = InlineVideoAction.decode(result, ticket, source)
                 if (intent != null) handleInlineAction(web, source, host, intent)
             }

@@ -1,5 +1,8 @@
 package com.siulyn.kotolia.downloads
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.core.content.edit
@@ -11,11 +14,11 @@ internal class DownloadManager(private val prefs: SharedPreferences) {
     var preview by mutableStateOf<PlaybackDownload?>(null)
     @Volatile var pendingPlayback: String? = null
 
-    var videoLimit by mutableIntStateOf(prefs.getInt("videoLimit", 3).coerceIn(1, 6))
+    var videoLimit by mutableIntStateOf(prefs[Settings.videoLimit].coerceIn(1, 6))
         private set
-    var segmentLimit by mutableIntStateOf(prefs.getInt("segmentLimit", 6).coerceIn(1, 16))
+    var segmentLimit by mutableIntStateOf(prefs[Settings.segmentLimit].coerceIn(1, 16))
         private set
-    var requestLimit by mutableIntStateOf(VideoRequests.valid(prefs.getInt("globalRequestLimit", VideoRequests.DEFAULT)))
+    var requestLimit by mutableIntStateOf(VideoRequests.valid(prefs[Settings.globalRequestLimit]))
         private set
 
     init { VideoRequests.shared.resize(requestLimit) }
@@ -23,18 +26,18 @@ internal class DownloadManager(private val prefs: SharedPreferences) {
     fun changeVideoLimit(value: Int) {
         videoLimit = value.coerceIn(1, 6)
         queue.admit(videoLimit)
-        prefs.edit { putInt("videoLimit", videoLimit) }
+        prefs.edit { this[Settings.videoLimit] = videoLimit }
     }
 
     fun changeSegmentLimit(value: Int) {
         segmentLimit = value.coerceIn(1, 16)
-        prefs.edit { putInt("segmentLimit", segmentLimit) }
+        prefs.edit { this[Settings.segmentLimit] = segmentLimit }
     }
 
     fun changeRequestLimit(value: Int) {
         requestLimit = VideoRequests.valid(value)
         VideoRequests.shared.resize(requestLimit)
-        prefs.edit { putInt("globalRequestLimit", requestLimit) }
+        prefs.edit { this[Settings.globalRequestLimit] = requestLimit }
     }
 
     fun discardPreview() {

@@ -1,5 +1,8 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,11 +54,11 @@ internal fun SubtitleSettings(store: LibraryStore, open: (SettingsPage) -> Unit)
     SettingsColumn {
         Group {
             if (store.supportsTranslation) {
-                BooleanPreference(store, "autoTranslate", R.string.translate_foreign_subtitles)
-                Preference(store, stringResource(R.string.translate_to), "target", targets())
+                BooleanPreference(store, Settings.autoTranslate, R.string.translate_foreign_subtitles)
+                Preference(store, stringResource(R.string.translate_to), Settings.target, targets())
             }
             Preference(
-                store, stringResource(R.string.video_language), "language",
+                store, stringResource(R.string.video_language), Settings.language,
                 linkedMapOf(
                     "auto" to stringResource(R.string.detect_automatically),
                     "ja" to stringResource(R.string.japanese), "en" to stringResource(R.string.english),
@@ -66,7 +69,7 @@ internal fun SubtitleSettings(store: LibraryStore, open: (SettingsPage) -> Unit)
             ))
         }
         Group {
-            SettingsLink(SettingsPage.Display, displayModes()[store.prefs.getString("subtitleMode", "bilingual")], open = open)
+            SettingsLink(SettingsPage.Display, displayModes()[store.prefs[Settings.subtitleMode]], open = open)
             if (store.supportsTranslation) SettingsLink(SettingsPage.Translation, open = open)
             val cloud = store.cloud.profile?.takeIf { store.cloud.enabled }
             val services = when {
@@ -162,8 +165,8 @@ private fun OverlapPreference(store: LibraryStore) {
 
 @Composable
 internal fun DisplaySettings(store: LibraryStore) {
-    var mode by remember { mutableStateOf(store.prefs.getString("subtitleMode", "bilingual")!!) }
-    var font by remember { mutableIntStateOf(store.prefs.getString("font", "16")!!.toIntOrNull() ?: 16) }
+    var mode by remember { mutableStateOf(store.prefs[Settings.subtitleMode]) }
+    var font by remember { mutableIntStateOf(store.prefs[Settings.font].toIntOrNull() ?: 16) }
     SettingsColumn {
         Column(
             Modifier.fillMaxWidth().background(Color(0xFF16253E), RoundedCornerShape(20.dp)).padding(24.dp),
@@ -178,7 +181,7 @@ internal fun DisplaySettings(store: LibraryStore) {
         Group {
             ChoiceRow(stringResource(R.string.default_display), displayModes(), mode) { next ->
                 mode = next
-                store.prefs.edit { putString("subtitleMode", next) }
+                store.prefs.edit { this[Settings.subtitleMode] = next }
             }
             if (mode == "original") SettingsFootnote(stringResource(R.string.original_mode_hint))
             ChoiceRow(
@@ -188,9 +191,9 @@ internal fun DisplaySettings(store: LibraryStore) {
                 ), font.toString(),
             ) { next ->
                 font = next.toInt()
-                store.prefs.edit { putString("font", next) }
+                store.prefs.edit { this[Settings.font] = next }
             }
-            BooleanPreference(store, "follow", R.string.follow_the_current_subtitle)
+            BooleanPreference(store, Settings.follow, R.string.follow_the_current_subtitle)
         }
     }
 }

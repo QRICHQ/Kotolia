@@ -7,7 +7,7 @@ final class ModelManagerTests: XCTestCase {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let legacy = PackDownload(id: "daily", total: 300, bytes: 125, paused: true)
-    defaults.set(try JSONEncoder().encode(legacy), forKey: PackDownload.key)
+    defaults.set(try JSONEncoder().encode(legacy), forKey: "pausedModelPack")
     var manager = ModelManager(defaults)
     XCTAssertEqual(manager.begin("daily", remaining: 200, automatic: true), 100)
     XCTAssertEqual(manager.download?.bytes, 125)

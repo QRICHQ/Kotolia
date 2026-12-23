@@ -26,14 +26,14 @@ enum CloudConsent {
     #if DEBUG && targetEnvironment(simulator)
       if ViewingCloudMock.isolated { return false }
     #endif
-    return UserDefaults.standard.bool(forKey: "cloudTranslationEnabled")
+    return UserDefaults.standard[.cloudEnabled]
   }
 
   static func save(_ enabled: Bool) {
     #if DEBUG && targetEnvironment(simulator)
       if ViewingCloudMock.isolated { return }
     #endif
-    UserDefaults.standard.set(enabled, forKey: "cloudTranslationEnabled")
+    UserDefaults.standard[.cloudEnabled] = enabled
   }
 }
 

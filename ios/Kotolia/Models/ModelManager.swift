@@ -65,15 +65,15 @@ struct ModelManager {
   mutating func discardPaused() {
     guard download?.paused == true else { return }
     download = nil
-    defaults.removeObject(forKey: "splitOverlapPending")
+    defaults.remove(.splitOverlapPending)
     persist(nil)
   }
 
   private func persist(_ checkpoint: PackDownload?) {
     if let checkpoint {
-      defaults.set(try? JSONEncoder().encode(checkpoint), forKey: PackDownload.key)
+      defaults[.pausedModelPack] = try? JSONEncoder().encode(checkpoint)
     } else {
-      defaults.removeObject(forKey: PackDownload.key)
+      defaults.remove(.pausedModelPack)
     }
   }
 }

@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.set
 import androidx.annotation.StringRes
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -31,7 +33,7 @@ private fun HoldSpeedPreference(store: LibraryStore) {
         Icon(Icons.Rounded.UnfoldMore, null)
     }
     if (choosing) SpeedDialog(speed, hold = true, close = { choosing = false }) { rate ->
-        store.prefs.edit { putString("holdSpeed", rate.toString().removeSuffix(".0")) }
+        store.prefs.edit { this[Settings.holdSpeed] = rate.toString().removeSuffix(".0") }
         speed = rate
     }
 }
@@ -40,9 +42,9 @@ private fun HoldSpeedPreference(store: LibraryStore) {
 internal fun PlaybackSettings(store: LibraryStore) {
     SettingsColumn {
         Group {
-            BooleanPreference(store, "autoPlayNext", R.string.series_autoplay)
-            BooleanPreference(store, "swipeToSeek", R.string.swipe_to_seek)
-            Preference(store, stringResource(R.string.fullscreen_orientation), ScreenDirection.KEY, mapOf(
+            BooleanPreference(store, Settings.autoPlayNext, R.string.series_autoplay)
+            BooleanPreference(store, Settings.swipeToSeek, R.string.swipe_to_seek)
+            Preference(store, stringResource(R.string.fullscreen_orientation), Settings.fullscreenDirection, mapOf(
                 ScreenDirection.Video.id to stringResource(R.string.orientation_video),
                 ScreenDirection.System.id to stringResource(R.string.orientation_system),
                 ScreenDirection.Landscape.id to stringResource(R.string.orientation_landscape),

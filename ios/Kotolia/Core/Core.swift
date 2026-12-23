@@ -58,8 +58,8 @@ enum Core {
       args["target"] = SubtitlePreferences().target
     }
     if op == "translate" || op == "listen" || op == "watch" {
-      args["idleMinutes"] = UserDefaults.standard.object(forKey: TranslationBackend.idleKey) as? Int ?? 10
-      args["prefixCacheMiB"] = UserDefaults.standard.object(forKey: TranslationBackend.cacheKey) as? Int ?? 64
+      args["idleMinutes"] = UserDefaults.standard[.translationIdleMinutes]
+      args["prefixCacheMiB"] = UserDefaults.standard[.prefixCacheMiB]
     }
     let payload = try JSONSerialization.data(
       withJSONObject: args.merging(["op": op, "privateVoicesReady": privateVoicesReady]) { _, new in new })

@@ -8,9 +8,8 @@ struct PackDownload: Codable {
   var verifying = false
   var automatic: Bool?
   var fraction: Double { min(1, Double(bytes) / Double(max(1, total))) }
-  static let key = "pausedModelPack"
   static func restored(_ defaults: UserDefaults = .standard) -> Self? {
-    guard let data = defaults.data(forKey: key) else { return nil }
+    guard let data = defaults[.pausedModelPack] else { return nil }
     return try? JSONDecoder().decode(Self.self, from: data)
   }
 }

@@ -92,9 +92,9 @@ struct PlayerSurface: View {
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @State private var state = PlayerControlState()
   @State private var firstFrame = false
-  @AppStorage("swipeToSeek") private var swipe = true
+  @AppStorage(.swipeToSeek) private var swipe: Bool
   @State private var preview: SeekPreview?
-  @AppStorage("holdSpeed") private var storedHoldSpeed = 3.0
+  @AppStorage(.holdSpeed) private var storedHoldSpeed: Double
   private var holdSpeed: Double {
     PlaybackSpeed.hold(storedHoldSpeed)
   }

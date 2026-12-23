@@ -88,7 +88,7 @@ extension LibraryStore {
   private func startPlaybackTask(originalOnly: Bool = false) {
     guard !taskRunning, let item = selectedMedia else { return }
     let prefs = UserDefaults.standard
-    let style = subtitleVersion.selectedStyle ?? prefs.string(forKey: "style") ?? "natural"
+    let style = subtitleVersion.selectedStyle ?? prefs[.style]
     if webLive { previousWebRun = subtitleVersion.run }
     switch playbackTask {
     case .watch:
@@ -96,7 +96,7 @@ extension LibraryStore {
                                local: !item.stream, automatic: !webLive)
       listen(start, options: RecognitionOptions(style: style))
     case .translate:
-      infer(true, prefs.string(forKey: "language") ?? "auto", style, automatic: true)
+      infer(true, prefs[.language], style, automatic: true)
     case nil: break
     }
   }

@@ -44,8 +44,8 @@ struct SubtitleList: View {
   let play: (Int) -> Void
   let edit: (SubtitleCue) -> Void
   @EnvironmentObject private var store: LibraryStore
-  @AppStorage("follow") private var follow = true
-  @AppStorage("style") private var style = "natural"
+  @AppStorage(.follow) private var follow: Bool
+  @AppStorage(.style) private var style: String
   @State private var regenerate: EditItem?
   @State private var retranslate: EditItem?
   @State private var clearCue: EditItem?

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BrowserSettings: View {
   @EnvironmentObject var store: LibraryStore
-  @AppStorage("exploreTabs") private var exploreTabs = true
+  @AppStorage(.exploreTabs) private var exploreTabs: Bool
   @State private var confirming = false
   var body: some View {
     PageForm {

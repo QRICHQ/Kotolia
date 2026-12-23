@@ -3,10 +3,10 @@ import AVFoundation
 
 /// Keep temporary playback choices with the media session across layout changes.
 struct PlaybackOptions {
-  var mode = UserDefaults.standard.string(forKey: "subtitleMode") ?? "bilingual"
+  var mode = UserDefaults.standard[.subtitleMode]
   var lastMode = "bilingual"
   var fontSize: Double = {
-    let saved = UserDefaults.standard.double(forKey: "font")
+    let saved = UserDefaults.standard[.font]
     return saved.isFinite && saved > 0 ? saved : 18
   }()
   var speed = 1.0
@@ -32,7 +32,7 @@ struct PlaybackDrawer: View {
   let player: AVPlayer
   let openStudio: () -> Void
   @EnvironmentObject private var store: LibraryStore
-  @AppStorage("holdSpeed") private var holdSpeed = 3.0
+  @AppStorage(.holdSpeed) private var holdSpeed: Double
   var body: some View {
     PlaybackSettingsPanel(presented: options.drawer, close: { options.drawer = false }) {
       if fullscreen { PlaybackActions(media: media, live: live) }

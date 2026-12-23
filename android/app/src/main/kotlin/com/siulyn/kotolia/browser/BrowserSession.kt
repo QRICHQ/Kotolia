@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -87,7 +89,7 @@ internal class BrowserSession(
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (request.isForMainFrame || !prefs.getBoolean("blockAds", false)) return null
+                if (request.isForMainFrame || !prefs[Settings.blockAds]) return null
                 val host = request.url.host?.lowercase() ?: return null
                 if (adHosts.none { host == it || host.endsWith(".$it") }) return null
                 return WebResourceResponse("text/plain", "UTF-8", 204, "No Content", emptyMap(), null)

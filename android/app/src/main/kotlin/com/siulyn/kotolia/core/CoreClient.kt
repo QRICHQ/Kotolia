@@ -42,11 +42,11 @@ internal class CoreClient(
         val payload = obj(*args).put("op", op)
         if (op in listOf("studio", "import", "save") && !payload.has("target")) payload.put("target", target())
         if (op == "translate" || op == "listen" || op == "watch" || op == "translationIdle") {
-            val minutes = prefs.getString(TranslationBackend.idleKey, "10")
-                ?.takeIf { it in TranslationBackend.idleOptions }?.toInt() ?: 10
+            val minutes = prefs[Settings.translationIdleMinutes]
+                .takeIf { it in TranslationBackend.idleOptions }?.toInt() ?: 10
             payload.put(if (op == "translationIdle") "minutes" else "idleMinutes", minutes)
             if (op != "translationIdle") {
-                payload.put("prefixCacheMiB", prefs.getString(TranslationBackend.cacheKey, null)?.toIntOrNull() ?: 64)
+                payload.put("prefixCacheMiB", prefs[Settings.prefixCacheMiB].toIntOrNull() ?: 64)
             }
         }
         if (payload.s("translationBackend") == "hexagon" && !TranslationBackend.prepareHexagon(app)) {

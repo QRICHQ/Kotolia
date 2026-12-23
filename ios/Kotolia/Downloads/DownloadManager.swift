@@ -10,7 +10,7 @@ struct DownloadManager {
   var pendingPlayback: String?
 
   var hasRoom: Bool {
-    let limit = max(1, min(6, UserDefaults.standard.object(forKey: "videoLimit") as? Int ?? 3))
+    let limit = max(1, min(6, UserDefaults.standard[.videoLimit]))
     return transfers.lazy.filter { $0.occupiesSlot }.count < limit
   }
 

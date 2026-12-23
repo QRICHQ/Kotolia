@@ -9,11 +9,11 @@ struct BrowserToolbar: View {
   let history: () -> Void
   let tabs: () -> Void
   let downloads: () -> Void
-  @AppStorage("inlinePlayer") private var inlinePlayer = true
+  @AppStorage(.inlinePlayer) private var inlinePlayer: Bool
   @EnvironmentObject private var store: LibraryStore
   @Environment(\.accessibilityReduceTransparency) private var opaque
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @AppStorage("blockAds") private var blockAds = false
+  @AppStorage(.blockAds) private var blockAds: Bool
   @State private var destination: BookmarkDestination?
 
   private var saved: Record? {

@@ -1,5 +1,8 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +42,12 @@ internal class ModelManager(initial: PackDownload?) {
 }
 
 internal fun SharedPreferences.pausedModelPack(): PackDownload? =
-    getString("pausedPack", null)?.let {
-        PackDownload(it, getLong("packTotal", 0), getLong("packBytes", 0), paused = true)
+    this[Settings.pausedPack]?.let {
+        PackDownload(it, this[Settings.packTotal], this[Settings.packBytes], paused = true)
     }
 
 internal fun SharedPreferences.saveModelCheckpoint(pending: PackDownload) = edit {
-    putString("pausedPack", pending.id)
-    putLong("packTotal", pending.total)
-    putLong("packBytes", pending.bytes)
+    this[Settings.pausedPack] = pending.id
+    this[Settings.packTotal] = pending.total
+    this[Settings.packBytes] = pending.bytes
 }

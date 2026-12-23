@@ -29,7 +29,7 @@ final class BrowserSession {
 
   func updateAdRules() async {
     let controller = web.configuration.userContentController
-    guard UserDefaults.standard.bool(forKey: "blockAds") else {
+    guard UserDefaults.standard[.blockAds] else {
       if let adRules { controller.remove(adRules) }
       adRules = nil
       return
@@ -46,7 +46,7 @@ final class BrowserSession {
     guard let data = try? JSONSerialization.data(withJSONObject: rules),
           let compiled = try? await WKContentRuleListStore.default().compileContentRuleList(
             forIdentifier: "KotoliaAdHosts", encodedContentRuleList: String(decoding: data, as: UTF8.self)),
-          UserDefaults.standard.bool(forKey: "blockAds"), adRules == nil else { return }
+          UserDefaults.standard[.blockAds], adRules == nil else { return }
     controller.add(compiled)
     adRules = compiled
   }

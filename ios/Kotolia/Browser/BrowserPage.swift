@@ -138,7 +138,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       return
     }
     if action.targetFrame == nil {
-      if !UserDefaults.standard.bool(forKey: "blockAds") { web.load(action.request) }
+      if !UserDefaults.standard[.blockAds] { web.load(action.request) }
       decisionHandler(.cancel)
     } else {
       decisionHandler(.allow)
@@ -214,12 +214,12 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     guard !suspended, !(awaitingCommit && web.isLoading), let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
     if action.isEmpty && earlyScans > 0 { earlyScans -= 1 }
     let script = action.isEmpty ? AdapterScripts.script(for: host) : ""
-    var args: Record = ["apple": true, "blockAds": UserDefaults.standard.bool(forKey: "blockAds"), "host": host, "script": script, "action": action,
+    var args: Record = ["apple": true, "blockAds": UserDefaults.standard[.blockAds], "host": host, "script": script, "action": action,
                         "fastLabel": AppLanguage.text("Fast-forwarding"),
                         "playLabel": AppLanguage.text("Playing"),
                         "limitLabel": AppLanguage.text("This video supports up to 2×."),
-                        "holdSpeed": PlaybackSpeed.hold(UserDefaults.standard.double(forKey: "holdSpeed"))]
-    if action.isEmpty && UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
+                        "holdSpeed": PlaybackSpeed.hold(UserDefaults.standard[.holdSpeed])]
+    if action.isEmpty && UserDefaults.standard[.inlinePlayer] {
       let saved = store?.media.contains {
         (!$0.s("url").isEmpty && $0.s("url") == info.s("source")) ||
           (addedSource == activeVideo && $0.identifier == addedID)
@@ -235,7 +235,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         "saved": saved,
         "active": !(store?.webCaptionSource.isEmpty ?? true),
         "stop": AppLanguage.text("Stop"), "exit": AppLanguage.text("Exit full screen"),
-        "swipe": UserDefaults.standard.object(forKey: "swipeToSeek") as? Bool ?? true,
+        "swipe": UserDefaults.standard[.swipeToSeek],
         "play": AppLanguage.text("Play or pause"), "sound": AppLanguage.text("Mute"),
         "unmute": AppLanguage.text("Unmute"), "download": AppLanguage.text("Download"),
         "position": AppLanguage.text("Playback position"), "rate": AppLanguage.text("Playback speed"),
@@ -267,7 +267,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     if let menu = playbackMenu, protected || result.n("settingsID") != menu.id { playbackMenu = nil }
     if !protected, result.n("inlineControls") == 1, let settings = result["inlineSettings"] as? Record,
        settings.s("ticket") == ticket, settings.n("id") > 0, settings.n("id") == result.n("settingsID"),
-       store?.browser === self, !suspended, UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
+       store?.browser === self, !suspended, UserDefaults.standard[.inlinePlayer] {
       playbackMenu = WebPlaybackMenu(settings)
     }
     if protected { videos = []; info = result; info["subtitles"] = []; info["blocked"] = 1; return }
@@ -279,7 +279,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     var seen = Set<URL>()
     videos = Array((found + (keepPrevious ? videos : [])).filter { seen.insert($0).inserted }.prefix(32))
     if result["inlineIntent"] != nil, let video = activeVideo,
-       UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false,
+       UserDefaults.standard[.inlinePlayer],
        let intent = InlineVideoAction(result, ticket: ticket, source: video) {
       handleInlineAction(intent, video: video, host: host)
     }

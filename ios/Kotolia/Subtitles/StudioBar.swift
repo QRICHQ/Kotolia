@@ -8,8 +8,8 @@ struct StudioBar: View {
   @Binding var cursor: SubtitleCursor
   let add: () -> Void
   @EnvironmentObject var store: LibraryStore
-  @AppStorage("language") var language = "auto"
-  @AppStorage("style") var style = "natural"
+  @AppStorage(.language) var language: String
+  @AppStorage(.style) var style: String
   @State private var importing = false
   @State private var removing = false
   @State private var removeTranslation = false

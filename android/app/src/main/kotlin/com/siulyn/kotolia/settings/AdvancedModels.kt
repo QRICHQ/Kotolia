@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.Settings
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -43,7 +44,7 @@ internal fun InstalledModels(store: LibraryStore) {
 @Composable
 private fun TranslationPerformance(store: LibraryStore) {
     Group {
-        Preference(store, stringResource(R.string.translation_hardware), TranslationBackend.key, store.translationDevices) {
+        Preference(store, stringResource(R.string.translation_hardware), Settings.translationBackend, store.translationDevices) {
             store.launch { store.request("releaseTranslation") }
         }
         SettingsFootnote(stringResource(
@@ -51,15 +52,15 @@ private fun TranslationPerformance(store: LibraryStore) {
         ))
         val budgets = linkedMapOf("0" to stringResource(R.string.off))
         for (mib in listOf(16, 32, 64, 128, 256)) budgets[mib.toString()] = "$mib MiB"
-        Preference(store, stringResource(R.string.prompt_cache_limit), TranslationBackend.cacheKey, budgets, "64") {
+        Preference(store, stringResource(R.string.prompt_cache_limit), Settings.prefixCacheMiB, budgets) {
             store.launch { store.request("releaseTranslation") }
         }
         SettingsFootnote(stringResource(R.string.prompt_cache_hint))
-        Preference(store, stringResource(R.string.unload_idle_model), TranslationBackend.idleKey, mapOf(
+        Preference(store, stringResource(R.string.unload_idle_model), Settings.translationIdleMinutes, mapOf(
             "0" to stringResource(R.string.unload_immediately), "1" to stringResource(R.string.idle_one_minute),
             "5" to stringResource(R.string.idle_five_minutes), "10" to stringResource(R.string.idle_ten_minutes),
             "30" to stringResource(R.string.idle_thirty_minutes), "60" to stringResource(R.string.idle_sixty_minutes),
-        ), "10") { store.launch { store.request("translationIdle") } }
+        )) { store.launch { store.request("translationIdle") } }
     }
 }
 

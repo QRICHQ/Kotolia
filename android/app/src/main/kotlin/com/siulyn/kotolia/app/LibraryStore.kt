@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import com.siulyn.kotolia.core.ModelRecord
 import com.siulyn.kotolia.core.LibrarySnapshot
@@ -61,7 +63,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val downloadingPack get() = packDownload?.paused == false
     val translationDevices = TranslationBackend.options(app)
     val translationBackend: String
-        get() = prefs.getString(TranslationBackend.key, null)?.takeIf { it in translationDevices }
+        get() = prefs[Settings.translationBackend].takeIf { it in translationDevices }
             ?: translationDevices.keys.first()
     var state by mutableStateOf(LibrarySnapshot())
         private set

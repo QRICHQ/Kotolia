@@ -10,7 +10,7 @@ struct AddressField: View {
   @State private var invalid = false
 
   private var query: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
-  @AppStorage("searchEngine") private var engine = SearchEngine.Bing
+  @AppStorage(.searchEngine) private var engine: SearchEngine
   @State private var temporary: SearchEngine?
 
   private func submit() {

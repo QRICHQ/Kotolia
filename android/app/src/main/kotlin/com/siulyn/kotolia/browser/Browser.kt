@@ -1,5 +1,9 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Settings
+import com.siulyn.kotolia.core.get
+import com.siulyn.kotolia.core.set
+import androidx.core.content.edit
 import com.siulyn.kotolia.settings.userScriptSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -51,8 +55,8 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
 
     var recent by remember { mutableStateOf(false) }
     var downloads by remember { mutableStateOf(false) }
-    var inlinePlayer by remember { mutableStateOf(store.prefs.getBoolean("inlinePlayer", true)) }
-    var blockAds by remember { mutableStateOf(store.prefs.getBoolean("blockAds", false)) }
+    var inlinePlayer by remember { mutableStateOf(store.prefs[Settings.inlinePlayer]) }
+    var blockAds by remember { mutableStateOf(store.prefs[Settings.blockAds]) }
     val session = remember(page, context) { BrowserSession(context, blockAds, store.prefs, state, media) }
     val web = session.web
     DisposableEffect(web) {
@@ -144,12 +148,12 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             overview = { tabs.capture(tab, web); switcher = true },
             inlinePlayer = inlinePlayer, togglePlayer = {
                 inlinePlayer = !inlinePlayer
-                store.prefs.edit().putBoolean("inlinePlayer", inlinePlayer).apply()
+                store.prefs.edit { this[Settings.inlinePlayer] = inlinePlayer }
                 media.scan(web)
             },
             blockAds = blockAds, toggleAds = {
                 blockAds = !blockAds
-                store.prefs.edit().putBoolean("blockAds", blockAds).apply()
+                store.prefs.edit { this[Settings.blockAds] = blockAds }
                 web.settings.setSupportMultipleWindows(blockAds)
                 media.scan(web)
             },
