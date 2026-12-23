@@ -1,11 +1,19 @@
 import XCTest
 @testable import Kotolia
 
-final class PlaybackSourceTests: XCTestCase {
-  private let next = PlaybackSource(row: ["id": "a"])
-  private func source(_ fields: Record = [:]) -> PlaybackSource {
+final class MediaRecordTests: XCTestCase {
+  private let next = MediaRecord(row: ["id": "a"])
+  private func source(_ fields: Record = [:]) -> MediaRecord {
     let stream: Record = ["id": "a", "kind": "online_stream", "url": "https://example.org/video.mp4"]
-    return PlaybackSource(row: stream.merging(fields) { _, value in value })
+    return MediaRecord(row: stream.merging(fields) { _, value in value })
+  }
+
+  func testHistoryKeepsTheOriginalRowsAndLargeOrderingValues() {
+    let recent: Record = ["id": "recent", "playedOrder": 4294967297, "hidden": 1, "extra": "keep"]
+    let rows = MediaRecord.history([[:], ["id": "past", "playedOrder": 2], recent])
+    XCTAssertEqual(rows.map(\.id), ["recent", "past"])
+    XCTAssertEqual(rows.first?.row.s("extra"), "keep")
+    XCTAssertEqual(rows.first?.hidden, true)
   }
 
   func testOnlyTheSameNonLiveTimelineCanContinueInTheNativePlayer() {
@@ -19,7 +27,7 @@ final class PlaybackSourceTests: XCTestCase {
     XCTAssertFalse(next.continuesTimeline(from: source(["browserMedia": true]), captionsActive: true))
     XCTAssertFalse(source(["webLive": true]).continuesTimeline(from: next, captionsActive: true))
     XCTAssertFalse(source(["webCaptionSource": "page"]).continuesTimeline(from: next, captionsActive: true))
-    let empty = PlaybackSource(row: [:])
+    let empty = MediaRecord(row: [:])
     XCTAssertFalse(empty.continuesTimeline(from: empty, captionsActive: true))
   }
 

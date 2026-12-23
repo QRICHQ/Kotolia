@@ -1,26 +1,29 @@
 import Foundation
 
-/// Keep platform-only fields, including the borrowed original, out of the core payload.
-struct CaptionMedia {
-  let row: Record
-  var id: String { row.identifier }
-  var url: String { row.s("url") }
-  var downloaded: Bool { row.s("kind") == "downloaded" }
-  var browser: Bool { row.n("browserMedia") == 1 }
-  var original: OriginalVideo? { row["original"] as? OriginalVideo }
-}
-
 struct SubtitleVersion {
+  private let view: Record
   let run: String
   let translation: String
   let edition: String
   let resumable: Bool
 
   init(_ view: Record) {
+    self.view = view
     run = view.s("run")
     translation = view.s("translation")
     edition = view.s("edition")
     resumable = view.n("watch") == 1
+  }
+
+  var watchLanguage: String { view.s("watchLanguage") }
+  var playbackAction: String { view.s("playbackAction") }
+  var translationPaused: Bool { view.n("translationPaused") != 0 }
+  var pendingTranslation: Bool {
+    view.n("watch") == 0 && !translationPaused && view.n("needsTranslation") == 1
+  }
+  var recognizedWindows: [Record] { view.list("recognizedWindows") }
+  var selectedStyle: String? {
+    view.list("versions").first { $0.identifier == translation }?.s("prompt_style")
   }
 
   func resumeRun(fresh: Bool) -> String { resumable && !fresh ? run : "" }

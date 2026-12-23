@@ -15,22 +15,21 @@ import java.util.UUID
 
 internal fun LibraryStore.listen(
     position: Long, bilingual: Boolean, missing: List<RowData>, local: Boolean,
-    automatic: Boolean = false, foreignOnly: Boolean = automatic, inputLanguage: String = studio.s("watchLanguage").ifEmpty { language },
+    automatic: Boolean = false, foreignOnly: Boolean = automatic, inputLanguage: String = subtitleVersion.watchLanguage.ifEmpty { language },
     style: String = preferredStyle, fresh: Boolean = false, split: Boolean = captionSplit(!fresh), cue: CueRequest? = null,
 ) {
     if (!canEditStudio) return
-    val item = selected ?: return
+    val media = selectedMedia ?: return
     val operation = CaptionOperation.playback(regenerating = cue != null, bilingual = bilingual,
         local = local, automatic = automatic)
     beginCaptions(operation, follow = true)
-    val media = CaptionMedia(item)
     val mediaId = media.id
-    val version = SubtitleVersion(studio)
-    val capture = webAudio?.takeIf { media.browser && webLive }
+    val version = subtitleVersion
+    val capture = webAudio?.takeIf { media.browserMedia && webLive }
     val model = modelId("asr")
     val vad = modelId("vad")
     val resumeRun = version.resumeRun(fresh)
-    val prior = if (resumeRun.isEmpty()) emptyList() else studio.list("recognizedWindows")
+    val prior = if (resumeRun.isEmpty()) emptyList() else version.recognizedWindows
     val edition = if (fresh) UUID.randomUUID().toString() else version.edition
     val detectOverlap = split && playbackDuration > 0
     val useCloud = bilingual && cloud.enabled

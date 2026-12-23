@@ -47,9 +47,9 @@ final class LibraryStore: ObservableObject {
   let playbackCaptions = PlaybackCaptions()
   @Published var autoOffer: [Record] = []
   var playableMedia: [Record] { media + state.list("streams") }
-  var playbackHistory: [Record] {
-    playableMedia.filter { $0.n("playedOrder") > 0 }.sorted { $0.n("playedOrder") > $1.n("playedOrder") }
-  }
+  var playbackHistory: [MediaRecord] { MediaRecord.history(playableMedia) }
+  var selectedMedia: MediaRecord? { selected.map(MediaRecord.init) }
+  var subtitleVersion: SubtitleVersion { subtitles.snapshot.version }
   private var playback = PlaybackClock()
   func recordPlayback(_ key: String) {
     guard key == id, playback.recordOnce() else { return }
@@ -60,8 +60,8 @@ final class LibraryStore: ObservableObject {
   let preferences = SubtitlePreferences()
   var autoTranslate: Bool { preferences.autoTranslate }
   var canAutoTranslate: Bool {
-    autoTranslate && studio.n("translationPaused") == 0
-      && (!cloudEnabled || cloudFailures.count(run: studio.s("run"), target: translationTarget) == 0)
+    autoTranslate && !subtitleVersion.translationPaused
+      && (!cloudEnabled || cloudFailures.count(run: subtitleVersion.run, target: translationTarget) == 0)
   }
 
   func beginCaptions(_ operation: CaptionOperation, follow: Bool) {
@@ -184,9 +184,9 @@ final class LibraryStore: ObservableObject {
   }
   func select(_ source: Record, original: OriginalVideo? = nil) {
     pendingPlayback = nil
-    let next = PlaybackSource(row: source)
+    let next = MediaRecord(row: source)
     let switching = selected != nil && next.id != id
-    if next.continuesTimeline(from: selected.map(PlaybackSource.init), captionsActive: captionActive) {
+    if next.continuesTimeline(from: selectedMedia, captionsActive: captionActive) {
       // Hand the same timeline to the native player without resetting the clock or subtitles.
       selected?["position"] = playbackMs
       selected?.removeValue(forKey: "webCaptionSource")

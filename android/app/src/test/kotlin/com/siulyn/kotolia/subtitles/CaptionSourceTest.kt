@@ -1,6 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.core.CaptionMedia
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.obj
@@ -53,7 +53,7 @@ class CaptionSourceTest {
     @Test fun localRangePlanReadsFreshSizeAndModificationTime() = runBlocking {
         val access = Input(files.root)
         val file = files.newFile("movie.mp4")
-        val media = CaptionMedia(obj("id" to "movie", "path" to file.name))
+        val media = MediaRecord(obj("id" to "movie", "path" to file.name))
         val source = CaptionSource(access, media, true, 0, null)
         val time = 1_700_000_000_000L
         try {
@@ -72,7 +72,7 @@ class CaptionSourceTest {
 
     @Test fun linkedRangePlanUsesTheProviderMetadata() = runBlocking {
         val access = Input(files.root)
-        val media = CaptionMedia(obj("id" to "movie", "reference" to "content://fixture/movie",
+        val media = MediaRecord(obj("id" to "movie", "reference" to "content://fixture/movie",
             "path" to "unavailable.mp4", "size" to 8192L, "fingerprint" to "provider-version"))
         val source = CaptionSource(access, media, true, 0, null)
         try {
@@ -86,7 +86,7 @@ class CaptionSourceTest {
 
     @Test fun downloadedVideoUsesSavedStreamBoundariesWithoutOpeningNetwork() = runBlocking {
         val access = Input(files.root)
-        val media = CaptionMedia(obj("id" to "movie", "kind" to "downloaded", "path" to "movie.mp4"))
+        val media = MediaRecord(obj("id" to "movie", "kind" to "downloaded", "path" to "movie.mp4"))
         val source = CaptionSource(access, media, true, 0, null)
         try {
             source.prepare("original")
@@ -100,7 +100,7 @@ class CaptionSourceTest {
     @Test fun previewMayChangeLocationButNotWindowTiming() = runBlocking {
         val access = Input(files.root)
         val incoming = files.newFolder("incoming")
-        val media = CaptionMedia(obj("id" to "movie", "url" to "https://example.org/first.m3u8"))
+        val media = MediaRecord(obj("id" to "movie", "url" to "https://example.org/first.m3u8"))
         val source = CaptionSource(access, media, false, 0, null)
         try {
             source.prepare("")

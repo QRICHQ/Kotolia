@@ -16,21 +16,21 @@ struct PlaybackHistory: View {
         Text("30 days").tag(30)
       }
       if rows.isEmpty { Text("No playback history").foregroundStyle(.secondary) }
-      ForEach(rows, id: \.identifier) { row in
+      ForEach(rows, id: \.id) { media in
         HStack {
-          Button { store.openMedia(row) } label: {
+          Button { store.openMedia(media.row) } label: {
             VStack(alignment: .leading, spacing: 4) {
-              Text(row.s("title")).lineLimit(2)
-              Text(timeLabel(row.n("position")) + " / " + timeLabel(row.n("duration")))
+              Text(media.title).lineLimit(2)
+              Text(timeLabel(media.position) + " / " + timeLabel(media.duration))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain)
           Menu {
-            if row.n("hidden") == 1 {
-              Button("Add to library") { store.change("saveMedia", ["id": row.identifier]) }
+            if media.hidden {
+              Button("Add to library") { store.change("saveMedia", ["id": media.id]) }
             }
             Button("Remove from history", role: .destructive) {
-              store.change("forgetPlayback", ["id": row.identifier])
+              store.change("forgetPlayback", ["id": media.id])
             }
           } label: { Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(width: 44, height: 44) }
         }

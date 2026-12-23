@@ -1,14 +1,23 @@
-package com.siulyn.kotolia.playback
+package com.siulyn.kotolia.core
 
-import com.siulyn.kotolia.core.obj
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class PlaybackSourceTest {
-    private val next = PlaybackSource(obj("id" to "a"))
+class MediaRecordTest {
+    private val next = MediaRecord(obj("id" to "a"))
     private fun source(vararg fields: Pair<String, Any>) =
-        PlaybackSource(obj("id" to "a", "kind" to "online_stream", *fields))
+        MediaRecord(obj("id" to "a", "kind" to "online_stream", *fields))
+
+    @Test fun historyKeepsTheOriginalRowsAndLargeOrderingValues() {
+        val recent = obj("id" to "recent", "playedOrder" to 4294967297L, "hidden" to 1)
+        val rows = MediaRecord.history(listOf(obj(), obj("id" to "past", "playedOrder" to 2), recent))
+        assertEquals(listOf("recent", "past"), rows.map { it.id })
+        assertSame(recent, rows.first().row)
+        assertTrue(rows.first().hidden)
+    }
 
     @Test fun onlyTheSameNonLiveTimelineCanContinueInTheNativePlayer() {
         assertTrue(next.continuesTimeline(source(), false))
@@ -21,7 +30,7 @@ class PlaybackSourceTest {
         assertFalse(next.continuesTimeline(source("browserMedia" to true), true))
         assertFalse(source("webLive" to true).continuesTimeline(next, true))
         assertFalse(source("webCaptionSource" to "page").continuesTimeline(next, true))
-        val empty = PlaybackSource(obj())
+        val empty = MediaRecord(obj())
         assertFalse(empty.continuesTimeline(empty, true))
     }
 

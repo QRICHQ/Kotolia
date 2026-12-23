@@ -16,7 +16,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.library.openMedia
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.clock
@@ -53,18 +52,18 @@ internal fun PlaybackHistory(store: LibraryStore, close: () -> Unit) {
         }
         LazyColumn {
             if (rows.isEmpty()) item { Text(stringResource(R.string.no_plays), Modifier.padding(16.dp)) }
-            items(rows, key = { it.s("id") }) { row ->
-                val id = row.s("id")
+            items(rows, key = { it.id }) { media ->
+                val id = media.id
                 var menu by remember { mutableStateOf(false) }
                 ListItem(
-                    headlineContent = { Text(row.s("title"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(clock(row.optLong("position")) + " / " + clock(row.optLong("duration"))) },
-                    modifier = Modifier.clickable { store.openMedia(row) },
+                    headlineContent = { Text(media.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = { Text(clock(media.position) + " / " + clock(media.duration)) },
+                    modifier = Modifier.clickable { store.openMedia(media.row) },
                     trailingContent = {
                         Box {
                             IconButton({ menu = true }) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more)) }
                             PopMenu(menu, { menu = false }) {
-                                if (row.optInt("hidden") == 1) PopMenuItem({ Text(stringResource(R.string.save_media)) }, {
+                                if (media.hidden) PopMenuItem({ Text(stringResource(R.string.save_media)) }, {
                                     menu = false
                                     store.change("saveMedia", "id" to id)
                                 })

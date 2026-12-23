@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.models.automaticResources
@@ -77,19 +76,17 @@ internal class PlaybackCaptions {
     }
 
     private fun LibraryStore.playbackTask() = openingTask(
-        webLive, webCaptionSource.isNotEmpty(), studio.s("playbackAction"),
-        !studio.optBoolean("watch") && !studio.optBoolean("translationPaused") &&
-            studio.optBoolean("needsTranslation") && autoTranslateCurrent,
+        webLive, webCaptionSource.isNotEmpty(), subtitleVersion.playbackAction,
+        subtitleVersion.pendingTranslation && autoTranslateCurrent,
     )
 
     private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {
         if (taskRunning || selected == null) return
-        val version = studio.list("versions").find { it.s("id") == studio.s("translation") }
-        val style = version?.s("prompt_style")?.ifEmpty { null } ?: preferredStyle
-        if (webLive) previousWebRun = studio.s("run")
+        val style = subtitleVersion.selectedStyle ?: preferredStyle
+        if (webLive) previousWebRun = subtitleVersion.run
         when (playbackTask()) {
             PlaybackAction.Watch -> listen(playbackMs, autoTranslateCurrent, missing,
-                selected?.s("kind") != "online_stream", automatic = !webLive, foreignOnly = true, style = style)
+                selectedMedia?.stream != true, automatic = !webLive, foreignOnly = true, style = style)
             PlaybackAction.Translate -> infer(true, language, style, automatic = true)
             null -> Unit
         }

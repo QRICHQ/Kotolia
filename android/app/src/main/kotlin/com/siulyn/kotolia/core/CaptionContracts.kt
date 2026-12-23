@@ -2,20 +2,19 @@ package com.siulyn.kotolia.core
 
 import org.json.JSONArray
 
-/** Keep the original row for platform media access and unknown optional fields. */
-internal class CaptionMedia(val row: RowData) {
-    val id = row.s("id")
-    val url = row.s("url")
-    val downloaded = row.s("kind") == "downloaded"
-    val browser = row.optBoolean("browserMedia")
-    val linked = row.s("reference").isNotEmpty()
-}
-
-internal class SubtitleVersion(view: RowData) {
+internal class SubtitleVersion(private val view: RowData) {
     val run = view.s("run")
     val translation = view.s("translation")
     val edition = view.s("edition")
     val resumable = view.optBoolean("watch")
+    val watchLanguage = view.s("watchLanguage")
+    val playbackAction = view.s("playbackAction")
+    val translationPaused = view.optBoolean("translationPaused")
+    val pendingTranslation = !resumable && !translationPaused && view.optBoolean("needsTranslation")
+    val recognizedWindows get() = view.list("recognizedWindows")
+    val selectedStyle get() = view.list("versions").firstOrNull { it.s("id") == translation }
+        ?.s("prompt_style")?.ifEmpty { null }
+
     fun resumeRun(fresh: Boolean) = if (resumable && !fresh) run else ""
     fun selection() = arrayOf("run" to run, "translation" to translation)
 }

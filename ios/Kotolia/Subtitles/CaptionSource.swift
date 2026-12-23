@@ -16,7 +16,7 @@ final class CaptionSource {
 
   private static let rangeFormats = ["mp4", "m4v", "mov", "webm", "mkv"]
   private let access: any CaptionInput
-  private let media: CaptionMedia
+  private let media: MediaRecord
   private let local: Bool
   private let capture: WebCapture?
   let position: Int
@@ -31,7 +31,7 @@ final class CaptionSource {
   private var activeWindows = [Int: Record]()
   var changed: Bool { endpoint != access.captionEndpoint }
 
-  init(access: any CaptionInput, media: CaptionMedia, local: Bool, position: Int, capture: WebCapture?) throws {
+  init(access: any CaptionInput, media: MediaRecord, local: Bool, position: Int, capture: WebCapture?) throws {
     self.access = access
     self.media = media
     self.local = local
@@ -41,8 +41,8 @@ final class CaptionSource {
     base = try Self.audioURL(media, local: local, endpoint: endpoint)
   }
 
-  private static func audioURL(_ media: CaptionMedia, local: Bool, endpoint: String) throws -> URL {
-    if local { return media.original?.url ?? Core.root.appending(path: media.row.s("path")) }
+  private static func audioURL(_ media: MediaRecord, local: Bool, endpoint: String) throws -> URL {
+    if local { return media.original?.url ?? Core.root.appending(path: media.path) }
     if endpoint.isEmpty { return try webURL(media.url) }
     let url = try webURL(endpoint)
     return url.deletingLastPathComponent().appendingPathComponent("captions").appendingPathComponent(url.lastPathComponent)
@@ -77,7 +77,7 @@ final class CaptionSource {
     }
     if original != nil {
       return try await Core.call("rangePlan", [
-        "duration": duration, "length": media.row.n("size"), "validator": media.row.s("fingerprint")])
+        "duration": duration, "length": media.linkedSize, "validator": media.fingerprint])
     }
     return try await Self.filePlan(at: base, duration: duration)
   }

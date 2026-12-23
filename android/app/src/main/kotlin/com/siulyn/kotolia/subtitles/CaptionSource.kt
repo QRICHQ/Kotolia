@@ -98,12 +98,12 @@ private suspend fun sendBytes(access: CaptionInput, url: URL, session: String,
 
 /** Audio input and transport state for a single listen operation. */
 internal class CaptionSource(
-    private val access: CaptionInput, private val media: CaptionMedia, private val local: Boolean,
+    private val access: CaptionInput, private val media: MediaRecord, private val local: Boolean,
     val position: Long, private val capture: WebCapture?,
 ) {
     val session = UUID.randomUUID().toString()
     private val manifest = File(access.root, "incoming/$session.m3u8")
-    private val file = if (local) File(access.root, media.row.s("path")) else null
+    private val file = if (local) File(access.root, media.path) else null
     private val segmentKey = SegmentKey()
     private lateinit var base: URL
     private var duration = 0L
@@ -154,8 +154,8 @@ internal class CaptionSource(
             val saved = access.request(AudioCommand.Resume, "id" to media.id, "run" to resumeRun, "duration" to duration)
             if (saved.optBoolean("fromStream")) return saved
         }
-        if (media.linked) return access.request(AudioCommand.Ranges, "length" to media.row.getLong("size"),
-            "duration" to duration, "validator" to media.row.s("fingerprint"))
+        if (media.linked) return access.request(AudioCommand.Ranges, "length" to media.linkedSize,
+            "duration" to duration, "validator" to media.fingerprint)
         return withContext(Dispatchers.IO) {
             access.request(AudioCommand.Ranges, "length" to file.length(), "duration" to duration, "validator" to file.lastModified())
         }

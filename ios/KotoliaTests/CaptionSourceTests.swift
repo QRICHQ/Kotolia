@@ -33,7 +33,7 @@ final class CaptionSourceTests: XCTestCase {
     let file = Core.root.appending(path: relative)
     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: file) }
-    let media = CaptionMedia(row: ["id": "local", "path": relative])
+    let media = MediaRecord(row: ["id": "local", "path": relative])
     let source = try CaptionSource(access: access, media: media, local: true, position: 0, capture: nil)
     defer { source.close() }
     var fingerprints = Set<String>()
@@ -61,7 +61,7 @@ final class CaptionSourceTests: XCTestCase {
 
   func testPreviewMayChangeLocationButNotTimeline() async throws {
     let access = Input()
-    let media = CaptionMedia(row: ["id": "movie", "url": "https://example.org/first.m3u8"])
+    let media = MediaRecord(row: ["id": "movie", "url": "https://example.org/first.m3u8"])
     let source = try CaptionSource(access: access, media: media, local: false, position: 0, capture: nil)
     defer { source.close() }
     let initial = try await source.prepare("")

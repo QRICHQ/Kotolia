@@ -31,7 +31,7 @@ import com.siulyn.kotolia.models.reconcileModels
 import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.playback.PlaybackClock
-import com.siulyn.kotolia.playback.PlaybackSource
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
 import com.siulyn.kotolia.subtitles.CaptionOperation
 import com.siulyn.kotolia.subtitles.CaptionTask
@@ -94,8 +94,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val autoOffer get() = playbackCaptions.offer
     val holdSpeed get() = preferences.holdSpeed
     val playableMedia get() = media + state.list("streams")
-    val playbackHistory get() = playableMedia.filter { it.optLong("playedOrder") > 0 }
-        .sortedByDescending { it.optLong("playedOrder") }
+    val playbackHistory get() = MediaRecord.history(playableMedia)
+    val selectedMedia get() = selected?.let(::MediaRecord)
+    val subtitleVersion get() = subtitles.snapshot.version
     private val playback = PlaybackClock()
     fun recordPlayback(key: String) {
         if (key != id || !playback.recordOnce()) return
@@ -214,8 +215,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun select(source: RowData) {
         pendingPlayback = null
-        val next = PlaybackSource(source)
-        if (next.continuesTimeline(selected?.let(::PlaybackSource), captionActive)) {
+        val next = MediaRecord(source)
+        if (next.continuesTimeline(selectedMedia, captionActive)) {
             // Keep the playback clock and subtitle session alive during the handoff.
             selected = JSONObject(selected.toString()).put("position", playbackMs).apply {
                 remove("webCaptionSource")

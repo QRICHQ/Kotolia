@@ -9,6 +9,7 @@ struct SubtitleSnapshot {
     let digest: Data?
   }
 
+  let version: SubtitleVersion
   let studio: Record
   let timeline: SubtitleTimeline
   let reference: Reference
@@ -21,6 +22,7 @@ struct SubtitleSnapshot {
     var normalized = studio
     if normalized["rows"] != nil { normalized["rows"] = rows }
     self.studio = normalized
+    version = SubtitleVersion(normalized)
     let reusable = !run.isEmpty && previous?.run == run && previous?.timing.count == rows.count
     let timing = reusable ? previous?.timing : nil
     timeline = SubtitleTimeline(rows, reusing: timing)

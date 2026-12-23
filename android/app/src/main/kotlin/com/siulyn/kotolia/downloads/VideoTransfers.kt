@@ -10,7 +10,7 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
-import com.siulyn.kotolia.playback.PlaybackSource
+import com.siulyn.kotolia.core.MediaRecord
 import java.io.File
 import java.net.URL
 import java.util.UUID
@@ -32,7 +32,7 @@ internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     }
 }
 
-internal fun LibraryStore.prepareStream(next: PlaybackSource): JSONObject {
+internal fun LibraryStore.prepareStream(next: MediaRecord): JSONObject {
     val item = next.row
     val source = next.url
     if (streamCache?.source != source || !next.supportsPreview) downloads.discardPreview()

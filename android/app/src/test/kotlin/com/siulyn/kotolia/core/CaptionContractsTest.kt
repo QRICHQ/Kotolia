@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CaptionContractsTest {
+    @Test fun playbackVersionUsesTheSelectedStyleAndOnlyTranslatesPendingText() {
+        val versions = JSONArray(listOf(obj("id" to "a"), obj("id" to "b", "prompt_style" to "custom")))
+        val view = obj("versions" to versions, "translation" to "b", "needsTranslation" to true)
+        assertEquals("custom", SubtitleVersion(view).selectedStyle)
+        assertTrue(SubtitleVersion(view).pendingTranslation)
+        assertFalse(SubtitleVersion(view.put("watch", true)).pendingTranslation)
+        assertFalse(SubtitleVersion(view.put("watch", false).put("translationPaused", true)).pendingTranslation)
+        assertNull(SubtitleVersion(view.put("translation", "a")).selectedStyle)
+    }
+
     @Test fun boundaryValidationAndSparseReplies() {
         assertNull(CaptionWindow.decode(obj("end" to 10)))
         assertNull(CaptionWindow.decode(obj("anchor" to 10, "end" to 10)))

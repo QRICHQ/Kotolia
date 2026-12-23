@@ -2,6 +2,20 @@ import XCTest
 @testable import Kotolia
 
 final class CaptionContractsTests: XCTestCase {
+  func testPlaybackVersionUsesTheSelectedStyleAndOnlyTranslatesPendingText() {
+    let versions: [Record] = [["id": "a"], ["id": "b", "prompt_style": "custom"]]
+    var view: Record = ["versions": versions, "translation": "b", "needsTranslation": true]
+    XCTAssertEqual(SubtitleVersion(view).selectedStyle, "custom")
+    XCTAssertTrue(SubtitleVersion(view).pendingTranslation)
+    view["watch"] = true
+    XCTAssertFalse(SubtitleVersion(view).pendingTranslation)
+    view["watch"] = false
+    view["translationPaused"] = true
+    XCTAssertFalse(SubtitleVersion(view).pendingTranslation)
+    view["translation"] = "a"
+    XCTAssertEqual(SubtitleVersion(view).selectedStyle, "")
+  }
+
   func testBoundaryValidationAndSparseReplies() throws {
     XCTAssertNil(CaptionWindow(["end": 10]))
     XCTAssertNil(CaptionWindow(["anchor": 10, "end": 10]))

@@ -4,7 +4,7 @@ extension LibraryStore {
   func listen(_ position: Int, _ bilingual: Bool, _ missing: [Record], local: Bool = false,
               automatic: Bool = false, foreignOnly: Bool = false, inputLanguage: String? = nil, requestedStyle: String? = nil,
               split: Bool? = nil, cue: CueRequest? = nil, fresh: Bool = false) {
-    guard !taskRunning, let item = selected else { return }
+    guard !taskRunning, let media = selectedMedia else { return }
     let split = split ?? captionSplit(resuming: !fresh)
     if !missing.isEmpty {
       preparePlaybackResources(missing, automatic: automatic) { store in
@@ -17,13 +17,12 @@ extension LibraryStore {
     let operation = CaptionOperation.playback(regenerating: cue != nil, bilingual: bilingual,
                                               local: local, automatic: automatic)
     beginCaptions(operation, follow: true)
-    let media = CaptionMedia(row: item)
-    let version = SubtitleVersion(studio)
-    let capture = media.browser && webLive ? webAudio : nil
+    let version = subtitleVersion
+    let capture = media.browserMedia && webLive ? webAudio : nil
     let key = media.id
     let resumeRun = version.resumeRun(fresh: fresh)
-    let prior = resumeRun.isEmpty ? [] : studio.list("recognizedWindows")
-    let priorLanguage = studio.s("watchLanguage")
+    let prior = resumeRun.isEmpty ? [] : version.recognizedWindows
+    let priorLanguage = version.watchLanguage
     let model = modelID("asr")
     let vad = modelID("vad")
     let edition = fresh ? UUID().uuidString : version.edition

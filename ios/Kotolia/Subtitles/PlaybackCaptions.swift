@@ -53,8 +53,7 @@ final class PlaybackCaptions {
 extension LibraryStore {
   private var playbackTask: PlaybackAction? {
     PlaybackCaptions.openingTask(webLive: webLive, webRequest: !webCaptionSource.isEmpty,
-      action: studio.s("playbackAction"), translate: studio.n("watch") == 0 && studio.n("translationPaused") == 0 &&
-        studio.n("needsTranslation") == 1 && canAutoTranslate)
+      action: subtitleVersion.playbackAction, translate: subtitleVersion.pendingTranslation && canAutoTranslate)
   }
 
   func followPlayback(_ mediaID: String, playing: Bool) {
@@ -87,15 +86,14 @@ extension LibraryStore {
   }
 
   private func startPlaybackTask(originalOnly: Bool = false) {
-    guard !taskRunning, let item = selected else { return }
+    guard !taskRunning, let item = selectedMedia else { return }
     let prefs = UserDefaults.standard
-    let version = studio.list("versions").first { $0.identifier == studio.s("translation") }
-    let style = version?.s("prompt_style") ?? prefs.string(forKey: "style") ?? "natural"
-    if webLive { previousWebRun = studio.s("run") }
+    let style = subtitleVersion.selectedStyle ?? prefs.string(forKey: "style") ?? "natural"
+    if webLive { previousWebRun = subtitleVersion.run }
     switch playbackTask {
     case .watch:
       listen(playbackMs, canAutoTranslate && !originalOnly, [],
-             local: item.s("kind") != "online_stream", automatic: !webLive, foreignOnly: true, requestedStyle: style)
+             local: !item.stream, automatic: !webLive, foreignOnly: true, requestedStyle: style)
     case .translate:
       infer(true, prefs.string(forKey: "language") ?? "auto", style, automatic: true)
     case nil: break
