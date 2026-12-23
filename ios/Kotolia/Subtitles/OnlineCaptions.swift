@@ -19,53 +19,34 @@ extension LibraryStore {
     let automatic = start.automatic
     let cue = start.cue
     beginCaptions(start.operation, follow: true)
-    let version = subtitleVersion
     let capture = media.browserMedia && webLive ? webAudio : nil
     let key = media.id
-    let resumeRun = version.resumeRun(fresh: options.fresh)
-    let prior = resumeRun.isEmpty ? [] : version.recognizedWindows
-    let priorLanguage = version.watchLanguage
-    let model = modelID("asr")
-    let vad = modelID("vad")
-    let edition = options.fresh ? UUID().uuidString : version.edition
-    let detectOverlap = playbackOverlapMode(split) == 2
-    let cloud = start.bilingual && cloudEnabled
-    let useLocalMT = start.bilingual && !cloud
-    let llm = modelID("translation")
-    let prompt = translationPrompt
-    let backend = TranslationBackend.current
-    perform(.watch, AppLanguage.text("Preparing subtitles…"), translating: useLocalMT) { [self] in
+    let job = CaptionJob(start: start, options: options, version: subtitleVersion, cloudEnabled: cloudEnabled,
+                         overlap: playbackOverlapMode(split) == 2, model: modelID("asr"), vad: modelID("vad"),
+                         llm: modelID("translation"), backend: TranslationBackend.current.rawValue, prompt: translationPrompt)
+    perform(.watch, AppLanguage.text("Preparing subtitles…"), translating: job.localTranslation) { [self] in
       guard key == id else { return }
       while !local && selectedMedia?.isWaitingForCache == true {
         try await Task.sleep(for: .milliseconds(60))
       }
       let source = try CaptionSource(access: self, media: media, local: local, position: start.position, capture: capture)
       defer { source.close() }
-      let prepared = try await source.prepare(resumeRun)
+      let prepared = try await source.prepare(job.resumeRun)
       try Task.checkCancellation()
       guard id == key, !automatic || prepared.supportsAutomatic else { return }
       captionTask.input = .listening
       taskLabel = local ? AppLanguage.text("Generating bilingual subtitles…") : AppLanguage.text("Transcribing online audio…")
       let plan = prepared.plan
-      let recognized = plan.recognized(prior)
+      let recognized = plan.recognized(job.prior)
       captionProgress = CaptionProgress(
         phase: "recognize", coverage: plan.windows.isEmpty ? nil : plan.coverage(recognized),
-        streaming: true, before: prior.isEmpty && cue == nil ? subtitleVersion.run : "")
-      let language = options.language ?? (priorLanguage.isEmpty
-        ? preferences.language : priorLanguage)
+        streaming: true, before: job.prior.isEmpty && cue == nil ? subtitleVersion.run : "")
       let style = options.style ?? preferences.style
-      if cloud && cloudEnabled && cue == nil {
+      if job.cloud && cloudEnabled && cue == nil {
         cloudSession = CloudSession(store: self, style: style, watch: true, automatic: automatic || options.language != nil)
       }
-      let request = CaptionRequest(
-        mediaID: key, local: local, format: prepared.format, model: model, vad: vad, edition: edition,
-        overlap: detectOverlap, pipeline: cue == nil && !plan.windows.isEmpty && supportsCaptionPipeline,
-        automatic: automatic, foreignOnly: start.foreignOnly, language: language,
-        target: translationTarget, style: style, localTranslation: useLocalMT,
-        llm: llm, backend: backend.rawValue, prompt: prompt, context: translationContext,
-        fingerprint: prepared.fingerprint, windowCount: plan.windows.count,
-        fromStream: prepared.first?.n("fromStream") == 1, rangeLength: plan.length,
-        regenerate: cue?.selection)
+      let request = job.request(key, prepared, defaultLanguage: preferences.language, style: style,
+                                target: translationTarget, context: translationContext, pipeline: supportsCaptionPipeline)
       let worker = CaptionWorker(runtime: self, source: source, prepared: prepared, request: request)
       if let cue {
         guard !prepared.live, let window = cue.window(in: plan.windows.map(\.row)) else {
@@ -73,7 +54,7 @@ extension LibraryStore {
         }
         captionProgress.coverage = nil
         let result = try await worker.process(window)
-        if cloud { try await translateRegenerated(key, style, result.row) }
+        if job.cloud { try await translateRegenerated(key, style, result.row) }
         return
       }
       if plan.windows.isEmpty {
