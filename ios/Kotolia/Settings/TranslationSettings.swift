@@ -212,7 +212,7 @@ private struct VoiceprintStorage: View {
   }
 
   private func updateUsage() async {
-    let usage = try? await Core.call("voiceprintUsage")
+    let usage = try? await Core.call(.voiceprintUsage)
     guard !Task.isCancelled else { return }
     vectorBytes = usage?.n("vectorBytes")
     allocatedBytes = usage?.n("allocatedBytes")
@@ -265,7 +265,7 @@ private struct VoiceprintStorage: View {
       Button("Clear", role: .destructive) {
         guard !store.hasActiveTask else { return }
         store.launch {
-          _ = try await Core.call("clearVoiceprints")
+          _ = try await Core.call(.clearVoiceprints)
           await updateUsage()
           store.note = AppLanguage.text("Saved voices cleared")
         }

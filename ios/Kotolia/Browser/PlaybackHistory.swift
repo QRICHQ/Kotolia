@@ -9,7 +9,7 @@ struct PlaybackHistory: View {
     PageList {
       Picker("Keep playback history", selection: Binding(
         get: { store.state.historyDays },
-        set: { store.change("historyPolicy", ["days": $0]) }
+        set: { store.change(.keepPlayback(days: $0)) }
       )) {
         Text("Until cleared").tag(0)
         Text("7 days").tag(7)
@@ -27,10 +27,10 @@ struct PlaybackHistory: View {
           }.buttonStyle(.plain)
           Menu {
             if media.hidden {
-              Button("Add to library") { store.change("saveMedia", ["id": media.id]) }
+              Button("Add to library") { store.change(.saveMedia(media.id)) }
             }
             Button("Remove from history", role: .destructive) {
-              store.change("forgetPlayback", ["id": media.id])
+              store.change(.forgetPlayback(media.id))
             }
           } label: { Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(width: 44, height: 44) }
         }
@@ -43,7 +43,7 @@ struct PlaybackHistory: View {
       Button { confirm = true } label: { Label("Clear history", systemImage: "trash") }
         .disabled(rows.isEmpty)
         .alert("Clear playback history?", isPresented: $confirm) {
-          Button("Clear", role: .destructive) { store.change("clearPlayback") }
+          Button("Clear", role: .destructive) { store.change(.clearPlayback) }
           Button("Cancel", role: .cancel) {}
         } message: { Text("Videos, progress and subtitles will be kept.") }
     }

@@ -115,7 +115,7 @@ extension LibraryStore {
       if setup.selection != .keepCurrent, setup.resources.models.contains(where: {
         $0.category == "translation" && $0.identifier != self.modelID("translation")
       }) {
-        _ = try await Core.call("releaseTranslation")
+        _ = try await Core.call(.releaseTranslation)
       }
       try Task.checkCancellation()
       setup.commit(to: SubtitlePreferences())

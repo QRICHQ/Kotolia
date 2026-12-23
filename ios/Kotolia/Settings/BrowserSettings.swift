@@ -14,7 +14,7 @@ struct BrowserSettings: View {
         .disabled(store.state.history.isEmpty)
     }.navigationTitle("Browser").navigationBarTitleDisplayMode(.inline)
       .alert("Clear browsing history?", isPresented: $confirming) {
-        Button("Clear", role: .destructive) { store.change("clearHistory") }
+        Button("Clear", role: .destructive) { store.change(.clearVisits) }
         Button("Cancel", role: .cancel) {}
       }
   }

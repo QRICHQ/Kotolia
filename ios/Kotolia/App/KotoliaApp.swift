@@ -68,7 +68,7 @@ struct KotoliaApp: App {
       .environment(\.locale, appLanguage.locale)
       .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
         Diagnostics.event("app.memory_pressure")
-        store.launch { _ = try await Core.call("releaseTranslation") }
+        store.launch { _ = try await Core.call(.releaseTranslation) }
       }
       // The lights go down with the film, once the page behind it is out of sight. Dialogs and menus then belong to the room.
       .preferredColorScheme(watching ? .dark : theme == "dark" ? .dark : theme == "light" ? .light : nil)
@@ -77,8 +77,9 @@ struct KotoliaApp: App {
         .onAppear {
           if ProcessInfo.processInfo.arguments.contains("-fixture-stream") {
             store.launch {
-              try await store.add(
-                ["url": "http://127.0.0.1:18764/test.m3u8", "title": "Test HLS"], play: true)
+              let id = try await Core.call(.addLink(url: "http://127.0.0.1:18764/test.m3u8", title: "Test HLS")).identifier
+              try await store.reload()
+              if let item = store.media.first(where: { $0.identifier == id }) { store.select(item) }
               store.listen(CaptionStart(position: 0, bilingual: true, includeAllLanguages: true))
             }
           } else if ProcessInfo.processInfo.arguments.contains("-fixture-inbox") {

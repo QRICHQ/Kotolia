@@ -142,8 +142,8 @@ extension LibraryStore {
         session.beginFinalization()
         let dest = Core.root.appending(path: path)
         try manager.moveItem(at: session.file, to: dest)
-        let saved = try await Core.call("add", ["path":path, "url":source.absoluteString, "title":title, "preview":true,
-                                        "streamId":session.mediaID])
+        let saved = try await Core.call(.addDownload(
+          url: source.absoluteString, title: title, path: path, streamID: session.mediaID))
         try await status("completed")
         Diagnostics.event("download.completed")
         if hls && manager.fileExists(atPath: dest.path) { session.mergedVideo = dest }

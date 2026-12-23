@@ -72,7 +72,7 @@ struct ModelCatalogView: View {
     ) { model in
       Button("Delete", role: .destructive) {
         if SubtitlePreferences.splitsOverlap([model]) { SubtitlePreferences().setSplitOverlap(false) }
-        store.change("removeModel", ["id": model.identifier])
+        store.change(.removeModel(model.identifier))
       }
       Button("Cancel", role: .cancel) {}
     } message: { model in

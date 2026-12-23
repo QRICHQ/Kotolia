@@ -41,11 +41,11 @@ final class SessionTests: XCTestCase {
   }
 
   func testManualTrackSelectionPreservesZeroAndLargeGenerations() {
-    let automatic = SourceTracks.trackSelection(nil)
+    let automatic = TrackSelection(generation: nil).args
     XCTAssertEqual(automatic["manualTrack"] as? Bool, false)
     XCTAssertNil(automatic["selectionGeneration"])
     for generation in [0, 4_294_967_297] {
-      let request = SourceTracks.trackSelection(generation)
+      let request = TrackSelection(generation: generation).args
       XCTAssertEqual(request["manualTrack"] as? Bool, true)
       XCTAssertEqual(request["selectionGeneration"] as? Int, generation)
     }

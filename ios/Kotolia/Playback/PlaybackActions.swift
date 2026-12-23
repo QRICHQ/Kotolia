@@ -11,7 +11,7 @@ struct PlaybackActions: View {
     let label = media.row.isEpisode
       ? (favorite ? AppLanguage.text("Remove series from favorites") : AppLanguage.text("Add series to favorites"))
       : (favorite ? AppLanguage.text("Remove from favorites") : AppLanguage.text("Add to favorites"))
-    Button { store.change("favorite", ["id": media.id]) } label: {
+    Button { store.change(.toggleFavorite(media.id)) } label: {
       Label(label, systemImage: favorite ? "star.fill" : "star").labelStyle(.iconOnly)
         .frame(minWidth: 38, minHeight: 44).contentShape(Rectangle())
     }

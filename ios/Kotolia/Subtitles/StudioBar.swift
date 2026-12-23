@@ -72,12 +72,10 @@ struct StudioBar: View {
   }
 
   func export(_ format: String) {
-    let args: Record = [
-      "id": media.id, "format": format, "mode": mode, "run": store.subtitleVersion.run,
-      "translation": store.subtitleVersion.translation,
-    ]
+    let version = store.subtitleVersion
+    let command = CoreCommand.export(media.id, format: format, mode: mode, run: version.run, translation: version.translation)
     store.launch {
-      let text = try await Core.call("export", args).s("content")
+      let text = try await Core.call(command).s("content")
       let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       let url = dir.appending(path: "Kotolia." + format)
@@ -193,7 +191,7 @@ struct StudioBar: View {
   private var menu: some View {
     Menu {
       if online && !store.media.contains(where: { $0.identifier == media.id }) {
-        Button("Add to library") { store.change("saveMedia", ["id": media.id]) }
+        Button("Add to library") { store.change(.saveMedia(media.id)) }
       }
       if !empty { SubtitleModePicker(mode: $mode) }
       if online, let url = try? PlaybackDownload.mediaURL(media.url) {

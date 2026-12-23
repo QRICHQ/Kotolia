@@ -37,11 +37,11 @@ enum BookmarkDestination: Identifiable {
   @MainActor func apply(_ folder: String, in store: LibraryStore) {
     switch self {
     case let .save(entry):
-      store.change("saveBookmark", ["url": entry.urlKey, "title": entry.s("title"), "folder": folder])
+      store.change(.saveBookmark(url: entry.urlKey, title: entry.s("title"), folder: folder))
     case let .moveBookmark(entry):
-      store.change("moveBookmark", ["id": entry.identifier, "folder": folder])
+      store.change(.moveBookmark(entry.identifier, folder: folder))
     case let .moveFolder(entry):
-      store.change("moveBookmarkFolder", ["id": entry.identifier, "parent": folder])
+      store.change(.moveBookmarkFolder(entry.identifier, parent: folder))
     }
   }
 }

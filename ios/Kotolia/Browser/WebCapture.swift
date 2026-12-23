@@ -122,7 +122,7 @@ final class WebCapture {
     guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw failure }
     if recording, try await asset.loadTracks(withMediaType: .audio).isEmpty { throw failure }
     try Task.checkCancellation()
-    _ = try await Core.call("add", ["title": title,"path": path])
+    _ = try await Core.call(.addFile(title: title, path: path))
     output = nil
     try await store.reload()
     store.note = AppLanguage.text("Saved to library")
@@ -152,9 +152,9 @@ extension BrowserPage {
     store.launch { [self] in
       let text = try await load?()
       guard store.browser === self, info.s("webSource") == source, store.selectedMedia == nil else { return }
-      let id = try await Core.call("add", ["title":title,"url":address.absoluteString,"playOnly":true]).identifier
+      let id = try await Core.call(.addPlayable(url: address.absoluteString, title: title)).identifier
       if let text {
-        let result = try await Core.call("reuseText", ["id":id,"manualTrack":true,"segments":[["content":text]]])
+        let result = try await Core.call(.useText(id, segments: [["content": text]], selection: .manual(generation: nil)))
         guard result.n("saved") == 1 else { throw Problem(AppLanguage.text("This subtitle track is unavailable.")) }
       }
       try await store.reload()

@@ -130,7 +130,7 @@ extension LibraryStore {
   func openRemote(_ item: Record, poster: UIImage? = nil, download: Bool = false) {
     launch {
       let source = item.s("Source")
-      let id = try await Core.call("add", ["url": source, "title": item.fileTitle?.name ?? item.s("Title")]).identifier
+      let id = try await Core.call(.addLink(url: source, title: item.fileTitle?.name ?? item.s("Title"))).identifier
       try await self.reload()
       if download, let url = try? PlaybackDownload.mediaURL(source) {
         self.downloadVideo(url, title: item.s("Title"), streamID: id)

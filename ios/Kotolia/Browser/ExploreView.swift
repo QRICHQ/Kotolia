@@ -215,7 +215,7 @@ struct ExploreCollection: View {
       if !recent.isEmpty {
         Button { confirm = true } label: { Label("Clear history", systemImage: "trash") }
           .confirmationDialog("clear_browsing_history", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Clear", role: .destructive) { store.change("clearHistory") }
+            Button("Clear", role: .destructive) { store.change(.clearVisits) }
           }
       }
     case .bookmarks, .folder:
@@ -258,14 +258,13 @@ struct ExploreCollection: View {
            presenting: editingFolder) { id in
       TextField("Folder name", text: $name)
       Button("Save") {
-        var args: Record = ["id": id, "title": name.trimmingCharacters(in: .whitespacesAndNewlines)]
-        if id.isEmpty { args["parent"] = folder }
-        store.change("bookmarkFolder", args)
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.change(id.isEmpty ? .createBookmarkFolder(title: title, parent: folder) : .renameBookmarkFolder(id, title: title))
       }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 40)
       Button("Cancel", role: .cancel) {}
     }
     .alert("Delete folder?", isPresented: $deleting) {
-      Button("Delete", role: .destructive) { store.change("removeBookmarkFolder", ["id": folder]) }
+      Button("Delete", role: .destructive) { store.change(.removeBookmarkFolder(folder)) }
       Button("Cancel", role: .cancel) {}
     } message: { Text("Bookmarks and subfolders will move up one level.") }
   }
@@ -301,7 +300,7 @@ struct ExploreCollection: View {
             if !folders.isEmpty {
               Button("Move to folder") { destination = .moveBookmark(saved) }
             }
-            Button(AppLanguage.text("Remove bookmark"), role: .destructive) { store.change("removeBookmark", ["id":saved.identifier]) }
+            Button(AppLanguage.text("Remove bookmark"), role: .destructive) { store.change(.removeBookmark(saved.identifier)) }
           } label: {
             Label("Manage bookmark", systemImage: row.identifier.isEmpty ? "bookmark.fill" : "ellipsis")
               .labelStyle(.iconOnly).frame(width: 44, height: 44)

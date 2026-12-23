@@ -52,7 +52,7 @@ final class LibraryStore: ObservableObject {
   private var playback = PlaybackClock()
   func recordPlayback(_ key: String) {
     guard key == id, playback.recordOnce() else { return }
-    change("played", ["id": key])
+    change(.played(key))
   }
   var generating: Bool { captionTask.generating }
 
@@ -138,7 +138,7 @@ final class LibraryStore: ObservableObject {
         if let pending = self.packDownload, self.setup(pending.id) == nil {
           self.discardPausedSetup()
         }
-        _ = try await Core.call("migrate")
+        _ = try await Core.call(.migrate)
         #if DEBUG && targetEnvironment(simulator)
           try await ViewingFixture.installIfRequested()
         #endif
@@ -147,7 +147,7 @@ final class LibraryStore: ObservableObject {
     } catch { note = failureMessage(error) }
   }
   func reload() async throws {
-    state = LibrarySnapshot(try await Core.call("state", ["preferCN": Locale.current.region?.identifier == "CN"]))
+    state = LibrarySnapshot(try await Core.call(.state(preferCN: Locale.current.region?.identifier == "CN")))
     await reconcileSeriesArtwork()
   }
   func launch(_ work: @escaping () async throws -> Void) {
@@ -155,9 +155,9 @@ final class LibraryStore: ObservableObject {
       do { try await work() } catch { note = failureMessage(error) }
     }
   }
-  func change(_ op: String, _ args: Record = [:]) {
+  func change(_ command: CoreCommand) {
     launch {
-      _ = try await Core.call(op, args)
+      _ = try await Core.call(command)
       try await self.reload()
     }
   }

@@ -126,12 +126,10 @@ struct PlaybackView: View {
   }
   func save() {
     guard duration > 0 else { return }
-    let args: Record = [
-      "id": media.id, "position": time >= duration - 500 ? 0 : time, "duration": duration,
-    ]
+    let command = CoreCommand.position(media.id, at: time >= duration - 500 ? 0 : time, duration: duration)
     lastSave = time
     store.launch {
-      _ = try await Core.call("position", args)
+      _ = try await Core.call(command)
       if store.id != media.id { try await store.reload() }
     }
   }

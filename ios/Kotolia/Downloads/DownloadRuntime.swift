@@ -30,7 +30,7 @@ extension LibraryStore: DownloadRuntime {
       return
     }
     if session.mediaID.isEmpty {
-      session.mediaID = try await Core.call("add", ["url": session.source.absoluteString, "title": session.title, "playOnly": true]).identifier
+      session.mediaID = try await Core.call(.addPlayable(url: session.source.absoluteString, title: session.title)).identifier
     }
     try await reload()
     guard pendingPlayback == session.token, transfers.contains(where: { $0 === session }) else { return }

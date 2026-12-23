@@ -27,7 +27,7 @@ enum SourceTracks {
   @MainActor
   static func discover(_ item: MediaRecord, target: String, transfer: PlaybackDownload? = nil) async throws -> [SubtitleTrack] {
     if !item.stream {
-      return try await Core.call("embeddedTracks", ["id":item.id,"target":target],
+      return try await Core.call(.embeddedTracks(item.id, target: target),
                                  original: item.original).list("tracks").map(SubtitleTrack.init)
     }
     let base = try webURL(item.url)
@@ -44,20 +44,14 @@ enum SourceTracks {
       } else { master = try? await reader.read(base) }
     }
     if let master, master.contains("TYPE=SUBTITLES"),
-       let plan = try? await Core.call("captionPlan", ["content":master,"target":target]) {
+       let plan = try? await Core.call(.playlistTracks(master, target: target)) {
       for var t in plan.list("tracks") {
         guard let url = try? webURL(t.s("url"), relativeTo:base) else { continue }
         t["url"] = url.absoluteString
         tracks.append(t)
       }
     }
-    return try await Core.call("captionPlan", ["tracks":tracks, "target":target]).list("tracks").map(SubtitleTrack.init)
-  }
-
-  /// A manual selection on a new video can have generation zero.
-  static func trackSelection(_ generation: Int?) -> Record {
-    guard let generation else { return ["manualTrack": false] }
-    return ["manualTrack": true, "selectionGeneration": generation]
+    return try await Core.call(.rankTracks(tracks, target: target)).list("tracks").map(SubtitleTrack.init)
   }
 
   private static func checkSelection(_ current: () -> Bool) throws {
@@ -69,18 +63,15 @@ enum SourceTracks {
   static func load(_ item: MediaRecord, track: SubtitleTrack, generation: Int? = nil,
                    current: () -> Bool) async throws -> Record {
     try checkSelection(current)
-    var request = trackSelection(generation)
-    request["id"] = item.id
+    let selection = TrackSelection(generation: generation)
     if let index = track.index {
-      request["index"] = index
-      return try await Core.call("embeddedTracks", request, original: item.original)
+      return try await Core.call(.useEmbeddedTrack(item.id, index: index, selection: selection), original: item.original)
     }
     let url = try webURL(track.url)
     var reader = CaptionReader()
-    request["segments"] = try await textSegments(url, current: current) { try await reader.read($0) }
+    let segments = try await textSegments(url, current: current) { try await reader.read($0) }
     try checkSelection(current)
-    request["language"] = track.language
-    return try await Core.call("reuseText", request)
+    return try await Core.call(.useText(item.id, segments: segments, language: track.language, selection: selection))
   }
 
   @MainActor
@@ -90,7 +81,7 @@ enum SourceTracks {
     try checkSelection(current)
     var segments = [Record]()
     if text.hasPrefix("#EXTM3U") {
-      let plan = try await Core.call("captionPlan", ["content":text])
+      let plan = try await Core.call(.playlistParts(text))
       let deadline = Date().addingTimeInterval(18)
       for part in plan.list("parts") {
         try checkSelection(current)

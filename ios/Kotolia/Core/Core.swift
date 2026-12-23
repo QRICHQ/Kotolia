@@ -43,6 +43,10 @@ enum Core {
     return try decode(data, op: op)
   }
 
+  static func call(_ command: CoreCommand, original: OriginalVideo? = nil) async throws -> Record {
+    try await call(command.op, command.args, original: original)
+  }
+
   /// The timeline poll dominates large subtitle responses. Compare a short,
   /// process-local digest before constructing thousands of Swift dictionaries.
   static func changedStudio(_ id: String, since digest: Data?) async throws -> (Record, Data)? {

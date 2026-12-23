@@ -75,7 +75,7 @@ struct BrowserToolbar: View {
         }
         Button { page.web.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
         if let saved {
-          Button { store.change("removeBookmark", ["id": saved.identifier]) } label: {
+          Button { store.change(.removeBookmark(saved.identifier)) } label: {
             Label("Remove bookmark", systemImage: "bookmark.fill")
           }
         } else {
@@ -119,9 +119,9 @@ struct BrowserToolbar: View {
 
   private func bookmark() {
     let title = page.web.title ?? page.current.host ?? AppLanguage.text("Web page")
-    let entry: Record = ["url": page.current.absoluteString, "title": title]
-    if store.state.bookmarkFolders.isEmpty { store.change("saveBookmark", entry) }
-    else { destination = .save(entry) }
+    let url = page.current.absoluteString
+    if store.state.bookmarkFolders.isEmpty { store.change(.saveBookmark(url: url, title: title)) }
+    else { destination = .save(["url": url, "title": title]) }
   }
 
   private func icon(_ label: LocalizedStringKey, _ image: String, action: @escaping () -> Void) -> some View {

@@ -171,7 +171,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     current = link
     store?.updateTab(self)
     Task { await SiteIcons.capture(webView, link) }
-    store?.change("visit", ["url": link.absoluteString, "title": web.title ?? link.host ?? AppLanguage.text("Web page")])
+    store?.change(.visit(url: link.absoluteString, title: web.title ?? link.host ?? AppLanguage.text("Web page")))
   }
   func webView(
     _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
@@ -316,8 +316,8 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     if !play && activeVideo == video {
       let page = current.absoluteString, videoKey = info.s("videoKey")
       store.launch {
-        let id = try await Core.call("add", ["title": title, "url": video.absoluteString,
-          "playOnly": true, "page": page, "videoKey": videoKey]).identifier
+        let id = try await Core.call(.addPlayable(
+          url: video.absoluteString, title: title, page: page, videoKey: videoKey)).identifier
         if store.media.contains(where: { $0.identifier == id && $0.s("kind") == "downloaded" }) {
           store.note = AppLanguage.text("Video already downloaded")
         } else { store.downloadVideo(video, title: title, position: at, streamID: id) }

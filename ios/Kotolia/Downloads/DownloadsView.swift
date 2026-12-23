@@ -82,7 +82,7 @@ struct DownloadsView: View {
     .seriesPicker(video: $adding)
     .alert("Remove video and subtitles?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
            presenting: removing) { film in
-      Button("Remove", role: .destructive) { store.change("delete", ["id": film.identifier]) }
+      Button("Remove", role: .destructive) { store.change(.deleteMedia(film.identifier)) }
       Button("Cancel", role: .cancel) {}
     } message: { Text(String(format: AppLanguage.text("The copy of %@ in Kotolia will be deleted."), $0.s("title"))) }
   }
@@ -175,7 +175,7 @@ private struct DownloadRow: View {
           Button("Remove", role: .destructive) {
             guard !store.transfers.contains(where: { $0.key == task.id }) else { return }
             store.cleanDownload(task.id)
-            store.change("task", ["id":task.id, "url":task.url, "status":"canceled"])
+            store.change(.cancelDownload(task.id, url: task.url))
           }
           Button("Cancel", role: .cancel) {}
         } message: { Text("This clears the cached data.") }

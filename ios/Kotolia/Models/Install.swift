@@ -31,7 +31,7 @@ extension LibraryStore {
     try Task.checkCancellation()
     if packOffset != nil { modelManager.verifying(true) }
     taskLabel = AppLanguage.text("Verifying model…")
-    do { _ = try await Core.call("install", ["id": model.identifier]) } catch {
+    do { _ = try await Core.call(.installModel(model.identifier)) } catch {
       if let failure = error as? CoreFailure, failure.code == "model_verification_failed" {
         for item in artifacts {
           try? manager.removeItem(at: Core.root.appending(path: "incoming/" + item.id))

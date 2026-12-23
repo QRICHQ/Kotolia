@@ -32,8 +32,8 @@ struct WebCaptions: View {
     let address = page.current
     let title = page.web.title ?? address.host ?? AppLanguage.text("Web video")
     store.launch {
-      let key = try await Core.call("add", ["title":title, "url":url.absoluteString, "playOnly":true,
-          "page":address.absoluteString, "videoKey":page.info.s("videoKey")]).identifier
+      let key = try await Core.call(.addPlayable(
+          url: url.absoluteString, title: title, page: address.absoluteString, videoKey: page.info.s("videoKey"))).identifier
       try await store.reload()
       guard store.browser === page, page.current == address, page.activeVideo == url,
             store.selectedMedia == nil, page.info.n("inlineControls") == 1,
