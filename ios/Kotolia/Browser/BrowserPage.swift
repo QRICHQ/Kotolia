@@ -8,25 +8,13 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   @Published var videos = [URL]()
   @Published var failed = false
   @Published var info: Record = [:]
-  let web: WKWebView = {
-    let config = WKWebViewConfiguration()
-    config.allowsInlineMediaPlayback = true
-    if let script = BrowserPage.fastHLS {
-      config.userContentController.addUserScript(
-        WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    }
-    return WKWebView(frame: .zero, configuration: config)
-  }()
-  private static let fastHLS: String? = {
-    func script(_ name: String) -> String? {
-      Bundle.main.url(forResource: name, withExtension: "js")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-    }
-    guard let engine = script("hls.min"), let setup = script("fast-hls") else { return nil }
-    // Lazy CommonJS module. Leave the site's own Hls constructor untouched.
-    return setup + "(() => {const module={exports:{}}, exports=module.exports;\n" +
-      engine + "\nreturn module.exports;})"
-  }()
+  private let session = BrowserSession()
+  var web: WKWebView { session.web }
+  private var suspended: Bool { session.suspended }
+  var restoredHistory: Any? {
+    get { session.restoredHistory }
+    set { session.restoredHistory = newValue }
+  }
   private let scanner = Bundle.main.url(forResource: "media", withExtension: "js")
     .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
   private let inlinePlayer = Bundle.main.url(forResource: "inline", withExtension: "js")
@@ -54,8 +42,6 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
   var scanDelay: Duration { info.n("expanded") == 1 || earlyScans > 0 ? .milliseconds(350) : .milliseconds(1200) }
   private var protected = false
-  private var suspended = false
-  var restoredHistory: Any?
 
   init(initial: URL) {
     current = initial
@@ -74,71 +60,21 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     web.load(URLRequest(url: url))
   }
 
-  private var adRules: WKContentRuleList?
-
-  func updateAdRules() async {
-    let controller = web.configuration.userContentController
-    guard UserDefaults.standard.bool(forKey: "blockAds") else {
-      if let adRules { controller.remove(adRules) }
-      adRules = nil
-      return
-    }
-    guard adRules == nil, let file = Bundle.main.url(forResource: "ad-hosts", withExtension: "txt"),
-          let hosts = try? String(contentsOf: file, encoding: .utf8) else { return }
-    let rules = hosts.split(separator: "\n").flatMap { host in
-      ["^https?://", "^https?://[a-z0-9.-]+[.]"].map { prefix -> Record in
-        let pattern = prefix + host.replacingOccurrences(of: ".", with: "[.]") + "/"
-        return ["trigger": ["url-filter": pattern, "resource-type": ["script", "image", "media", "raw", "style-sheet"]] as Record,
-                "action": ["type": "block"]]
-      }
-    }
-    guard let data = try? JSONSerialization.data(withJSONObject: rules),
-          let compiled = try? await WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "KotoliaAdHosts", encodedContentRuleList: String(decoding: data, as: UTF8.self)),
-          UserDefaults.standard.bool(forKey: "blockAds"), adRules == nil else { return }
-    controller.add(compiled)
-    adRules = compiled
-  }
+  func updateAdRules() async { await session.updateAdRules() }
 
   func start(_ store: LibraryStore) {
-    if suspended {
-      web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
-      suspended = false
-    }
+    session.resume()
     guard self.store == nil else { Task { await updateAdRules() }; return }
     self.store = store
-    web.isFindInteractionEnabled = true
-    web.navigationDelegate = self
-    web.uiDelegate = self
-    web.scrollView.delegate = self
-    web.allowsBackForwardNavigationGestures = true
     let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(exitFirstPage))
     edge.edges = .left
     edge.delegate = self
-    web.addGestureRecognizer(edge)
-    Task {
-      await updateAdRules()
-      let loader = await Task.detached { UserScript.loader() }.value
-      guard self.store != nil else { return }
-      if let loader {
-        web.configuration.userContentController.addUserScript(
-          WKUserScript(source: loader, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-      }
-      if let restoredHistory {
-        web.interactionState = restoredHistory
-        self.restoredHistory = nil
-        if let item = web.backForwardList.currentItem { web.go(to: item); return }
-      }
-      web.load(URLRequest(url: current))
+    session.attach(delegate: self, edge: edge) {
+      self.store == nil ? nil : self.current
     }
   }
 
-  func suspendForPlayer() {
-    guard !suspended else { return }
-    suspended = true
-    web.pauseAllMediaPlayback(completionHandler: nil)
-    web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
-  }
+  func suspendForPlayer() { session.suspendForPlayer() }
 
   func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
     guard let edge = gesture as? UIScreenEdgePanGestureRecognizer,
@@ -173,11 +109,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   func releaseWebView() {
     captureTask?.cancel()
     generation += 1
-    web.uiDelegate = nil
-    web.navigationDelegate = nil
-    web.scrollView.delegate = nil
-    web.stopLoading()
-    web.pauseAllMediaPlayback(completionHandler: nil)
+    session.releaseWebView()
     store = nil
   }
   func webView(_ webView: WKWebView, contextMenuConfigurationFor element: WKContextMenuElementInfo,
