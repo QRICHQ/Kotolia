@@ -79,7 +79,7 @@ private fun Playback(store: LibraryStore, media: MediaRecord, options: PlayerOpt
     val liveRow = if (store.webLive && store.previousWebRun != null &&
         store.previousWebRun != snapshot.version.run) timeline.rows.lastOrNull() else null
     var recent by remember { mutableStateOf(false) }
-    LaunchedEffect(liveRow?.optLong("start"), liveRow?.s("translation")) {
+    LaunchedEffect(liveRow?.startMs, liveRow?.translation) {
         recent = liveRow != null
         kotlinx.coroutines.delay(5500)
         recent = false

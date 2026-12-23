@@ -27,7 +27,7 @@ struct SubtitleCursor: Equatable {
   }
 
   /// Filtering can remove the cue that anchors a scrolled lazy stack.
-  mutating func reconcileSearch(_ matches: [Record]) -> Int? {
+  mutating func reconcileSearch(_ matches: [SubtitleCue]) -> Int? {
     guard searching, !query.isEmpty else { return nil }
     if let position, matches.contains(where: { $0.cueID == position }) { return nil }
     position = matches.first?.cueID
@@ -42,7 +42,7 @@ struct SubtitleList: View {
   let mode: String
   @Binding var cursor: SubtitleCursor
   let play: (Int) -> Void
-  let edit: (Record) -> Void
+  let edit: (SubtitleCue) -> Void
   @EnvironmentObject private var store: LibraryStore
   @AppStorage("follow") private var follow = true
   @AppStorage("style") private var style = "natural"
@@ -139,7 +139,7 @@ struct SubtitleList: View {
       } else if instructions.utf8.count > 1024 {
         Text(String(format: AppLanguage.text("%@ / 1024 bytes"), String(instructions.utf8.count)))
       } else {
-        Text(item.row.s("text"))
+        Text(item.row.text)
       }
     }
     .alert("Clear this translation?", isPresented: Binding(
@@ -149,7 +149,7 @@ struct SubtitleList: View {
         store.applySubtitle(.clearCue(item.row.cueID))
       }.disabled(store.hasActiveTask)
       Button("Cancel", role: .cancel) {}
-    } message: { item in Text(item.row.s("translation")) }
+    } message: { item in Text(item.row.translation) }
   }
 
   /// A little below the top, so the lines already heard stay in sight for a moment.
@@ -184,7 +184,7 @@ struct SubtitleList: View {
   private func locate(_ reader: ScrollViewProxy) -> some View {
     Button {
       typing = false
-      let quiet = selection.active.isEmpty ? selection.location.map { timeline.rows[$0].n("start") + offset } : nil
+      let quiet = selection.active.isEmpty ? selection.location.map { timeline.rows[$0].startMs + offset } : nil
       cursor.locate()
       guard let nearest else { return }
       Task { @MainActor in
@@ -206,7 +206,7 @@ struct SubtitleList: View {
     .transition(.move(edge: .bottom).combined(with: .opacity))
   }
 
-  @ViewBuilder private func cueStack(_ rows: [Record], active: Set<Int>) -> some View {
+  @ViewBuilder private func cueStack(_ rows: [SubtitleCue], active: Set<Int>) -> some View {
     let cues = ForEach(rows, id: \.cueID) { row in
       line(row, active: active.contains(row.cueID)).id(row.cueID)
     }
@@ -219,8 +219,8 @@ struct SubtitleList: View {
     }
   }
 
-  private func line(_ row: Record, active: Bool) -> some View {
-    let start = max(0, row.n("start") + offset)
+  private func line(_ row: SubtitleCue, active: Bool) -> some View {
+    let start = max(0, row.startMs + offset)
     return CueRow(row: row, start: start, words: row.cueText(dual: timeline.dual), mode: mode, current: active,
                   named: timeline.turns.contains(row.cueID), browsing: cursor.browsing || cursor.searching,
                   options: [store.hasActiveTask, store.playbackDuration > 0]) {
@@ -231,7 +231,7 @@ struct SubtitleList: View {
     } actions: { menu(row) }.equatable()
   }
 
-  @ViewBuilder private func menu(_ row: Record) -> some View {
+  @ViewBuilder private func menu(_ row: SubtitleCue) -> some View {
       Section {
         Button { edit(row) } label: { Label("Edit subtitle", systemImage: "pencil") }
           .accessibilityIdentifier("subtitles.edit")
@@ -245,7 +245,7 @@ struct SubtitleList: View {
           retranslate = EditItem(row: row)
         } label: { Label("Retranslate this line", systemImage: "arrow.triangle.2.circlepath") }
           .accessibilityIdentifier("subtitles.retranslateLine")
-        if row.n("canUndo") == 1 {
+        if row.canUndo {
           Button {
             store.applySubtitle(.undoCue(row.cueID))
           } label: { Label("Undo translation change", systemImage: "arrow.uturn.backward") }
@@ -253,9 +253,9 @@ struct SubtitleList: View {
         }
       }.disabled(store.hasActiveTask)
       Section {
-        Button("Copy original") { UIPasteboard.general.string = row.s("text") }
-        if !row.s("translation").isEmpty {
-          Button("Copy translation") { UIPasteboard.general.string = row.s("translation") }
+        Button("Copy original") { UIPasteboard.general.string = row.text }
+        if !row.translation.isEmpty {
+          Button("Copy translation") { UIPasteboard.general.string = row.translation }
           Button("Clear this translation", role: .destructive) { clearCue = EditItem(row: row) }
             .accessibilityIdentifier("subtitles.clearCue").disabled(store.hasActiveTask)
         }

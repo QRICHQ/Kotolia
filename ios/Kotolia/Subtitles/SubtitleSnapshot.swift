@@ -15,6 +15,7 @@ struct SubtitleSnapshot {
   var requiredCount: Int { studio.n("required") }
   var recognizedMs: Int { studio.n("recognizedMs") }
   var plannedMs: Int { studio.n("plannedMs") }
+  var translations: [Record] { studio.list("versions") }
   let version: SubtitleVersion
   let studio: Record
   let timeline: SubtitleTimeline

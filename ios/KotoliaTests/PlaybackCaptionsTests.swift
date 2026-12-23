@@ -3,7 +3,7 @@ import XCTest
 
 final class PlaybackCaptionsTests: XCTestCase {
   func testPlaybackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
-    let cue = CueRequest(view: [:], row: ["start": 5, "end": 10, "id": 1])
+    let cue = CueRequest(snapshot: SubtitleSnapshot(), row: SubtitleCue(record: ["start": 5, "end": 10, "id": 1]))
     let start = CaptionStart(position: cue.start, bilingual: true, local: true, cue: cue)
     XCTAssertFalse(start.foreignOnly)
     XCTAssertEqual(start.operation, .regenerate)

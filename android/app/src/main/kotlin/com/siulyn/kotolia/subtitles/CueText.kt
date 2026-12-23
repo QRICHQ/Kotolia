@@ -1,7 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.core.SubtitleCue
 
 /** What a line says. [lead] is read first, and [original] is empty when there is only one language. */
 internal data class CueText(val lead: String, val original: String)
@@ -10,17 +9,17 @@ internal data class CueText(val lead: String, val original: String)
  * A translation leads its source. Files that already carry two languages in one line, as fan subtitles do,
  * are read the same way when [dual] is set. Everything else is a single language.
  */
-internal fun RowData.cueText(dual: Boolean): CueText {
-    val source = s("text").trim()
-    val translation = s("translation").trim()
+internal fun SubtitleCue.cueText(dual: Boolean): CueText {
+    val source = text.trim()
+    val translation = this.translation.trim()
     if (translation.isNotEmpty()) return CueText(translation, if (translation == source) "" else source)
     return (if (dual) twoLanguages(source) else null) ?: CueText(source, "")
 }
 
 /** One odd line does not make a file bilingual, so at least half of them have to agree. */
-internal fun carriesTwoLanguages(rows: List<RowData>): Boolean {
-    if (rows.isEmpty() || rows.any { it.s("translation").isNotBlank() }) return false
-    return rows.count { twoLanguages(it.s("text")) != null } * 2 >= rows.size
+internal fun carriesTwoLanguages(rows: List<SubtitleCue>): Boolean {
+    if (rows.isEmpty() || rows.any { it.translation.isNotBlank() }) return false
+    return rows.count { twoLanguages(it.text) != null } * 2 >= rows.size
 }
 
 /** Lines in one kind of script followed by lines in another, such as Chinese above English. */

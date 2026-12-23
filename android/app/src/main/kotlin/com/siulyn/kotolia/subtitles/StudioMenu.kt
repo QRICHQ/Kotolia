@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.compose.foundation.layout.*
@@ -14,8 +15,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.downloadVideo
 import com.siulyn.kotolia.models.supportsTranslation
@@ -27,7 +26,7 @@ import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun StudioMenu(
-    store: LibraryStore, media: MediaRecord, rows: List<RowData>, mode: String, setMode: (String) -> Unit, add: () -> Unit,
+    store: LibraryStore, media: MediaRecord, rows: List<SubtitleCue>, mode: String, setMode: (String) -> Unit, add: () -> Unit,
 ) {
     val snapshot = store.subtitleSnapshot
     val online = media.stream
@@ -108,11 +107,11 @@ internal fun StudioMenu(
             val versions = snapshot.translations
             val index = versions.indexOfFirst { it.s("id") == snapshot.version.translation }
             val version = versions.getOrNull(index) ?: return
-            val translated = rows.filter { it.s("translation").isNotBlank() }
+            val translated = rows.filter { it.translation.isNotBlank() }
             Confirm(
                 stringResource(R.string.clear_translation_title),
                 stringResource(R.string.clear_translation_detail, versionName(store, version, versions.size - index),
-                    translated.size, translated.count { it.optInt("edited", 1) == 1 }),
+                    translated.size, translated.count { it.edited }),
                 stringResource(R.string.clear), close,
             ) { store.applySubtitle(SubtitleCommand.ClearTranslation) }
         }

@@ -13,10 +13,10 @@ struct CueTiming: Sendable {
   private let ends: [Int]
   private let furthestEnd: [Int]
 
-  init(_ rows: [Record]) {
+  init(_ rows: [SubtitleCue]) {
     count = rows.count
-    starts = rows.map { $0.n("start") }
-    ends = rows.map { $0.n("end") }
+    starts = rows.map { $0.startMs }
+    ends = rows.map { $0.endMs }
     var latest = 0
     furthestEnd = ends.map {
       latest = max(latest, $0)
@@ -44,31 +44,32 @@ struct CueTiming: Sendable {
 }
 
 final class SubtitleTimeline {
-  let rows: [Record]
+  let rows: [SubtitleCue]
   let timing: CueTiming
-  private var search: (String, [Record])?
+  private var search: (String, [SubtitleCue])?
   /// The file itself is bilingual, without any translation made here.
   private(set) lazy var dual = CueText.carriesTwoLanguages(rows)
-  private(set) lazy var bilingual = dual || rows.contains { !$0.s("translation").isEmpty }
+  private(set) lazy var bilingual = dual || rows.contains { !$0.translation.isEmpty }
   /// Lines where somebody else starts to speak. Names only help there, and only in a conversation.
   private(set) lazy var turns: Set<Int> = {
-    guard Set(rows.map { $0.s("speaker") }).count > 1 else { return [] }
-    return Set(rows.indices.filter { $0 == 0 || rows[$0].s("speaker") != rows[$0 - 1].s("speaker") }.map { rows[$0].cueID })
+    guard Set(rows.map { $0.speaker }).count > 1 else { return [] }
+    return Set(rows.indices.filter { $0 == 0 || rows[$0].speaker != rows[$0 - 1].speaker }.map { rows[$0].cueID })
   }()
 
-  init(_ rows: [Record], reusing timing: CueTiming? = nil) {
+  init(_ records: [Record], reusing timing: CueTiming? = nil) {
+    let rows = records.map(SubtitleCue.init)
     self.rows = rows
     self.timing = timing ?? CueTiming(rows)
   }
 
   func selection(at time: Int) -> CueSelection { timing.selection(at: time) }
 
-  func filtered(by query: String) -> [Record] {
+  func filtered(by query: String) -> [SubtitleCue] {
     if query.isEmpty { return rows }
     if let (last, filtered) = search, last == query { return filtered }
     let filtered = rows.filter {
-      $0.s("text").localizedCaseInsensitiveContains(query)
-        || $0.s("translation").localizedCaseInsensitiveContains(query)
+      $0.text.localizedCaseInsensitiveContains(query)
+        || $0.translation.localizedCaseInsensitiveContains(query)
     }
     search = (query, filtered)
     return filtered
@@ -80,10 +81,6 @@ final class SubtitleTimeline {
   }
 
   static func text(_ row: Record, mode: String) -> String {
-    row.cueText(dual: false).lines(mode).map(\.text).joined(separator: "\n")
+    SubtitleCue(record: row).cueText(dual: false).lines(mode).map(\.text).joined(separator: "\n")
   }
-}
-
-extension Dictionary where Key == String, Value == Any {
-  var cueID: Int { n("id") }
 }

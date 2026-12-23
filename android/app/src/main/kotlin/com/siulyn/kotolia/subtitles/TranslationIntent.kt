@@ -1,8 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.*
 
 /** A line override is scoped to the selected version. Only a full retry forks it unconditionally. */
@@ -35,5 +34,5 @@ internal fun LibraryStore.translationResources(intent: TranslationIntent, split:
 )
 
 /** Full retries include every language but can carry over edits made in this target language. */
-internal fun fullTranslationCount(rows: List<RowData>, sameTarget: Boolean, preserveEdits: Boolean): Int =
-    rows.count { !preserveEdits || !sameTarget || it.optInt("edited", 1) != 1 || it.s("translation").isBlank() }
+internal fun fullTranslationCount(rows: List<SubtitleCue>, sameTarget: Boolean, preserveEdits: Boolean): Int =
+    rows.count { !preserveEdits || !sameTarget || !it.edited || it.translation.isBlank() }

@@ -169,9 +169,7 @@ struct PlaybackView: View {
       if (!fullscreen || bent) && !cursor.typing { PlaybackEpisodes(media: media) }
       StudioBar(media: media, time: time, mode: $options.mode, cursor: $cursor) {
         fast.pause()
-        edit = EditItem(row: [
-          "start": max(0, time - offset), "end": max(0, time - offset) + 2500,
-        ])
+        edit = EditItem(row: .draft(at: time - offset))
       }
       if !store.timeline.rows.isEmpty {
         SubtitleList(timeline: store.timeline, selection: selection, offset: offset,
@@ -318,7 +316,7 @@ struct PlaybackView: View {
       if store.webLive {
         store.followPlayback(media.id, playing: fast.active.timeControlStatus == .playing)
         if let previous = store.previousWebRun, previous != store.subtitleVersion.run, let last = store.timeline.rows.last {
-          let key = String(last.n("start")) + last.s("translation")
+          let key = String(last.startMs) + last.translation
           if recentLive != key { recentLive = key; expires = Date().addingTimeInterval(5.5) }
         }
       } else if length.isFinite && length > 0 && length < 1e10 {

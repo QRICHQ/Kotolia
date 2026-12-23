@@ -57,7 +57,7 @@ struct WebCaptions: View {
       guard let row = result as? Record, row.s("source") == source else { store.close(); return }
       if store.webLive, let previous = store.previousWebRun, previous != store.subtitleVersion.run,
          let last = store.timeline.rows.last {
-        let key = String(last.n("start")) + last.s("translation")
+        let key = String(last.startMs) + last.translation
         if recent != key { recent = key; expires = Date().addingTimeInterval(5.5) }
       }
       store.playbackTraffic.update(row.n("needsBuffer") == 1)

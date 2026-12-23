@@ -13,19 +13,19 @@ final class SubtitleInteractionTests: XCTestCase {
     var cursor = SubtitleCursor(query: "Second", position: 21, browsing: true, searching: true)
     XCTAssertEqual(cursor.reconcileSearch(timeline.filtered(by: cursor.query)), 17)
     XCTAssertEqual(cursor.position, 17)
-    XCTAssertNil(cursor.reconcileSearch(rows))
+    XCTAssertNil(cursor.reconcileSearch(timeline.rows))
     XCTAssertEqual(cursor.position, 17)
     XCTAssertNil(cursor.reconcileSearch([]))
     XCTAssertNil(cursor.position)
     cursor.locate()
-    XCTAssertNil(cursor.reconcileSearch(rows))
+    XCTAssertNil(cursor.reconcileSearch(timeline.rows))
     cursor.restore()
     XCTAssertEqual(cursor.reconcileSearch(timeline.filtered(by: cursor.query)), 17)
   }
 
   func testRegenerationSelectsOnlyOverlappingWindowsWithOneInitSegment() throws {
-    let request = CueRequest(view: ["offset": 100, "run": "run", "selectionGeneration": 3],
-                             row: ["id": 7, "start": 800, "end": 1000])
+    let request = CueRequest(snapshot: SubtitleSnapshot(["offset": 100, "run": "run", "selectionGeneration": 3]),
+                             row: SubtitleCue(record: ["id": 7, "start": 800, "end": 1000]))
     let windows: [Record] = (0...2).map { index in
       let parts: [Record] = [["init": true], ["sequence": index]]
       return ["anchor": index * 1000, "end": (index + 1) * 1000, "parts": parts]
@@ -143,16 +143,16 @@ final class SubtitleInteractionTests: XCTestCase {
   }
 
   func testEditsInvalidateOnlyStaleTargetOfChangedLine() {
-    let item = EditItem(row: rows[1])
+    let item = SubtitleCue(record: rows[1])
     let original = item.editedRow(text: "Corrected", translation: "次", speaker: "A", start: 50, end: 120)
-    XCTAssertEqual(original.s("translation"), "")
+    XCTAssertEqual(original.translation, "")
     let timing = item.editedRow(text: "Second", translation: "次", speaker: "B", start: 50, end: 120)
-    XCTAssertEqual(timing["edited"] as? Int, 0)
+    XCTAssertEqual(timing.record["edited"] as? Int, 0)
     let manual = item.editedRow(text: "Corrected", translation: "修正", speaker: "A", start: 50, end: 120)
-    XCTAssertEqual(manual["edited"] as? Int, 1)
-    XCTAssertEqual(manual.s("translation"), "修正")
+    XCTAssertEqual(manual.record["edited"] as? Int, 1)
+    XCTAssertEqual(manual.translation, "修正")
     XCTAssertEqual(manual.cueID, 17)
-    let selection = TranslationSelection(studio: ["rows": rows, "translation": "x", "versions": [["id": "x", "name": "demo"]]])
+    let selection = TranslationSelection(snapshot: SubtitleSnapshot(["rows": rows, "translation": "x", "versions": [["id": "x", "name": "demo"]]]))
     XCTAssertEqual(selection.affected, 2)
     XCTAssertEqual(selection.edited, 1)
   }

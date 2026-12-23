@@ -1,19 +1,18 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
-import org.json.JSONObject
 
 /** Rows arrive ordered by start and sequence. End times can cross for overlapping speech. */
-internal class CueIndex(rows: List<RowData>) {
-    private val starts = LongArray(rows.size) { rows[it].getLong("start") }
-    private val ends = LongArray(rows.size) { rows[it].getLong("end") }
+internal class CueIndex(rows: List<SubtitleCue>) {
+    private val starts = LongArray(rows.size) { rows[it].startMs }
+    private val ends = LongArray(rows.size) { rows[it].endMs }
     private val latestEnd = ends.copyOf().also {
         for (index in 1 until it.size) it[index] = maxOf(it[index - 1], it[index])
     }
 
-    fun matches(rows: List<RowData>) = rows.size == starts.size && rows.indices.all {
-        starts[it] == rows[it].getLong("start") && ends[it] == rows[it].getLong("end")
+    fun matches(rows: List<SubtitleCue>) = rows.size == starts.size && rows.indices.all {
+        starts[it] == rows[it].startMs && ends[it] == rows[it].endMs
     }
 
     fun at(positionMs: Long, offsetMs: Long): CueTimeline.Cursor {
@@ -32,36 +31,21 @@ internal class CueIndex(rows: List<RowData>) {
     }
 }
 
-internal class CueTimeline(val rows: List<RowData>, previous: CueTimeline? = null) {
+internal class CueTimeline(records: List<RowData>, previous: CueTimeline? = null) {
+    val rows = records.map(::SubtitleCue)
     val index: CueIndex = previous?.index?.takeIf { it.matches(rows) } ?: CueIndex(rows)
 
     /** The file itself is bilingual, without any translation made here. */
     val dual by lazy { carriesTwoLanguages(rows) }
-    val bilingual by lazy { dual || rows.any { it.s("translation").isNotBlank() } }
+    val bilingual by lazy { dual || rows.any { it.translation.isNotBlank() } }
     /** Names only help when somebody else is speaking too. */
-    val conversation by lazy { rows.distinctBy { it.s("speaker") }.size > 1 }
+    val conversation by lazy { rows.distinctBy { it.speaker }.size > 1 }
 
     data class Cursor(val active: List<Int>, val nearest: Int?)
 
     fun at(positionMs: Long, offsetMs: Long) = index.at(positionMs, offsetMs)
 
     fun search(query: String) = if (query.isBlank()) rows else rows.filter {
-        it.s("text").contains(query, true) || it.s("translation").contains(query, true)
+        it.text.contains(query, true) || it.translation.contains(query, true)
     }
-}
-
-internal fun RowData.editedCue(text: String, translation: String, speaker: String, start: Long, end: Long): RowData {
-    val newTranslation = translation.isNotBlank() && translation != s("translation")
-    val keepTranslation = newTranslation || text == s("text")
-    return JSONObject(toString()).put("text", text)
-        .put("translation", if (keepTranslation && translation.isNotBlank()) translation else "")
-        .put("edited", if (newTranslation) 1 else optInt("edited", 1))
-        .put("speaker", speaker).put("start", start).put("end", end)
-}
-
-internal fun RowData.savedCue(speaker: String? = null): RowData {
-    if (speaker == null && opt("edited") is Int) return this
-    val copy = JSONObject(toString()).put("edited", optInt("edited", 1))
-    if (speaker != null) copy.put("speaker", speaker)
-    return copy
 }

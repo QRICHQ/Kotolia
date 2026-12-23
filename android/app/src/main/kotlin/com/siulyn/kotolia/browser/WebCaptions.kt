@@ -101,7 +101,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     val liveRow = if (store.webLive && store.previousWebRun != null &&
         store.previousWebRun != store.subtitleVersion.run) rows.lastOrNull() else null
     var recent by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(liveRow?.optLong("start"), liveRow?.s("translation")) {
+    LaunchedEffect(liveRow?.startMs, liveRow?.translation) {
         recent = liveRow != null
         delay(5500)
         recent = false

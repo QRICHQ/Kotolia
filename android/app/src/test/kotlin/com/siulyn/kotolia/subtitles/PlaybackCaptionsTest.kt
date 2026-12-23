@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.SuggestedAction
 import com.siulyn.kotolia.core.list
 import org.json.JSONObject
@@ -11,7 +12,7 @@ import org.junit.Test
 
 class PlaybackCaptionsTest {
     @Test fun playbackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
-        val cue = CueRequest(JSONObject(), JSONObject().put("start", 5).put("end", 10).put("id", 1))
+        val cue = CueRequest(SubtitleSnapshot(), SubtitleCue(JSONObject().put("start", 5).put("end", 10).put("id", 1)))
         val start = CaptionStart(cue.start, bilingual = true, local = true, cue = cue)
         assertFalse(start.foreignOnly)
         assertEquals(CaptionOperation.Regenerate, start.operation)

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.core.changedDigest
 import org.junit.Assert.*
@@ -10,7 +11,7 @@ class TimelineTest {
         obj("id" to id, "start" to start, "end" to end, "text" to "source $id", "translation" to "translated $id")
 
     @Test fun regenerationSelectsOnlyOverlappingWindowsWithOneInitSegment() {
-        val request = CueRequest(obj("offset" to 100, "run" to "run", "selectionGeneration" to 3), row(7, 800, 1000))
+        val request = CueRequest(SubtitleSnapshot(obj("offset" to 100, "run" to "run", "selectionGeneration" to 3)), SubtitleCue(row(7, 800, 1000)))
         val windows = (0..2).map { n ->
             obj("anchor" to n * 1000, "end" to (n + 1) * 1000,
                 "parts" to org.json.JSONArray().put(obj("init" to true)).put(obj("sequence" to n)))
@@ -31,7 +32,7 @@ class TimelineTest {
         assertEquals(CueTimeline.Cursor(emptyList(), 2), timeline.at(60, 0))
         assertEquals(CueTimeline.Cursor(emptyList(), 2), timeline.at(150, 0))
         assertNull(CueTimeline(emptyList()).at(0, 0).nearest)
-        assertEquals(34L, timeline.search("TRANSLATED 34").single().getLong("id"))
+        assertEquals(34L, timeline.search("TRANSLATED 34").single().id)
     }
 
     @Test fun longVideoSearchAgreesWithLinearReference() {
@@ -52,7 +53,7 @@ class TimelineTest {
         val timeline = CueTimeline(listOf(row(1, 0, 100), row(2, 100, 200)))
         val translated = CueTimeline(listOf(row(1, 0, 100).put("translation", "new"), row(2, 100, 200)), timeline)
         assertSame(timeline.index, translated.index)
-        assertEquals("new", translated.search("new").single().getString("translation"))
+        assertEquals("new", translated.search("new").single().translation)
         val changed = CueTimeline(listOf(row(1, 0, 130), row(2, 100, 200)), translated)
         assertNotSame(translated.index, changed.index)
         assertEquals(listOf(0, 1), changed.at(105, 0).active)
@@ -60,13 +61,13 @@ class TimelineTest {
 
     @Test fun sourceChangesInvalidateOnlyUnchangedTranslation() {
         val initial = row(1, 0, 100).put("edited", 0)
-        val changedSource = initial.editedCue("corrected", "translated 1", "", 0, 100)
-        assertEquals("", changedSource.getString("translation"))
-        val changedTarget = initial.editedCue("corrected", "new", "", 0, 100)
-        assertEquals(1, changedTarget.get("edited"))
-        assertEquals("new", changedTarget.getString("translation"))
-        assertEquals(0, initial.editedCue("source 1", "translated 1", "A", 10, 110).get("edited"))
-        assertEquals(1, row(1, 0, 100).editedCue("source 1", "translated 1", "", 10, 110).get("edited"))
+        val changedSource = SubtitleCue(initial).editedCue("corrected", "translated 1", "", 0, 100)
+        assertEquals("", changedSource.record.getString("translation"))
+        val changedTarget = SubtitleCue(initial).editedCue("corrected", "new", "", 0, 100)
+        assertEquals(1, changedTarget.record.get("edited"))
+        assertEquals("new", changedTarget.record.getString("translation"))
+        assertEquals(0, SubtitleCue(initial).editedCue("source 1", "translated 1", "A", 10, 110).record.get("edited"))
+        assertEquals(1, SubtitleCue(row(1, 0, 100)).editedCue("source 1", "translated 1", "", 10, 110).record.get("edited"))
         assertEquals("translated 1", initial.getString("translation"))
     }
 
@@ -109,21 +110,21 @@ class TimelineTest {
     @Test fun fullTranslationEstimateCountsOnlyUnprotectedTargetRows() {
         val rows = listOf(row(1, 0, 20).put("edited", 1), row(2, 0, 20).put("edited", 0),
             row(3, 20, 40).put("edited", 1).put("translation", ""))
-        assertEquals(2, fullTranslationCount(rows, sameTarget = true, preserveEdits = true))
-        assertEquals(3, fullTranslationCount(rows, sameTarget = false, preserveEdits = true))
-        assertEquals(3, fullTranslationCount(rows, sameTarget = true, preserveEdits = false))
+        assertEquals(2, fullTranslationCount(rows.map(::SubtitleCue), sameTarget = true, preserveEdits = true))
+        assertEquals(3, fullTranslationCount(rows.map(::SubtitleCue), sameTarget = false, preserveEdits = true))
+        assertEquals(3, fullTranslationCount(rows.map(::SubtitleCue), sameTarget = true, preserveEdits = false))
     }
 
     @Test fun savingAnEditKeepsTheDisplayedSelectionAndUnchangedLineIds() {
         val view = obj("run" to "source-A", "translation" to "version-B")
         assertEquals(mapOf("run" to "source-A", "translation" to "version-B"), com.siulyn.kotolia.core.SubtitleVersion(view).selection().toMap())
         val original = row(12345678901234L, 0, 100).put("edited", 0)
-        val renamed = original.savedCue("New name")
-        assertEquals(0, renamed.get("edited"))
-        assertEquals(12345678901234L, renamed.getLong("id"))
+        val renamed = SubtitleCue(original).savedCue("New name")
+        assertEquals(0, renamed.record.get("edited"))
+        assertEquals(12345678901234L, renamed.record.getLong("id"))
         val manual = renamed.editedCue("source", "new translation", "New name", 0, 100)
-        assertEquals(1, manual.get("edited"))
-        assertEquals(12345678901234L, manual.getLong("id"))
-        assertEquals(1, row(2, 0, 100).savedCue().get("edited"))
+        assertEquals(1, manual.record.get("edited"))
+        assertEquals(12345678901234L, manual.record.getLong("id"))
+        assertEquals(1, SubtitleCue(row(2, 0, 100)).savedCue().record.get("edited"))
     }
 }

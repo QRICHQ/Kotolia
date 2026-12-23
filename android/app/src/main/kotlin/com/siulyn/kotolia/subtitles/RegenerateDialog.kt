@@ -18,11 +18,11 @@ import org.json.JSONArray
 import com.siulyn.kotolia.shared.SoftAlert
 
 /** Snapshot the source selection before a download, seek or language change. */
-internal class CueRequest(view: RowData, row: RowData) {
-    val start = (row.getLong("start") + view.optLong("offset")).coerceAtLeast(0)
-    private val end = row.getLong("end") + view.optLong("offset")
-    val selection = obj("cue" to row.getLong("id"), "run" to view.s("run"),
-        "translation" to view.s("translation"), "selectionGeneration" to view.optLong("selectionGeneration"))
+internal class CueRequest(snapshot: SubtitleSnapshot, row: SubtitleCue) {
+    val start = (row.startMs + snapshot.offsetMs).coerceAtLeast(0)
+    private val end = row.endMs + snapshot.offsetMs
+    val selection = obj("cue" to row.id, "run" to snapshot.version.run,
+        "translation" to snapshot.version.translation, "selectionGeneration" to snapshot.version.selectionGeneration)
 
     fun window(windows: List<RowData>): RowData? {
         val group = windows.filter { it.getLong("anchor") < end && it.getLong("end") > start }
@@ -40,8 +40,8 @@ internal class CueRequest(view: RowData, row: RowData) {
 }
 
 @Composable
-internal fun RegenerateDialog(store: LibraryStore, row: RowData, online: Boolean, close: () -> Unit) {
-    val cue = remember(row) { CueRequest(store.studio, row) }
+internal fun RegenerateDialog(store: LibraryStore, row: SubtitleCue, online: Boolean, close: () -> Unit) {
+    val cue = remember(row) { CueRequest(store.subtitleSnapshot, row) }
     val split = store.splitOverlap
     val translate = store.autoTranslateCurrent
     val missing = store.playbackRequirements(split) + if (translate) store.requirements(true, false) else emptyList()
@@ -50,7 +50,7 @@ internal fun RegenerateDialog(store: LibraryStore, row: RowData, online: Boolean
         title = { Text(stringResource(R.string.regenerate_line)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(row.s("text"), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(row.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.regenerate_hint), style = MaterialTheme.typography.bodySmall)
                 if (translate && store.cloud.enabled)
                     Text(stringResource(R.string.cloud_destination, store.cloud.profile?.name.orEmpty()))

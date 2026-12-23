@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +33,7 @@ internal val RowData.currentVersion: RowData?
 internal fun TranslationDialog(
     store: LibraryStore,
     mode: TranslationMode,
-    row: RowData? = null,
+    row: SubtitleCue? = null,
     close: () -> Unit,
 ) {
     val current = store.studio.currentVersion
@@ -40,7 +41,7 @@ internal fun TranslationDialog(
     var preserveEdits by remember { mutableStateOf(true) }
     var instructions by remember { mutableStateOf("") }
     val intent = TranslationIntent(
-        mode, row?.getLong("id"), preserveEdits, instructions,
+        mode, row?.id, preserveEdits, instructions,
         includeAllLanguages = resume?.allLanguages == true && resume.cue == null,
     )
     val split = store.captionSplit(intent.foreignOnly)
@@ -48,7 +49,7 @@ internal fun TranslationDialog(
     val missing = store.selectedModels(resources).missing
     val count = remember(store.studio, store.target, preserveEdits) {
         if (mode == TranslationMode.All)
-            fullTranslationCount(store.studio.list("rows"), current?.s("target_lang") == store.target, preserveEdits)
+            fullTranslationCount(store.timeline.rows, current?.s("target_lang") == store.target, preserveEdits)
         else 0
     }
     var style by remember { mutableStateOf(
@@ -84,7 +85,7 @@ internal fun TranslationDialog(
                     Text(stringResource(resume.issue.label), style = MaterialTheme.typography.bodySmall)
                 when (mode) {
                     TranslationMode.Line -> {
-                        Text(row!!.s("text"))
+                        Text(row!!.text)
                         SoftField(instructions, { instructions = it }, Modifier.fillMaxWidth(),
                             label = { Text(stringResource(R.string.single_prompt)) }, maxLines = 5)
                         Text(stringResource(R.string.single_prompt_hint), style = MaterialTheme.typography.bodySmall)

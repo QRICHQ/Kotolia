@@ -406,12 +406,12 @@ final class CloudTranslationTests: XCTestCase {
       "rows": [["edited": 1, "translation": "二"], ["edited": 1, "translation": ""],
                ["edited": 0, "translation": "三"]],
     ]
-    let same = CloudRebuildEstimate(studio: studio, target: "ja", profile: syntheticProfile())
+    let same = CloudRebuildEstimate(snapshot: SubtitleSnapshot(studio), target: "ja", profile: syntheticProfile())
     XCTAssertEqual(same.keepingEdits, 2)
     XCTAssertEqual(same.includingEdits, 3)
     XCTAssertEqual(same.retries, 2)
     XCTAssertTrue(same.provider.contains("Sample"))
-    let different = CloudRebuildEstimate(studio: studio, target: "en", profile: syntheticProfile())
+    let different = CloudRebuildEstimate(snapshot: SubtitleSnapshot(studio), target: "en", profile: syntheticProfile())
     XCTAssertEqual(different.keepingEdits, 3)
   }
 

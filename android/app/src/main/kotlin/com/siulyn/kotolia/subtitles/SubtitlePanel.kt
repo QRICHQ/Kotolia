@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.BackHandler
@@ -33,9 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.supportsTranslation
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Motion
@@ -62,7 +61,7 @@ internal fun SubtitlePanel(
     var jump by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
     var action by remember(run) { mutableIntStateOf(0) }
-    var selected by remember(run) { mutableStateOf<RowData?>(null) }
+    var selected by remember(run) { mutableStateOf<SubtitleCue?>(null) }
     val focus = remember { FocusRequester() }
     val files = rememberStudioFiles(store, media, mode)
     // The offer to translate stands where the languages are switched afterwards.
@@ -82,9 +81,9 @@ internal fun SubtitlePanel(
         }
     }
     // Follow the line itself. While subtitles are being generated its place in the list keeps changing.
-    val spoken = first?.let { rows[it].getLong("id") }
+    val spoken = first?.let { rows[it].id }
     val following = follow && !browsing && !searching && !menu && action == 0 && jump == null
-    val order = remember(timeline) { rows.map { it.getLong("id") } }
+    val order = remember(timeline) { rows.map { it.id } }
     val latest by rememberUpdatedState(order)
     var held by remember(run) { mutableStateOf<Long?>(null) }
     LaunchedEffect(spoken, following, run) {
@@ -104,7 +103,7 @@ internal fun SubtitlePanel(
         val index = order.indexOf(line)
         if (index >= 0) list.keepAt(index)
     }
-    fun showAction(item: Int, row: RowData? = null) {
+    fun showAction(item: Int, row: SubtitleCue? = null) {
         if (item == R.string.edit_subtitle || item == R.string.regenerate_line) pause()
         selected = row
         action = item
@@ -165,9 +164,9 @@ internal fun SubtitlePanel(
                 } else if (filtered.isEmpty()) item {
                     Text(stringResource(R.string.no_subtitle_matches), Modifier.padding(10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                itemsIndexed(filtered, key = { _, row -> row.getLong("id") }) { index, row ->
+                itemsIndexed(filtered, key = { _, row -> row.id }) { index, row ->
                     CueRow(store, row, offset, row in highlighted, canSeek, mode, row.cueText(timeline.dual),
-                        named = timeline.conversation && (index == 0 || filtered[index - 1].s("speaker") != row.s("speaker")),
+                        named = timeline.conversation && (index == 0 || filtered[index - 1].speaker != row.speaker),
                         browsing = browsing || searching, modifier = if (store.captionActive) Modifier else Modifier.animateItem(), seek = {
                             browsing = false
                             searching = false
@@ -183,7 +182,7 @@ internal fun SubtitlePanel(
                     browsing = false
                     jump = cursor.nearest
                     if (cursor.active.isEmpty()) cursor.nearest?.let { index ->
-                        val time = (rows[index].getLong("start") + offset).coerceAtLeast(0)
+                        val time = (rows[index].startMs + offset).coerceAtLeast(0)
                         val label = if (time >= store.playbackMs) R.string.next_caption else R.string.last_caption
                         store.note = store.localizedContext.getString(label, clock(time))
                     }
@@ -202,22 +201,22 @@ internal fun SubtitlePanel(
         R.string.create_subtitles -> GenerationDialog(store, online, close)
         R.string.resume_subtitles -> GenerationDialog(store, online, close, resume = true)
         R.string.continue_translation -> TranslationDialog(store, TranslationMode.Continue, close = close)
-        R.string.edit_subtitle -> EditCue(store, row?.getLong("id"), rows, store.playbackMs - offset, close)
+        R.string.edit_subtitle -> EditCue(store, row?.id, rows, store.playbackMs - offset, close)
         R.string.regenerate_line -> if (row != null) RegenerateDialog(store, row, online, close)
         R.string.retranslate_line -> if (row != null) TranslationDialog(store, TranslationMode.Line, row, close)
         R.string.clear_line -> if (row != null) Confirm(
             stringResource(R.string.clear_line_title), stringResource(R.string.clear_line_hint),
             stringResource(R.string.clear), close,
-        ) { store.applySubtitle(SubtitleCommand.ClearCue(row.getLong("id"))) }
+        ) { store.applySubtitle(SubtitleCommand.ClearCue(row.id)) }
         R.string.undo_translation -> LaunchedEffect(row) {
-            if (row != null) store.applySubtitle(SubtitleCommand.UndoCue(row.getLong("id")))
+            if (row != null) store.applySubtitle(SubtitleCommand.UndoCue(row.id))
             close()
         }
     }
 }
 
 @Composable
-private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Boolean, show: (Int, RowData?) -> Unit) {
+private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Boolean, show: (Int, SubtitleCue?) -> Unit) {
     val status = captionStatus(store)
     val failure = store.cloud.paused(store.studio, store.target)
     val partial = store.subtitleVersion.resumable
@@ -257,7 +256,7 @@ private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Bool
                 Text(stringResource(if (store.captionsCanRest) R.string.pause else R.string.stop))
             }
             failure != null -> FilledTonalButton({
-                val line = failure.cue?.let { cue -> store.studio.list("rows").find { it.getLong("id") == cue } }
+                val line = failure.cue?.let { cue -> store.timeline.rows.find { it.id == cue } }
                 if (line != null) show(R.string.retranslate_line, line)
                 else show(R.string.continue_translation, null)
             }, Modifier.testTag("subtitle.retry"), enabled = store.canEditStudio) {

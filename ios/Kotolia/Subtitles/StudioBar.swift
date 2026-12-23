@@ -64,7 +64,7 @@ struct StudioBar: View {
         guard let profile = try await CloudVault.shared.profile() else { throw CloudIssue.credential }
         guard store.cloudEnabled, store.id == media.id, !store.hasActiveTask,
               store.subtitleVersion.run == run, store.subtitleVersion.translation == translation else { return }
-        estimate = CloudRebuildEstimate(studio: studio, target: store.translationTarget, profile: profile)
+        estimate = CloudRebuildEstimate(snapshot: store.subtitleSnapshot, target: store.translationTarget, profile: profile)
         confirmAll = true
       } catch {
         store.note = ((error as? CloudIssue) ?? .storage).localizedDescription
@@ -186,7 +186,7 @@ struct StudioBar: View {
     return [mode, "\(empty)", "\(estimating)", "\(store.hasActiveTask)", "\(store.canAutoTranslate)", "\(store.cloudRetryCount)",
             store.subtitleVersion.run, store.subtitleVersion.translation, "\(store.subtitleVersion.resumable ? 1 : 0)", "\(store.subtitleSnapshot.offsetMs)",
             session.map { "\($0.completed) \(store.downloadPercent)" } ?? "", media.id, "\(store.media.count)"]
-      + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + studio.list("versions").map(\.identifier)
+      + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + store.subtitleSnapshot.translations.map(\.identifier)
   }
 
   private var options: some View { Steady(shown) { menu } }
@@ -217,7 +217,7 @@ struct StudioBar: View {
             .accessibilityIdentifier("subtitles.retranslateAll")
           if !store.subtitleVersion.translation.isEmpty {
             Button("Clear current translation", role: .destructive) {
-              clearSelection = TranslationSelection(studio: studio)
+              clearSelection = TranslationSelection(snapshot: store.subtitleSnapshot)
             }.accessibilityIdentifier("subtitles.clearTranslation")
           }
         }.disabled(store.hasActiveTask)

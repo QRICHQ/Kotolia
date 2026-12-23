@@ -58,7 +58,7 @@ class SessionTest {
         val row = obj("id" to 7, "start" to 50, "end" to 150, "text" to "Manual", "edited" to 1)
         val edited = SubtitleSnapshot(obj("run" to "new", "rows" to JSONArray().put(row)), previous = empty.timeline)
         assertEquals(listOf(0), edited.timeline.at(100, 0).active)
-        assertEquals(1, edited.timeline.search("Manual").single().getInt("edited"))
+        assertEquals(1, edited.timeline.search("Manual").single().record.getInt("edited"))
         assertFalse(loading.view.has("rows"))
     }
 

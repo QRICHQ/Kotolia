@@ -49,7 +49,7 @@ final class SessionTests: XCTestCase {
     let row: Record = ["id": 7, "start": 50, "end": 150, "text": "Manual", "edited": 1]
     let edited = SubtitleSnapshot(["run": "new", "rows": [row]], previous: empty.reference)
     XCTAssertEqual(edited.timeline.selection(at: 100).active, [0])
-    XCTAssertEqual(edited.timeline.filtered(by: "Manual").first?.n("edited"), 1)
+    XCTAssertEqual(edited.timeline.filtered(by: "Manual").first?.record.n("edited"), 1)
     XCTAssertNil(loading.studio["rows"])
   }
 

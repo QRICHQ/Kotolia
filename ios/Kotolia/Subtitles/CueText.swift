@@ -24,9 +24,9 @@ struct CueText: Equatable {
   }
 
   /// One odd line does not make a file bilingual, so at least half of them have to agree.
-  static func carriesTwoLanguages(_ rows: [Record]) -> Bool {
-    guard !rows.isEmpty, rows.allSatisfy({ $0.s("translation").isEmpty }) else { return false }
-    return rows.filter { twoLanguages($0.s("text")) != nil }.count * 2 >= rows.count
+  static func carriesTwoLanguages(_ rows: [SubtitleCue]) -> Bool {
+    guard !rows.isEmpty, rows.allSatisfy({ $0.translation.isEmpty }) else { return false }
+    return rows.filter { twoLanguages($0.text) != nil }.count * 2 >= rows.count
   }
 
   /// Nil when a line has no letters to judge by. Names in Latin letters are common in Chinese and Japanese text.
@@ -43,12 +43,12 @@ struct CueText: Equatable {
   }
 }
 
-extension Dictionary where Key == String, Value == Any {
+extension SubtitleCue {
   /// A translation leads its source. Files that already carry two languages in one line, as fan subtitles do,
   /// are read the same way when `dual` is set. Everything else is a single language.
   func cueText(dual: Bool) -> CueText {
-    let source = s("text").trimmingCharacters(in: .whitespacesAndNewlines)
-    let translation = s("translation").trimmingCharacters(in: .whitespacesAndNewlines)
+    let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let translation = self.translation.trimmingCharacters(in: .whitespacesAndNewlines)
     if !translation.isEmpty { return CueText(lead: translation, original: translation == source ? "" : source) }
     return (dual ? CueText.twoLanguages(source) : nil) ?? CueText(lead: source, original: "")
   }

@@ -5,13 +5,13 @@ struct TranslationSelection {
   let affected: Int
   let edited: Int
 
-  init(studio: Record) {
-    let versions = studio.list("versions")
-    let selected = versions.firstIndex { $0.identifier == studio.s("translation") }
+  init(snapshot: SubtitleSnapshot) {
+    let versions = snapshot.translations
+    let selected = versions.firstIndex { $0.identifier == snapshot.version.translation }
     name = selected.map { "\(versions.count - $0) · " + CoreFailure.label(versions[$0].s("name")) } ?? ""
-    let rows = studio.list("rows").filter { !$0.s("translation").isEmpty }
+    let rows = snapshot.timeline.rows.filter { !$0.translation.isEmpty }
     affected = rows.count
-    edited = rows.filter { $0.n("edited") == 1 }.count
+    edited = rows.filter { $0.edited }.count
   }
 }
 
@@ -21,12 +21,12 @@ struct CloudRebuildEstimate {
   let includingEdits: Int
   let retries: Int
 
-  init(studio: Record, target: String, profile: CloudProfile) {
+  init(snapshot: SubtitleSnapshot, target: String, profile: CloudProfile) {
     provider = profile.title + " · " + profile.modelID
-    let rows = studio.list("rows")
-    let version = studio.list("versions").first { $0.identifier == studio.s("translation") }
+    let rows = snapshot.timeline.rows
+    let version = snapshot.translations.first { $0.identifier == snapshot.version.translation }
     let protected = version?.s("target_lang") == target
-      ? rows.filter { $0.n("edited") == 1 && !$0.s("translation").isEmpty }.count : 0
+      ? rows.filter { $0.edited && !$0.translation.isEmpty }.count : 0
     keepingEdits = rows.count - protected
     includingEdits = rows.count
     retries = profile.options.retries
@@ -43,7 +43,7 @@ struct SubtitleVersions: View {
   let store: LibraryStore
   var deleteOriginal: (() -> Void)?
   var deleteTranslation: (() -> Void)?
-  var studio: Record { store.studio }
+  var snapshot: SubtitleSnapshot { store.subtitleSnapshot }
 
   var body: some View {
     Menu("Subtitle versions") {
@@ -54,20 +54,20 @@ struct SubtitleVersions: View {
           }
         }
       }
-      let versions = studio.list("versions")
+      let versions = snapshot.translations
       if !versions.isEmpty {
         Section("translation") {
           ForEach(versions.indices, id: \.self) { i in
             let label = name(versions[i], number: versions.count - i)
             Button {
-              store.selectSubtitleVersion(run: studio.s("run"), translation: versions[i].identifier)
+              store.selectSubtitleVersion(run: snapshot.version.run, translation: versions[i].identifier)
             } label: {
-              if versions[i].identifier == studio.s("translation") { Label(label, systemImage: "checkmark") } else { Text(label) }
+              if versions[i].identifier == snapshot.version.translation { Label(label, systemImage: "checkmark") } else { Text(label) }
             }
           }
         }
       }
-      if let deleteTranslation, !studio.s("translation").isEmpty {
+      if let deleteTranslation, !snapshot.version.translation.isEmpty {
         Button("Delete current translation", role: .destructive, action: deleteTranslation)
       }
       if let deleteOriginal { Button("Delete original version", role: .destructive, action: deleteOriginal) }
