@@ -3,7 +3,6 @@ package com.siulyn.kotolia.browser
 import android.net.Uri
 import android.webkit.WebView
 import androidx.compose.runtime.*
-import com.siulyn.kotolia.library.webCover
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.playback.ScreenDirection
 import com.siulyn.kotolia.app.LibraryStore
@@ -117,62 +116,66 @@ internal class WebMedia(private val store: LibraryStore) {
             if (epoch != generation) return@evaluateJavascript
             runCatching {
                 val result = JSONObject(raw)
-                blocked = blocked || result.optBoolean("blocked")
-                if (blocked) links = emptyList()
-                else if (action.isEmpty()) {
-                    val list = result.getJSONArray("links")
-                    val found = (0 until list.length()).map { list.getString(it) }.filter {
-                        it.length < 8192 && videoPattern.containsMatchIn(it) && runCatching { store.address(it) }.isSuccess
-                    }
-                    links = (if (script.isEmpty()) found + links else found).distinct().take(32)
+                applyScan(web, result, host, action, keepPrevious = script.isEmpty())
+            }
+        }
+    }
+
+    private fun applyScan(web: WebView, result: RowData, host: String, action: String, keepPrevious: Boolean) {
+        blocked = blocked || result.optBoolean("blocked")
+        if (blocked) links = emptyList()
+        else if (action.isEmpty()) {
+            val list = result.getJSONArray("links")
+            val found = (0 until list.length()).map { list.getString(it) }.filter {
+                it.length < 8192 && videoPattern.containsMatchIn(it) && runCatching { store.address(it) }.isSuccess
+            }
+            links = (if (keepPrevious) found + links else found).distinct().take(32)
+        }
+        if (action.isEmpty()) {
+            store.playbackTraffic.update(result.optBoolean("needsBuffer"))
+            info = result
+            if (blocked || !result.optBoolean("inlineControls") || !store.prefs.getBoolean("inlinePlayer", true)) {
+                settings = null
+            } else {
+                val id = result.optInt("settingsID")
+                if (settings?.optInt("id") != id) settings = null
+                result.optJSONObject("inlineSettings")?.takeIf {
+                    id > 0 && it.optInt("id") == id && it.s("ticket") == ticket
+                }?.let { settings = it }
+            }
+            web.isHapticFeedbackEnabled = !result.optBoolean("inlineControls")
+            val source = result.s("source")
+            if (source != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
+            val matches = if (store.selected?.optBoolean("browserMedia") == true)
+                result.s("webSource") == store.webCaptionSource
+            else store.webCaptionSource == source && result.optBoolean("inlineControls")
+            if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
+            if (!blocked && result.has("inlineIntent") && source in links &&
+                store.prefs.getBoolean("inlinePlayer", true)) {
+                val intent = InlineVideoAction.decode(result, ticket, source)
+                if (intent != null) handleInlineAction(web, source, host, intent)
+            }
+        }
+        if (action == "speed" && result.optBoolean("rateError"))
+            store.note = store.message(R.string.unsupported_web_speed)
+    }
+
+    private fun handleInlineAction(web: WebView, source: String, host: String, action: InlineVideoAction) {
+        when (action) {
+            InlineVideoAction.Generate -> if (store.selected == null) prompt = source
+            InlineVideoAction.Stop -> if (store.webCaptionSource == source) store.close()
+            InlineVideoAction.Download -> if (store.transfers.none { it.source == source }) {
+                open(web, source, web.title ?: host, false)
+            }
+            is InlineVideoAction.Save -> {
+                val title = web.title ?: host
+                val page = web.url.orEmpty()
+                store.launch {
+                    val id = store.saveInlineVideo(source, title, page, action)
+                    addedSource = source
+                    addedID = id
+                    store.note = store.message(R.string.saved_to_library)
                 }
-                if (action.isEmpty()) {
-                    store.playbackTraffic.update(result.optBoolean("needsBuffer"))
-                    info = result
-                    if (blocked || !result.optBoolean("inlineControls") || !store.prefs.getBoolean("inlinePlayer", true)) {
-                        settings = null
-                    } else {
-                        val id = result.optInt("settingsID")
-                        if (settings?.optInt("id") != id) settings = null
-                        result.optJSONObject("inlineSettings")?.takeIf {
-                            id > 0 && it.optInt("id") == id && it.s("ticket") == ticket
-                        }?.let { settings = it }
-                    }
-                    web.isHapticFeedbackEnabled = !result.optBoolean("inlineControls")
-                    val intent = result.optJSONObject("inlineIntent")
-                    val source = result.s("source")
-                    if (source != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
-                    val matches = if (store.selected?.optBoolean("browserMedia") == true)
-                        result.s("webSource") == store.webCaptionSource
-                    else store.webCaptionSource == source && result.optBoolean("inlineControls")
-                    if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
-                    if (!blocked && intent != null && intent.s("ticket") == ticket && intent.s("source") == source &&
-                        source in links && store.prefs.getBoolean("inlinePlayer", true)) {
-                        val name = intent.s("name")
-                        if (name == "generate" && store.selected == null) prompt = source
-                        if (name == "stop" && store.webCaptionSource == source) store.close()
-                        if (name == "save" && result.optLong("duration") > 0 && result.optInt("liveStream") == 0) {
-                            val title = web.title ?: host
-                            val page = web.url.orEmpty()
-                            store.launch {
-                                val id = store.request("add", "url" to source, "title" to title, "page" to page,
-                                    "videoKey" to result.s("videoKey"), "playOnly" to true).s("id")
-                                store.request("saveMedia", "id" to id)
-                                store.webCover(id, intent.s("cover"), intent.optLong("time"))
-                                if (result.optLong("time") > 0) store.request("position", "id" to id,
-                                    "position" to result.optLong("time"), "duration" to result.optLong("duration"))
-                                store.reload()
-                                addedSource = source
-                                addedID = id
-                                store.note = store.message(R.string.saved_to_library)
-                            }
-                        }
-                        if (name == "download" && result.optInt("liveStream") == 0 && store.transfers.none { it.source == source })
-                            open(web, source, web.title ?: host, false)
-                    }
-                }
-                if (action == "speed" && result.optBoolean("rateError"))
-                    store.note = store.message(R.string.unsupported_web_speed)
             }
         }
     }

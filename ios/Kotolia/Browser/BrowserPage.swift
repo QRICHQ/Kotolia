@@ -319,6 +319,10 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     if result.n("rateError") == 1 { store?.note = AppLanguage.text("This player doesn’t support that speed.") }
     if action == "speed" && result.n("rateLimited") == 1 { store?.note = AppLanguage.text("This video supports up to 2×.") }
     guard action.isEmpty else { return }
+    applyScan(result, host: host, keepPrevious: script.isEmpty)
+  }
+
+  private func applyScan(_ result: Record, host: String, keepPrevious: Bool) {
     if store?.browser === self, !suspended {
       store?.playbackTraffic.update(result.n("needsBuffer") == 1)
     }
@@ -341,38 +345,35 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       return url
     }
     var seen = Set<URL>()
-    videos = Array((found + (script.isEmpty ? videos : [])).filter { seen.insert($0).inserted }.prefix(32))
-    if let intent = result["inlineIntent"] as? Record, intent.s("ticket") == ticket,
-       let video = activeVideo, intent.s("source") == video.absoluteString,
-       UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false {
-      let name = intent.s("name")
-      if name == "generate", store?.selected == nil { captionPrompt = video }
-      if name == "stop", store?.webCaptionSource == video.absoluteString { store?.close() }
-      if name == "save", let store, result.n("duration") > 0, result.n("liveStream") == 0 {
-        let title = web.title ?? host
-        let page = current.absoluteString
-        store.launch {
-          let id = try await Core.call("add", ["url":video.absoluteString, "title":title, "page":page,
-              "videoKey":result.s("videoKey"), "playOnly":true]).identifier
-          _ = try await Core.call("saveMedia", ["id":id])
-          let encoded = intent.s("cover")
-          let data = !encoded.isEmpty && encoded.utf8.count <= 256000 ? Data(base64Encoded: encoded) : nil
-          _ = await CoverFiles.save(id, data: data, time: intent.n("time"))
-          store.coverRevision += 1
-          if result.n("time") > 0 {
-            _ = try await Core.call("position", ["id":id, "position":result.n("time"), "duration":result.n("duration")])
-          }
-          try await store.reload()
-          self.addedSource = video
-          self.addedID = id
-          store.note = AppLanguage.text("Saved to library")
-        }
-      }
-      if name == "download" && result.n("liveStream") == 0 && store?.transfers.contains(where: { $0.source == video }) != true {
-        openVideo(video, play: false)
+    videos = Array((found + (keepPrevious ? videos : [])).filter { seen.insert($0).inserted }.prefix(32))
+    if result["inlineIntent"] != nil, let video = activeVideo,
+       UserDefaults.standard.object(forKey: "inlinePlayer") as? Bool != false,
+       let intent = InlineVideoAction(result, ticket: ticket, source: video) {
+      handleInlineAction(intent, video: video, host: host)
+    }
+  }
+
+  private func handleInlineAction(_ action: InlineVideoAction, video: URL, host: String) {
+    switch action {
+    case .generate:
+      if store?.selected == nil { captionPrompt = video }
+    case .stop:
+      if store?.webCaptionSource == video.absoluteString { store?.close() }
+    case .download:
+      if store?.transfers.contains(where: { $0.source == video }) != true { openVideo(video, play: false) }
+    case .save(let save):
+      guard let store else { return }
+      let title = web.title ?? host
+      let page = current.absoluteString
+      store.launch {
+        let id = try await store.saveInlineVideo(video, title: title, page: page, save: save)
+        self.addedSource = video
+        self.addedID = id
+        store.note = AppLanguage.text("Saved to library")
       }
     }
   }
+
   var activeVideo: URL? { videos.first { $0.absoluteString == info.s("source") } }
 
   func openVideo(_ video: URL, play: Bool) {
