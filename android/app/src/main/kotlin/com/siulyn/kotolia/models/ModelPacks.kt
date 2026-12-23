@@ -8,7 +8,7 @@ import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryTask
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.downloads.transfer

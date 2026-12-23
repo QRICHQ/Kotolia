@@ -1,8 +1,8 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.core.SubtitleCue
 import androidx.compose.runtime.*
-import com.siulyn.kotolia.cloud.CloudProgress
 import com.siulyn.kotolia.core.RowData
 
 /** A seek must not count any of the skipped video as processed. */

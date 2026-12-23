@@ -1,12 +1,12 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.core.SubtitleRun
 import com.siulyn.kotolia.core.SubtitleTrack
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import java.util.Locale
 
 /** Where the lines come from: a track inside the video, speech recognised here, or a file. */
@@ -48,7 +48,7 @@ internal fun subtitleSources(
 }
 
 @Composable
-internal fun subtitleSources(store: LibraryStore): List<SubtitleSource> {
+internal fun subtitleSources(store: CaptionHost): List<SubtitleSource> {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.ENGLISH
     val track = stringResource(R.string.video_track)
     val drawn = stringResource(R.string.bitmap_track)
@@ -64,7 +64,7 @@ internal fun subtitleSources(store: LibraryStore): List<SubtitleSource> {
     }
 }
 
-internal fun LibraryStore.choose(source: SubtitleSource) {
+internal fun CaptionHost.choose(source: SubtitleSource) {
     if (source.selected) return
     if (source.run != null) selectSubtitleVersion(source.run)
     else if (source.track != null) chooseTrack(source.track)

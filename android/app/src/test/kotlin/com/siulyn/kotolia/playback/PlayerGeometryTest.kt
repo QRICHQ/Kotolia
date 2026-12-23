@@ -2,9 +2,9 @@ package com.siulyn.kotolia.playback
 
 import com.siulyn.kotolia.core.SubtitleCue
 import org.json.JSONObject
-import com.siulyn.kotolia.subtitles.twoLanguages
-import com.siulyn.kotolia.subtitles.cueText
-import com.siulyn.kotolia.subtitles.CueTimeline
+import com.siulyn.kotolia.core.twoLanguages
+import com.siulyn.kotolia.core.cueText
+import com.siulyn.kotolia.core.CueTimeline
 import com.siulyn.kotolia.MemorySettings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize

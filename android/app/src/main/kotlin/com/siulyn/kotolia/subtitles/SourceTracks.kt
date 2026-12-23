@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -44,7 +43,7 @@ private class CaptionReader {
     }
 }
 
-internal suspend fun LibraryStore.discoverTracks(item: MediaRecord): List<SubtitleTrack> {
+internal suspend fun CaptionHost.discoverTracks(item: MediaRecord): List<SubtitleTrack> {
     val id = item.id
     if (!item.stream)
         return request(CoreCommand.Subtitles.embeddedTracks(id, target)).list("tracks").map(::SubtitleTrack)
@@ -74,7 +73,7 @@ internal fun trackSelection(generation: Long?): Array<Pair<String, Any>> =
     if (generation == null) arrayOf("manualTrack" to false)
     else arrayOf("manualTrack" to true, "selectionGeneration" to generation)
 
-internal suspend fun LibraryStore.useTrack(
+internal suspend fun CaptionHost.useTrack(
     item: MediaRecord, track: SubtitleTrack, revision: Long, generation: Long? = null,
 ): Boolean {
     val key = item.id

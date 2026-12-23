@@ -16,6 +16,8 @@ internal interface Messenger {
     val localizedContext: Context
     var note: String
     fun message(@StringRes id: Int): String
+    /** Labels saved by the core in English or in an older localized form. */
+    fun coreLabel(raw: String) = localizedCoreMessage(raw, ::message)
     fun launch(work: suspend () -> Unit): Job
 }
 

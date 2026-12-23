@@ -1,9 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.app.LibraryTask
-import com.siulyn.kotolia.cloud.translateCloud
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.translationContext
 import com.siulyn.kotolia.models.autoTranslateCurrent
@@ -16,11 +14,11 @@ import com.siulyn.kotolia.models.playbackRequirements
 import com.siulyn.kotolia.models.requirements
 import com.siulyn.kotolia.models.selectedModels
 
-internal val LibraryStore.supportsCaptionPipeline: Boolean
+internal val CaptionHost.supportsCaptionPipeline: Boolean
     get() = Runtime.getRuntime().availableProcessors() >= 4 &&
-        app.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == false
+        localizedContext.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == false
 
-internal fun LibraryStore.infer(
+internal fun CaptionHost.infer(
     translate: Boolean,
     language: String = this.language, style: String = preferredStyle,
     automatic: Boolean = false, intent: TranslationIntent = TranslationIntent(),

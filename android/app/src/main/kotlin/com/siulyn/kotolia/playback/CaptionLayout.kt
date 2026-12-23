@@ -1,7 +1,7 @@
 package com.siulyn.kotolia.playback
 
 import com.siulyn.kotolia.core.SubtitleCue
-import com.siulyn.kotolia.subtitles.cueText
+import com.siulyn.kotolia.core.cueText
 
 /** Keep speaker and language rows independent, so a long translation cannot hide a second speaker. */
 internal fun captionLines(active: List<SubtitleCue>, mode: String, dual: Boolean = false, label: (String) -> String) =

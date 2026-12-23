@@ -8,7 +8,7 @@ import androidx.core.net.toUri
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.app.LibraryTask
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics

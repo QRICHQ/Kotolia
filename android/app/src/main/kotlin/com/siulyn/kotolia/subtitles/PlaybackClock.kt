@@ -1,6 +1,5 @@
-package com.siulyn.kotolia.playback
+package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.subtitles.isCaptionSeek
 
 /** Player samples are deliberately not observable UI state. */
 internal class PlaybackClock {

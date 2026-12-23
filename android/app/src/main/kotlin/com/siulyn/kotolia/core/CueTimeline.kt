@@ -1,7 +1,5 @@
-package com.siulyn.kotolia.subtitles
+package com.siulyn.kotolia.core
 
-import com.siulyn.kotolia.core.SubtitleCue
-import com.siulyn.kotolia.core.RowData
 
 /** Rows arrive ordered by start and sequence. End times can cross for overlapping speech. */
 internal class CueIndex(rows: List<SubtitleCue>) {

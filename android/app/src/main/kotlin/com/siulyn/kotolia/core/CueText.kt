@@ -1,6 +1,5 @@
-package com.siulyn.kotolia.subtitles
+package com.siulyn.kotolia.core
 
-import com.siulyn.kotolia.core.SubtitleCue
 
 /** What a line says. [lead] is read first, and [original] is empty when there is only one language. */
 internal data class CueText(val lead: String, val original: String)

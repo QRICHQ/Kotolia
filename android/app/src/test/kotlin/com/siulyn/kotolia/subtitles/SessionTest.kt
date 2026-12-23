@@ -1,8 +1,8 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.core.SubtitleTrack
 import com.siulyn.kotolia.core.obj
-import com.siulyn.kotolia.playback.PlaybackClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch

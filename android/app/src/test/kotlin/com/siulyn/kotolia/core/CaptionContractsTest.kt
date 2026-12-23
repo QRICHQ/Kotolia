@@ -1,6 +1,5 @@
 package com.siulyn.kotolia.core
 
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test

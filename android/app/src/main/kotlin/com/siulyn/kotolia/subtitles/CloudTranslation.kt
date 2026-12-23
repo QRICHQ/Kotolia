@@ -1,23 +1,28 @@
-package com.siulyn.kotolia.cloud
+package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
+import com.siulyn.kotolia.cloud.CloudCue
+import com.siulyn.kotolia.cloud.CloudQueue
+import com.siulyn.kotolia.cloud.translateCloudText
+import com.siulyn.kotolia.cloud.Credential
+import com.siulyn.kotolia.cloud.CloudIssue
+import com.siulyn.kotolia.cloud.CloudFailure
+import com.siulyn.kotolia.cloud.cloudMessage
+import com.siulyn.kotolia.cloud.CloudProfile
+import com.siulyn.kotolia.cloud.CloudPause
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.app.LibraryTask
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.models.translationContext
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
-import com.siulyn.kotolia.subtitles.CaptionOperation
-import com.siulyn.kotolia.subtitles.TranslationIntent
-import com.siulyn.kotolia.subtitles.TranslationMode
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 
 internal data class CloudProgress(val translated: Int, val required: Int, val retrying: Int = 0)
 
-internal suspend fun LibraryStore.translateRegenerated(media: String, style: String, result: RowData) {
+internal suspend fun CaptionHost.translateRegenerated(media: String, style: String, result: RowData) {
     cloud.whileEnabled { config ->
         for (entry in result.list("regenerated")) {
             val view = refreshSubtitles(media, confirmed = true) ?: break
@@ -28,7 +33,7 @@ internal suspend fun LibraryStore.translateRegenerated(media: String, style: Str
     }
 }
 
-internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, intent: TranslationIntent) {
+internal fun CaptionHost.translateCloud(style: String, automatic: Boolean, intent: TranslationIntent) {
     val media = id
     val source = subtitleSnapshot
     beginCaptions(CaptionOperation.Translate, follow = true)
@@ -41,7 +46,7 @@ internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, inte
 }
 
 /** Conflate notifications, never overlapping plans: each new plan supersedes the previous session token. */
-internal suspend fun LibraryStore.followCloud(
+internal suspend fun CaptionHost.followCloud(
     useCloud: Boolean, media: String, style: String, automatic: Boolean,
     generate: suspend (publish: () -> Unit) -> Unit,
 ) {
@@ -89,7 +94,7 @@ internal suspend fun LibraryStore.followCloud(
 }
 
 private class CloudTranslation(
-    private val store: LibraryStore,
+    private val store: CaptionHost,
     private val config: CloudProfile,
     private val media: String,
     private val style: String,

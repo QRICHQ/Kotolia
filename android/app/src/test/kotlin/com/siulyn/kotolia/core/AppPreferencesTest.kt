@@ -1,4 +1,4 @@
-package com.siulyn.kotolia.app
+package com.siulyn.kotolia.core
 
 import com.siulyn.kotolia.MemorySettings
 import org.junit.Assert.*

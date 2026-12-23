@@ -1,6 +1,6 @@
 package com.siulyn.kotolia.cloud
 
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import androidx.core.content.edit

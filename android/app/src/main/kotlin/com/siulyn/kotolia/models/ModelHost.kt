@@ -1,10 +1,10 @@
 package com.siulyn.kotolia.models
 
-import com.siulyn.kotolia.app.AppPreferences
-import com.siulyn.kotolia.app.LibraryTask
+import com.siulyn.kotolia.core.AppPreferences
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.cloud.CloudHost
 import com.siulyn.kotolia.downloads.DownloadHost
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
+import com.siulyn.kotolia.core.SubtitleSnapshot
 
 /** Model choices depend on saved settings, the active provider and the current subtitle version. */
 internal interface ModelHost : DownloadHost, CloudHost {

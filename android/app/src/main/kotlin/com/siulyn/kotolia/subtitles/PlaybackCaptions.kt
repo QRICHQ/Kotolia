@@ -4,7 +4,6 @@ import com.siulyn.kotolia.core.ModelRecord
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.SuggestedAction
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.models.automaticResources
@@ -55,7 +54,7 @@ internal class PlaybackCaptions {
     }
 
     // Playback can start before the player, models and selected timeline are all ready.
-    fun follow(store: LibraryStore, mediaId: String, playing: Boolean): Unit = with(store) {
+    fun follow(store: CaptionHost, mediaId: String, playing: Boolean): Unit = with(store) {
         if (selectedMedia?.isWaitingForCache == true || mediaId != id || (playbackDuration <= 0 && !webLive)) return
         if (!consume(playing, canEditStudio && models.isNotEmpty())) return
         val action = playbackTask() ?: return
@@ -68,19 +67,19 @@ internal class PlaybackCaptions {
         }
     }
 
-    fun resolve(store: LibraryStore, accept: Boolean): Unit = with(store) {
+    fun resolve(store: CaptionHost, accept: Boolean): Unit = with(store) {
         val missing = offer
         offer = emptyList()
         if (accept && missing.isNotEmpty()) startPlaybackTask(missing)
         else if (!accept && webCaptionSource.isNotEmpty() && (webLive || timeline.rows.isEmpty())) close()
     }
 
-    private fun LibraryStore.playbackTask() = openingTask(
+    private fun CaptionHost.playbackTask() = openingTask(
         webLive, webCaptionSource.isNotEmpty(), subtitleVersion.playbackAction,
         subtitleVersion.pendingTranslation && autoTranslateCurrent,
     )
 
-    private fun LibraryStore.startPlaybackTask(missing: List<ModelRecord>) {
+    private fun CaptionHost.startPlaybackTask(missing: List<ModelRecord>) {
         if (taskRunning || selectedMedia == null) return
         val style = subtitleVersion.selectedStyle ?: preferredStyle
         if (webLive) previousWebRun = subtitleVersion.run

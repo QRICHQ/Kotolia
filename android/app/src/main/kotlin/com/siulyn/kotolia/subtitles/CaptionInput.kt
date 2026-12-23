@@ -2,7 +2,6 @@ package com.siulyn.kotolia.subtitles
 
 import androidx.annotation.StringRes
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.address
 import com.siulyn.kotolia.core.CaptionRequest
 import com.siulyn.kotolia.core.WindowResult
@@ -35,7 +34,7 @@ internal interface CaptionInput {
     suspend fun request(command: AudioCommand, vararg args: Pair<String, Any>): RowData
 }
 
-internal class PlaybackInput(private val store: LibraryStore) : CaptionInput, CaptionRuntime {
+internal class PlaybackInput(private val store: CaptionHost) : CaptionInput, CaptionRuntime {
     override val captionPosition get() = store.captionPosition
     override val connection get() = store.captionTask.connection
     override fun translationPosition(media: String, token: String) = store.prepareTranslation(media, token).second

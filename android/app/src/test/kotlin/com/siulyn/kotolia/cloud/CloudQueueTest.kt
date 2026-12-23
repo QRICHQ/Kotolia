@@ -1,6 +1,6 @@
 package com.siulyn.kotolia.cloud
 
-import com.siulyn.kotolia.subtitles.SubtitleSnapshot
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.core.obj
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*

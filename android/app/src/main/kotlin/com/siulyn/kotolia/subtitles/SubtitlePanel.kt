@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.cueText
+import com.siulyn.kotolia.core.CueTimeline
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.SubtitleCue

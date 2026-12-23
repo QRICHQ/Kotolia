@@ -1,7 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.core.CoreClient
-import com.siulyn.kotolia.playback.PlaybackClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext

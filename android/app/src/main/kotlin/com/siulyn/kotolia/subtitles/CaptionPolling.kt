@@ -1,6 +1,5 @@
 package com.siulyn.kotolia.subtitles
 
-import com.siulyn.kotolia.app.LibraryStore
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -30,7 +29,7 @@ internal class CaptionPollPolicy(private var waiting: Boolean) {
     }
 }
 
-internal suspend fun LibraryStore.pollCaptionTask(translating: Boolean) {
+internal suspend fun CaptionHost.pollCaptionTask(translating: Boolean) {
     val policy = CaptionPollPolicy(translating)
     while (currentCoroutineContext().isActive) {
         delay(policy.delayMs(captionTask.inferring || listening, timeline.rows.size))

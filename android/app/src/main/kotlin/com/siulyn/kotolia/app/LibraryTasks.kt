@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.core.LibraryTask
+import com.siulyn.kotolia.core.TaskOutcome
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.diagnostics.Diagnostics

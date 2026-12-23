@@ -3,12 +3,11 @@ package com.siulyn.kotolia.subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.clock
 
 /** What was heard and what was translated of a film that is written window by window. */
-internal fun captionLayers(store: LibraryStore): CaptionLayers? {
+internal fun captionLayers(store: CaptionHost): CaptionLayers? {
     val windows = store.captions.coverage?.takeIf { it.durationMs > 0 } ?: return null
     val view = store.subtitleSnapshot
     if (store.captions.before.isNotEmpty() && view.version.run == store.captions.before)
@@ -21,7 +20,7 @@ internal fun captionLayers(store: LibraryStore): CaptionLayers? {
 }
 
 /** How far any other running work has come, or null while there is no honest measure. */
-internal fun captionFraction(store: LibraryStore): Float? {
+internal fun captionFraction(store: CaptionHost): Float? {
     if (store.downloadingPack) return store.packDownload?.fraction?.toFloat()?.coerceIn(0f, 1f)
     val captions = store.captions
     if (captions.sequential) return null
@@ -36,7 +35,7 @@ internal fun captionFraction(store: LibraryStore): Float? {
 }
 
 @Composable
-internal fun captionStatus(store: LibraryStore, compact: Boolean = false): String {
+internal fun captionStatus(store: CaptionHost, compact: Boolean = false): String {
     if (store.stopping && store.captionActive) return stringResource(R.string.stopping_task)
     val view = store.subtitleSnapshot
     val status = store.captions.status

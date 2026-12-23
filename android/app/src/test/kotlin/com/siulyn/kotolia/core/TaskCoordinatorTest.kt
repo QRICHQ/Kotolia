@@ -1,4 +1,4 @@
-package com.siulyn.kotolia.app
+package com.siulyn.kotolia.core
 
 import kotlinx.coroutines.*
 import org.junit.Assert.*

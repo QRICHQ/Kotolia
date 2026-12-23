@@ -1,10 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.app.LibraryTask
-import com.siulyn.kotolia.cloud.followCloud
-import com.siulyn.kotolia.cloud.translateRegenerated
+import com.siulyn.kotolia.core.LibraryTask
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.models.captionSplit
 import com.siulyn.kotolia.models.installMissingModels
@@ -12,7 +9,7 @@ import com.siulyn.kotolia.models.modelId
 import com.siulyn.kotolia.models.preferredStyle
 import com.siulyn.kotolia.models.translationContext
 
-internal fun LibraryStore.listen(
+internal fun CaptionHost.listen(
     start: CaptionStart, missing: List<ModelRecord>, options: RecognitionOptions = RecognitionOptions(),
 ) {
     if (!canEditStudio) return

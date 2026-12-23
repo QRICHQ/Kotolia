@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.CueText
 import com.siulyn.kotolia.core.SubtitleCue
 import android.content.ClipData
 import androidx.compose.animation.core.animateFloatAsState

@@ -1,10 +1,5 @@
-package com.siulyn.kotolia.subtitles
+package com.siulyn.kotolia.core
 
-import com.siulyn.kotolia.core.CoreClient
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.SubtitleRun
-import com.siulyn.kotolia.core.SubtitleVersion
-import com.siulyn.kotolia.core.list
 
 /** Publish view and timing index together; parsing and index creation stay on the core client dispatcher. */
 internal class SubtitleSnapshot(

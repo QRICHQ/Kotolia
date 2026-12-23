@@ -1,4 +1,4 @@
-package com.siulyn.kotolia.app
+package com.siulyn.kotolia.core
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf

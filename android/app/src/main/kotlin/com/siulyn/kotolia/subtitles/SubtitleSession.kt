@@ -1,9 +1,9 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleSnapshot
 import com.siulyn.kotolia.core.SubtitleTrack
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.CoreClient
 import com.siulyn.kotolia.core.SubtitleCommand
 import com.siulyn.kotolia.core.CoreFailure
@@ -74,7 +74,7 @@ internal class SubtitleSession {
         }
     }
 
-    fun chooseTrack(store: LibraryStore, track: SubtitleTrack): Unit = with(store) {
+    fun chooseTrack(store: CaptionHost, track: SubtitleTrack): Unit = with(store) {
         val item = selectedMedia ?: return
         if (!canEditStudio) return
         val edit = reads.invalidate()
@@ -105,7 +105,7 @@ internal class SubtitleSession {
         }
     }
 
-    fun update(store: LibraryStore, core: CoreClient, command: SubtitleCommand): Unit = with(store) {
+    fun update(store: CaptionHost, core: CoreClient, command: SubtitleCommand): Unit = with(store) {
         val initial = command == SubtitleCommand.Load
         if (!initial && !canEditStudio) {
             note = message(R.string.wait_for_the_current_task_to_finish)
@@ -151,7 +151,7 @@ internal class SubtitleSession {
         }
     }
 
-    suspend fun refresh(store: LibraryStore, core: CoreClient, mediaId: String, confirmed: Boolean): SubtitleSnapshot? {
+    suspend fun refresh(store: CaptionHost, core: CoreClient, mediaId: String, confirmed: Boolean): SubtitleSnapshot? {
         if (mediaId != store.id || mediaId.isEmpty() || updating) return null
         val read = reads.begin(confirmed) ?: return null
         try {
