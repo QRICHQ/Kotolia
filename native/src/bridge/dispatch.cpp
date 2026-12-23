@@ -1,4 +1,13 @@
 #include "diagnostics/log.hpp"
+#include "media/input.hpp"
+#include "media/links.hpp"
+#include "network/hls.hpp"
+#include "network/preview.hpp"
+#include "network/stream.hpp"
+#include "inference/translation.hpp"
+#include "subtitles/playback_store.hpp"
+#include "bridge/work.hpp"
+#include "job.hpp"
 #include "bridge/command.hpp"
 #include "database/voiceprints.hpp"
 #include "subtitles/cloud.hpp"
@@ -71,15 +80,7 @@ static J call(const string &root, J &q, const MediaInput &source) {
     if (op == "streamCipher") return stream_cipher(q);
     if (op == "streamRange")
         return stream_range(str(q, "session"));
-    if (op == "rangePlan") {
-        int64_t duration = q.at("duration"), length = q.at("length");
-        require(length > 0 && duration > 0 && duration <= 86400000, "Invalid on-demand video");
-        J windows = J::array();
-        for (int64_t t = 0; t < duration; t += 30000)
-            windows.push_back({{"anchor", t}, {"end", std::min<int64_t>(duration, t + 30000)}});
-        auto key = hash_text(q.dump());
-        return {{"windows", windows}, {"fingerprint", key}, {"length", length}};
-    }
+    if (op == "rangePlan") return plan_ranges(q);
     if (op == "captionPlan") return caption_plan(q);
     if (op == "playlist") return plan_playlist(q);
     if (op == "merge") {

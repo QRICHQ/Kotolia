@@ -1,4 +1,6 @@
 #include "hls_cipher.hpp"
+#include "stream.hpp"
+#include "job.hpp"
 #include "kotolia_core.h"
 #include <condition_variable>
 #include <cstring>

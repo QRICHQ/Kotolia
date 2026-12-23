@@ -1,5 +1,5 @@
 #pragma once
-#include "core.hpp"
+#include "job.hpp"
 
 namespace kt {
 // The app has one active inference/maintenance job. Preview downloads

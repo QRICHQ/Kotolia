@@ -1,4 +1,7 @@
 #include "playback_store.hpp"
+#include "models/catalog.hpp"
+#include "models/install.hpp"
+#include "job.hpp"
 #include "versions.hpp"
 #include "speaker_session.hpp"
 

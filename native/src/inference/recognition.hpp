@@ -1,4 +1,6 @@
 #pragma once
+#include "media/input.hpp"
+#include "job.hpp"
 #include "database/voiceprints.hpp"
 #include "separation.hpp"
 

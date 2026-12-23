@@ -1,4 +1,5 @@
 #include "preview_server.hpp"
+#include "preview.hpp"
 
 namespace kt {
 namespace {

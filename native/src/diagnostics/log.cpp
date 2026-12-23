@@ -1,4 +1,5 @@
 #include "log.hpp"
+#include "models/catalog.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>

@@ -1,4 +1,8 @@
 #include "recognition.hpp"
+#include "models/catalog.hpp"
+#include "media/input.hpp"
+#include "network/stream.hpp"
+#include "job.hpp"
 #include "resources.hpp"
 #include "speaker_matches.hpp"
 #include "kotolia_audio.h"

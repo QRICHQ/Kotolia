@@ -1,4 +1,6 @@
-#include "bridge/command.hpp"
+#include "models/catalog.hpp"
+#include "models/install.hpp"
+#include "caption_task.hpp"
 #include "inference/recognition.hpp"
 #include "versions.hpp"
 #include <algorithm>

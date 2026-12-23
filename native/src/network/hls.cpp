@@ -1,4 +1,6 @@
 #include <map>
+#include "hls.hpp"
+#include "job.hpp"
 #include "hls_cipher.hpp"
 #include <fstream>
 #include <sstream>

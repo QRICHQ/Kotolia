@@ -1,7 +1,19 @@
-#include "bridge/command.hpp"
+#include "hash.hpp"
+#include "hls.hpp"
 #include <algorithm>
 
 namespace kt {
+// Split one on-demand file into fixed windows for range requests.
+J plan_ranges(const J &q) {
+    int64_t duration = q.at("duration"), length = q.at("length");
+    require(length > 0 && duration > 0 && duration <= 86400000, "Invalid on-demand video");
+    J windows = J::array();
+    for (int64_t t = 0; t < duration; t += 30000)
+        windows.push_back({{"anchor", t}, {"end", std::min<int64_t>(duration, t + 30000)}});
+    auto key = hash_text(q.dump());
+    return {{"windows", windows}, {"fingerprint", key}, {"length", length}};
+}
+
 J plan_playlist(const J &q) {
     bool online = q.value("online", false);
     auto plan = playlist(q.at("content"), online || q.value("inspectLive", false));

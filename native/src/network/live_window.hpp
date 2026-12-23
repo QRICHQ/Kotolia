@@ -1,4 +1,6 @@
 #pragma once
+#include "hash.hpp"
+#include "hls.hpp"
 
 #include "core.hpp"
 #include <algorithm>

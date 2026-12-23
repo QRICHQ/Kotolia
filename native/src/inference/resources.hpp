@@ -1,4 +1,6 @@
 #pragma once
+#include "models/catalog.hpp"
+#include "models/install.hpp"
 #include "core.hpp"
 
 namespace kt {

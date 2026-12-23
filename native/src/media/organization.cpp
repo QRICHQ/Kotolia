@@ -1,4 +1,5 @@
 #include "bridge/command.hpp"
+#include "links.hpp"
 #include "series.hpp"
 
 namespace kt {

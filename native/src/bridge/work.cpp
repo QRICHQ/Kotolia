@@ -1,4 +1,6 @@
 #include "work.hpp"
+#include "network/stream.hpp"
+#include "job.hpp"
 
 namespace kt {
 static std::mutex busy;

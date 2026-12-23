@@ -1,9 +1,12 @@
 #pragma once
-#include "bridge/command.hpp"
+#include "caption_task.hpp"
+#include "versions.hpp"
 #include <optional>
 
 namespace kt {
 struct SpeakerBatch;
+
+J resume_plan(Database &db, const J &q);
 
 struct PlaybackOptions {
     const J &q;

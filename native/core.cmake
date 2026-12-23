@@ -13,6 +13,7 @@ file(READ resources/translation.json prompts)
 file(READ resources/MODELS_MANIFEST.json manifest)
 configure_file(resources/data.hpp.in data.hpp @ONLY)
 add_library(kotolia_core STATIC
+    src/hash.cpp
     src/bridge/dispatch.cpp
     src/bridge/work.cpp
     src/diagnostics/log.cpp

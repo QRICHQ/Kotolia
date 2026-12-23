@@ -55,6 +55,4 @@ public:
         return std::move(tail);
     }
 };
-
-J stream_cipher(const J &request);
 } // namespace kt
