@@ -1,6 +1,6 @@
 <div align="center">
+  <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <img src="assets/readme/hero-ja.png" width="100%" alt="再生ボタンの上でウインクする Kotolia のマスコット。隣にライブラリと二言語字幕の画面、下に字幕のタイムライン">
   <p><strong>字幕のない動画に、スマホの中で二言語字幕を</strong></p>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <strong>日本語</strong></p>
   <p>

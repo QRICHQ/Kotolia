@@ -1,6 +1,6 @@
 <div align="center">
+  <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <img src="assets/readme/hero-en.png" width="100%" alt="The Kotolia mascot winks over a play button beside the library and bilingual player, above a subtitle timeline">
   <p><strong>Bilingual subtitles for videos that have none, made on your phone</strong></p>
   <p><a href="README.md">简体中文</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a></p>
   <p>

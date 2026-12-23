@@ -1,6 +1,6 @@
 <div align="center">
+  <img src="ios/Kotolia/Assets.xcassets/KotoliaLogo.imageset/KotoliaLogo.png" width="96" alt="Kotolia">
   <h1>Kotolia</h1>
-  <img src="assets/readme/hero-zh.png" width="100%" alt="Kotolia 看板娘趴在播放按钮上眨眼，旁边是媒体库和双语播放界面，下方是一条字幕时间轴">
   <p><strong>在手机上给没有字幕的视频配上双语字幕</strong></p>
   <p><strong>简体中文</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="README.ja.md">日本語</a></p>
   <p>
