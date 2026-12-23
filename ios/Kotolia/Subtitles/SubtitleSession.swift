@@ -50,10 +50,21 @@ extension LibraryStore {
   func chooseTrack(_ track: Record) {
     guard let item = selected, !hasActiveTask else { return }
     let revision = subtitles.reads.invalidate()
+    let generation = studio.n("selectionGeneration")
     subtitles.choosingTrack = true
     Task {
       defer { if revision == subtitleRevision { subtitles.choosingTrack = false } }
-      let result = try? await SourceTracks.load(item, track: track, manual: true)
+      let result: Record?
+      do {
+        result = try await SourceTracks.load(item, track: track, generation: generation) {
+          revision == self.subtitleRevision
+        }
+      } catch let error as CoreFailure where error.code == "invalid_version" {
+        guard revision == subtitleRevision else { return }
+        note = failureMessage(error)
+        update("studio")
+        return
+      } catch { result = nil }
       guard revision == subtitleRevision else { return }
       if let rows = result?.list("pictures"), !rows.isEmpty {
         subtitles.showPictures(SubtitleSource.key(track), rows)
@@ -80,6 +91,7 @@ extension LibraryStore {
       request["translation"] = request["translation"] ?? selection.translation
     }
     launch {
+      guard revision == self.subtitleRevision else { return }
       if op == "studio", args.isEmpty, self.studio["rows"] == nil, let item = self.selected,
          let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
            transfer: self.streamCache ?? self.saving) {
@@ -88,7 +100,7 @@ extension LibraryStore {
         if item.n("tracks") == 0 {
           for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
             guard revision == self.subtitleRevision else { return }
-            if let result = try? await SourceTracks.load(item, track: track, manual: false),
+            if let result = try? await SourceTracks.load(item, track: track, current: { revision == self.subtitleRevision }),
                result.n("saved") == 1 { break }
           }
         }

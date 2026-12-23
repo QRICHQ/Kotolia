@@ -2,6 +2,44 @@ import XCTest
 @testable import Kotolia
 
 final class SessionTests: XCTestCase {
+  @MainActor func testLateTextTrackCannotUseAReselectedVideo() async throws {
+    let url = try XCTUnwrap(URL(string: "https://example.org/track.m3u8"))
+    let manifest = "#EXTM3U\n#EXTINF:5,\none.vtt\n#EXTINF:5,\ntwo.vtt\n#EXT-X-ENDLIST\n"
+    let reads = SubtitleReads()
+    for stop in [1, 2, 3, 0] {
+      let revision = reads.invalidate()
+      var requests = [String]()
+      do {
+        let rows = try await SourceTracks.textSegments(url, current: { revision == reads.revision }) { part in
+          requests.append(part.lastPathComponent)
+          await Task.yield()
+          if requests.count == stop {
+            reads.invalidate()
+            reads.invalidate()
+          }
+          return part == url ? manifest : "WEBVTT\n"
+        }
+        XCTAssertEqual(stop, 0)
+        XCTAssertEqual(requests, ["track.m3u8", "one.vtt", "two.vtt"])
+        XCTAssertEqual(rows.map { $0.n("duration") }, [5_000, 5_000])
+      } catch is CancellationError {
+        XCTAssertNotEqual(stop, 0)
+        XCTAssertEqual(requests.count, stop)
+      }
+    }
+  }
+
+  func testManualTrackSelectionPreservesZeroAndLargeGenerations() {
+    let automatic = SourceTracks.trackSelection(nil)
+    XCTAssertEqual(automatic["manualTrack"] as? Bool, false)
+    XCTAssertNil(automatic["selectionGeneration"])
+    for generation in [0, 4_294_967_297] {
+      let request = SourceTracks.trackSelection(generation)
+      XCTAssertEqual(request["manualTrack"] as? Bool, true)
+      XCTAssertEqual(request["selectionGeneration"] as? Int, generation)
+    }
+  }
+
   func testSnapshotsDistinguishLoadingFromEmptyAndPreserveEditedRows() {
     let loading = SubtitleSnapshot(["run": "old"])
     XCTAssertNil(loading.studio["rows"])

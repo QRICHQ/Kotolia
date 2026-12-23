@@ -54,32 +54,55 @@ enum SourceTracks {
     return try await Core.call("captionPlan", ["tracks":tracks, "target":target]).list("tracks")
   }
 
-  static func load(_ item: Record, track: Record, manual: Bool) async throws -> Record {
-    var request: Record = ["id":item.identifier,"manualTrack":manual]
+  /// A manual selection on a new video can have generation zero.
+  static func trackSelection(_ generation: Int?) -> Record {
+    guard let generation else { return ["manualTrack": false] }
+    return ["manualTrack": true, "selectionGeneration": generation]
+  }
+
+  private static func checkSelection(_ current: () -> Bool) throws {
+    try Task.checkCancellation()
+    guard current() else { throw CancellationError() }
+  }
+
+  @MainActor
+  static func load(_ item: Record, track: Record, generation: Int? = nil,
+                   current: () -> Bool) async throws -> Record {
+    try checkSelection(current)
+    var request = trackSelection(generation)
+    request["id"] = item.identifier
     if let index = track["index"] {
       request["index"] = index
       return try await Core.call("embeddedTracks", request, original: item["original"] as? OriginalVideo)
     }
     let url = try webURL(track.s("url"))
     var reader = CaptionReader()
-    let text = try await reader.read(url)
+    request["segments"] = try await textSegments(url, current: current) { try await reader.read($0) }
+    try checkSelection(current)
+    request["language"] = track.s("language")
+    return try await Core.call("reuseText", request)
+  }
+
+  @MainActor
+  static func textSegments(_ url: URL, current: () -> Bool,
+                           read: (URL) async throws -> String) async throws -> [Record] {
+    let text = try await read(url)
+    try checkSelection(current)
     var segments = [Record]()
     if text.hasPrefix("#EXTM3U") {
       let plan = try await Core.call("captionPlan", ["content":text])
       let deadline = Date().addingTimeInterval(18)
       for part in plan.list("parts") {
-        try Task.checkCancellation()
+        try checkSelection(current)
         let child = try webURL(part.s("url"), relativeTo:url)
         guard child.scheme == url.scheme, child.host == url.host, child.port == url.port,
               Date() < deadline else { throw URLError(.badURL) }
-        let content = try await reader.read(child)
+        let content = try await read(child)
         segments.append(["duration":part.n("duration"),"content":content])
       }
     } else { segments = [["content":text]] }
-    try Task.checkCancellation()
-    request["segments"] = segments
-    request["language"] = track.s("language")
-    return try await Core.call("reuseText", request)
+    try checkSelection(current)
+    return segments
   }
 }
 
