@@ -32,7 +32,7 @@ final class DownloadTests: XCTestCase {
     preview.endpoint = "local-preview"
     let page: Record = ["duration": 30_000, "webCaptionSource": source.absoluteString, "waitingForCache": preview.token]
     XCTAssertEqual(MediaRecord(row: page).withPreview(preview.endpoint, live: preview.live).row.n("webLive"), 0)
-    preview.live = true
+    preview.markLive()
     let ready = MediaRecord(row: page).withPreview(preview.endpoint, live: preview.live).row
     XCTAssertEqual(ready.n("webLive"), 1)
     XCTAssertEqual(ready.s("preview"), preview.endpoint)
@@ -44,13 +44,14 @@ final class DownloadTests: XCTestCase {
   func testOnlyDisposablePreviewIsCancelledWhenPlayerCloses() async throws {
     var downloads = DownloadManager()
     let saved = PlaybackDownload(URL(string: "https://example.org/saved.mp4")!, "Test", 0, "saved")
-    saved.onDemand = true
+    saved.preparePreview()
     saved.mediaID = "original"
     saved.worker = Task { @MainActor in }
     downloads.preview = saved
     downloads.promote(saved)
     downloads.discardPreview()
     XCTAssertNil(downloads.preview)
+    XCTAssertTrue(saved.onDemand && saved.promoted)
     XCTAssertFalse(saved.streaming)
     XCTAssertFalse(try XCTUnwrap(saved.worker).isCancelled)
     XCTAssertTrue(downloads.matching(source: nil, media: "original") === saved)
@@ -69,11 +70,11 @@ final class DownloadTests: XCTestCase {
   func testCancelledTicketDoesNotConsumeCapacity() async {
     var downloads = DownloadManager()
     let cancelled = PlaybackDownload(URL(string: "https://example.org/1.mp4")!, "Test", 0, "cancelled")
-    cancelled.queued = true
+    cancelled.enqueue()
     cancelled.worker = Task { @MainActor in }
     cancelled.worker?.cancel()
     let next = PlaybackDownload(URL(string: "https://example.org/2.mp4")!, "Test", 0, "next")
-    next.queued = true
+    next.enqueue()
     downloads.add(cancelled)
     downloads.add(next)
     downloads.admit()
@@ -89,11 +90,14 @@ final class DownloadTests: XCTestCase {
     let videos = (0..<6).map { index in
       PlaybackDownload(URL(string: "https://example.org/\(index).mp4")!, "Test", 0, UUID().uuidString)
     }
-    for video in videos { video.queued = true }
+    for video in videos { video.enqueue() }
     for video in videos { store.downloads.add(video) }
     store.downloads.admit()
     XCTAssertEqual(videos.map(\.queued), [false, false, false, true, true, true])
-    videos[1].completed = true
+    videos[1].beginFinalization()
+    XCTAssertFalse(store.downloads.hasRoom)
+    videos[1].complete()
+    XCTAssertTrue(videos[1].finalizing)
     store.downloads.admit()
     XCTAssertFalse(videos[3].queued)
     XCTAssertTrue(videos[4].queued)

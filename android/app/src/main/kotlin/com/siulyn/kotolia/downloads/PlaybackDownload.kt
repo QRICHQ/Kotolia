@@ -19,7 +19,58 @@ internal class PlaybackDownload(
 ) {
     private var requestedStart = 0L
     private var opening = false
-    var queued by mutableStateOf(false)
+    private enum class Phase { Queued, Transferring, Finalizing, Completed }
+    private enum class Purpose { Preview, Promoted, Save }
+    private enum class Transport { Seekable, Plain, Live }
+
+    private var phase by mutableStateOf(Phase.Transferring)
+    @Volatile private var purpose = Purpose.Save
+    private var transport by mutableStateOf(Transport.Seekable)
+    val queued get() = phase == Phase.Queued
+    val completed get() = phase == Phase.Completed
+    // A retained completed preview must still hide pause and play actions.
+    val finalizing get() = phase == Phase.Finalizing || completed
+    val occupiesSlot get() = phase == Phase.Transferring || phase == Phase.Finalizing
+    val plainTransfer get() = transport == Transport.Plain
+    val live get() = transport == Transport.Live
+    // The native session keeps its original wait mode even after promotion.
+    val onDemand get() = purpose != Purpose.Save
+    val promoted get() = purpose == Purpose.Promoted
+    val streaming get() = purpose == Purpose.Preview
+
+    fun preparePreview() {
+        check(phase == Phase.Transferring && purpose == Purpose.Save)
+        purpose = Purpose.Preview
+    }
+
+    fun promote() {
+        check(streaming)
+        purpose = Purpose.Promoted
+    }
+
+    fun enqueue() {
+        check(phase == Phase.Transferring && !onDemand)
+        phase = Phase.Queued
+    }
+
+    fun admit() {
+        check(queued)
+        phase = Phase.Transferring
+        admission.complete(Unit)
+    }
+
+    fun markLive() { transport = Transport.Live }
+
+    fun beginFinalization() {
+        // HLS starts finalization before merging. Direct downloads enter at the file move.
+        if (phase == Phase.Transferring) phase = Phase.Finalizing
+    }
+
+    fun complete() {
+        check(phase == Phase.Finalizing)
+        phase = Phase.Completed
+    }
+
     val admission = CompletableDeferred<Unit>()
     val budget = DownloadBudget()
     val token = UUID.randomUUID().toString()
@@ -27,27 +78,18 @@ internal class PlaybackDownload(
     @Volatile var captionManifest: String? = null
     @Volatile var rangeValidator = ""
     var mediaId = ""
-    var plainTransfer by mutableStateOf(false)
-    var onDemand = false
-    @Volatile var live = false
-    @Volatile var promoted = false
-    // A playback cache becomes a background producer when saved. The core
-    // marks individual player reads separately from speculative prefetch.
-    val streaming get() = onDemand && !promoted
     fun startingPlayback(store: LibraryStore) =
         streaming || (!plainTransfer && endpoint.isEmpty() &&
             (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
 
     var registerSave: (suspend () -> Unit)? = null
     var endpoint by mutableStateOf("")
-    var finalizing by mutableStateOf(false)
     var bytes by mutableLongStateOf(0L)
     var total by mutableLongStateOf(0L)
     var downloaded by mutableStateOf<List<JSONObject>>(emptyList())
     var segments by mutableIntStateOf(0)
     var count by mutableIntStateOf(0)
     var speed by mutableLongStateOf(0L)
-    var completed by mutableStateOf(false)
     val percent get() = when {
         completed -> 100
         count > 0 -> segments * 100 / count
@@ -143,7 +185,7 @@ internal class PlaybackDownload(
         suspend fun plain() {
             if (streaming) throw CancellationException()
             withContext(Dispatchers.Main) {
-                plainTransfer = true
+                transport = Transport.Plain
                 store.finishCacheWait(token)
                 if (promoted) {
                     registerSave?.invoke()

@@ -21,7 +21,7 @@ extension LibraryStore {
           (link.scheme == "https" || link.host == "127.0.0.1")
         preview.captionManifest = safe && text.contains("TYPE=SUBTITLES") ? text : ""
       }
-      var plan = try await Core.call("playlist", ["content": text, "inspectLive": preview.onDemand && !preview.promoted])
+      var plan = try await Core.call("playlist", ["content": text, "inspectLive": preview.streaming])
       try? manager.removeItem(at: manifest)
       if let next = plan.list("variants").first {
         if !next.s("audio").isEmpty { audio = try webURL(next.s("audio"), relativeTo: base) }
@@ -29,7 +29,7 @@ extension LibraryStore {
         continue
       }
       if plan.n("live") == 1 {
-        preview.live = true
+        preview.markLive()
         var plans = [plan], bases = [base]
         if let audio {
           bases.append(try await transfer(audio, to: manifest, limit: 8 * 1024 * 1024, video: preview))
@@ -124,7 +124,7 @@ extension LibraryStore {
       }
       guard preview.segments == parts.count else { throw Problem(AppLanguage.text("Incomplete download")) }
       try Task.checkCancellation()
-      preview.finalizing = true
+      preview.beginFinalization()
       _ = try await Core.call("merge", ["id": file.lastPathComponent, "plan": plan, "preview":true])
       return
     }

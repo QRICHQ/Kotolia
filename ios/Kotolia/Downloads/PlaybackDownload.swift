@@ -14,7 +14,58 @@ final class PlaybackDownload: ObservableObject {
   }
 
   let key: String
-  @Published var queued = false
+  private enum Phase { case queued, transferring, finalizing, completed }
+  private enum Purpose { case preview, promoted, save }
+  private enum Transport { case seekable, plain, live }
+
+  @Published private var phase = Phase.transferring
+  private var purpose = Purpose.save
+  @Published private var transport = Transport.seekable
+  var queued: Bool { phase == .queued }
+  var completed: Bool { phase == .completed }
+  // A retained completed preview must still hide pause and play actions.
+  var finalizing: Bool { phase == .finalizing || completed }
+  var occupiesSlot: Bool { phase == .transferring || phase == .finalizing }
+  var plainTransfer: Bool { transport == .plain }
+  var live: Bool { transport == .live }
+  // The native session keeps its original wait mode even after promotion.
+  var onDemand: Bool { purpose != .save }
+  var promoted: Bool { purpose == .promoted }
+  var streaming: Bool { purpose == .preview }
+
+  func preparePreview() {
+    precondition(phase == .transferring && purpose == .save)
+    purpose = .preview
+  }
+
+  func promote() {
+    precondition(streaming)
+    purpose = .promoted
+  }
+
+  func enqueue() {
+    precondition(phase == .transferring && !onDemand)
+    phase = .queued
+  }
+
+  func admit() {
+    precondition(queued)
+    phase = .transferring
+    admission.continuation.finish()
+  }
+
+  func markLive() { transport = .live }
+
+  func beginFinalization() {
+    // HLS starts finalization before merging. Direct downloads enter at the file move.
+    if phase == .transferring { phase = .finalizing }
+  }
+
+  func complete() {
+    precondition(phase == .finalizing)
+    phase = .completed
+  }
+
   let admission = AsyncStream<Void>.makeStream()
   let budget = DownloadBudget()
   private weak var traffic: PlaybackTraffic?
@@ -25,13 +76,6 @@ final class PlaybackDownload: ObservableObject {
   var mediaID = ""
   private var requestedStart = 0
   private var opening = false
-  @Published var plainTransfer = false
-  var onDemand = false
-  var live = false
-  var promoted = false
-  // A playback cache becomes a background producer when saved. The core
-  // marks individual player reads separately from speculative prefetch.
-  var streaming: Bool { onDemand && !promoted }
   func startingPlayback(_ store: LibraryStore) -> Bool {
     streaming || (!plainTransfer && endpoint.isEmpty &&
       (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
@@ -39,7 +83,6 @@ final class PlaybackDownload: ObservableObject {
 
   var registerSave: (() async throws -> Void)?
   @Published var endpoint = ""
-  @Published var finalizing = false
   @Published var bytes = 0
   @Published var total = 0
   @Published var count = 0
@@ -66,7 +109,6 @@ final class PlaybackDownload: ObservableObject {
   private(set) var windows: HLSWindows?
   var rangeValidator = ""
   var mergedVideo: URL?
-  @Published var completed = false
   var percent: Int {
     if completed { return 100 }
     if count > 0 { return segments * 100 / count }
@@ -155,7 +197,7 @@ final class PlaybackDownload: ObservableObject {
   func direct(_ store: LibraryStore) async throws {
     func plain() async throws {
       if streaming { throw CancellationError() }
-      plainTransfer = true
+      transport = .plain
       store.finishCacheWait(token)
       if promoted, let registerSave {
         try await registerSave()

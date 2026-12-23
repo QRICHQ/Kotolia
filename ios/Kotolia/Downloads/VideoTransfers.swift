@@ -15,7 +15,7 @@ extension LibraryStore {
   func prepareStream(_ item: inout MediaRecord) {
     guard let source = try? PlaybackDownload.mediaURL(item.url), PlaybackDownload.supports(source) else { return }
     if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
-      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.id)) && !$0.completed && !$0.queued
+      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.id)) && $0.occupiesSlot
     }) {
       if session.mediaID.isEmpty { session.mediaID = item.id }
       if !session.endpoint.isEmpty { item = item.withPreview(session.endpoint, live: session.live) }
@@ -26,7 +26,7 @@ extension LibraryStore {
     let key = UUID().uuidString
     let session = PlaybackDownload(source, item.title, item.position, key)
     session.mediaID = item.id
-    session.onDemand = true
+    session.preparePreview()
     item = item.waitingFor(session.token)
     downloads.preview = session
     UserDefaults.standard.set(key, forKey: "transientPreview")
@@ -73,7 +73,7 @@ extension LibraryStore {
     }
     let session = PlaybackDownload(source, title, position, key)
     session.mediaID = streamID
-    session.queued = !canDownload
+    if !canDownload { session.enqueue() }
     if session.queued {
       session.bytes = existing?.bytes ?? 0
       session.total = existing?.total ?? 0
@@ -139,7 +139,7 @@ extension LibraryStore {
         else if hls { try await fetchHLS(source, to: session.file, preview: session) }
         else { try await session.direct(self) }
         try Task.checkCancellation()
-        session.finalizing = true
+        session.beginFinalization()
         let dest = Core.root.appending(path: path)
         try manager.moveItem(at: session.file, to: dest)
         let saved = try await Core.call("add", ["path":path, "url":source.absoluteString, "title":title, "preview":true,
@@ -147,7 +147,7 @@ extension LibraryStore {
         try await status("completed")
         Diagnostics.event("download.completed")
         if hls && manager.fileExists(atPath: dest.path) { session.mergedVideo = dest }
-        session.completed = true
+        session.complete()
         session.mediaID = saved.identifier
         if session.endpoint.isEmpty || selectedMedia?.preview != session.endpoint { releasePlaybackDownload(session) }
         else if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }

@@ -46,7 +46,7 @@ internal class DownloadManager(private val prefs: SharedPreferences) {
         check(preview === stream)
         queue.add(stream)
         preview = null
-        stream.promoted = true
+        stream.promote()
     }
 }
 
@@ -60,15 +60,14 @@ internal class DownloadQueue {
     fun add(session: PlaybackDownload) { entries.add(session) }
     fun remove(session: PlaybackDownload) = entries.remove(session)
 
-    fun hasRoom(limit: Int) = entries.count { !it.completed && !it.queued } < limit
+    fun hasRoom(limit: Int) = entries.count { it.occupiesSlot } < limit
 
     fun admit(limit: Int) {
         // Completing a ticket can immediately resume a worker and mutate the list.
         for (session in entries.toList()) {
             if (!hasRoom(limit)) break
             if (session.queued && session.worker?.isCancelled != true) {
-                session.queued = false
-                session.admission.complete(Unit)
+                session.admit()
             }
         }
     }

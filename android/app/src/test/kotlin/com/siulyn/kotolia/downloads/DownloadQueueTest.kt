@@ -16,7 +16,7 @@ class DownloadQueueTest {
         val preview = PlaybackDownload(source, "Test", 0, "event").apply { endpoint = "local-preview" }
         val page = obj("duration" to 30000, "webCaptionSource" to source, "waitingForCache" to preview.token)
         assertFalse(MediaRecord(page).withPreview(preview.endpoint, preview.live).row.optBoolean("webLive"))
-        preview.live = true
+        preview.markLive()
         val ready = MediaRecord(page).withPreview(preview.endpoint, preview.live).row
         assertTrue(ready.getBoolean("webLive"))
         assertEquals(preview.endpoint, ready.getString("preview"))
@@ -29,7 +29,7 @@ class DownloadQueueTest {
         val queue = DownloadQueue()
         val items = List(5, ::transfer)
         for (item in items) {
-            item.queued = true
+            item.enqueue()
             queue.add(item)
         }
         items[2].worker = Job().apply { cancel() }
@@ -37,7 +37,10 @@ class DownloadQueueTest {
         assertEquals(listOf(false, false, true, true, true), items.map { it.queued })
         queue.admit(1)
         assertFalse(queue.hasRoom(1))
-        items[0].completed = true
+        items[0].beginFinalization()
+        assertFalse(queue.hasRoom(2))
+        items[0].complete()
+        assertTrue(items[0].finalizing)
         queue.admit(2)
         assertTrue(items[3].admission.isCompleted)
         assertFalse(items[4].admission.isCompleted)
@@ -65,13 +68,14 @@ class DownloadQueueTest {
     @Test fun closingPlaybackCancelsOnlyTheDisposablePreview() {
         val downloads = DownloadManager(MemorySettings().prefs)
         fun preview(key: String) = PlaybackDownload("https://example.org/$key.mp4", key, 0, key).apply {
-            onDemand = true
+            preparePreview()
             worker = Job()
         }
         val saved = preview("saved")
         downloads.preview = saved
         downloads.promote(saved)
         downloads.discardPreview()
+        assertTrue(saved.onDemand && saved.promoted)
         assertFalse(saved.streaming)
         assertFalse(saved.worker!!.isCancelled)
         val temporary = preview("temporary")

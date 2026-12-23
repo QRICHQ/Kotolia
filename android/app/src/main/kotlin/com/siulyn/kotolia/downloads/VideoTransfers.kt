@@ -35,7 +35,7 @@ internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
     if (streamCache?.source != source || !next.supportsPreview) downloads.discardPreview()
     if (!next.supportsPreview) return next
     val ext = downloadableExtension(source) ?: return next
-    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == next.id)) && !it.completed && !it.queued }
+    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == next.id)) && it.occupiesSlot }
     if (shared != null) {
         if (shared.mediaId.isEmpty()) shared.mediaId = next.id
         if (shared.endpoint.isNotEmpty()) return next.withPreview(shared.endpoint, shared.live)
@@ -45,7 +45,7 @@ internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
     if (!source.startsWith("nas://") && state.downloads.any { it.url == source }) return next
     val key = UUID.randomUUID().toString()
     val session = PlaybackDownload(source, next.title, next.position, key)
-    session.onDemand = true
+    session.preparePreview()
     session.mediaId = next.id
     downloads.preview = session
     prefs.edit { putString("transientPreview", key) }
@@ -131,7 +131,7 @@ internal fun LibraryStore.downloadVideo(
     val session = PlaybackDownload(source, title, position, existing?.id ?: key)
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
-    session.queued = !canDownload
+    if (!canDownload) session.enqueue()
     if (session.queued) {
         session.bytes = existing?.bytes ?: 0
         session.total = existing?.total ?: 0
@@ -181,14 +181,14 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 else -> session.direct(this, file, ext)
             }
             currentCoroutineContext().ensureActive()
-            session.finalizing = true
+            session.beginFinalization()
             withContext(NonCancellable) {
                 checkForUser(file.renameTo(File(root,path))) { message(R.string.unable_to_save_video) }
                 val saved = request("add","url" to source,"path" to path,"title" to title,"preview" to true,
                     "streamId" to session.mediaId)
                 status("completed")
                 Diagnostics.event("download.completed")
-                session.completed = true
+                session.complete()
                 session.mediaId = saved.s("id")
                 if (session.endpoint.isEmpty() || selectedMedia?.preview != session.endpoint) releasePlaybackDownload(session)
                 else if (hls) prefs.edit { putString("finishedPreview", key) }

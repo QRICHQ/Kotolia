@@ -11,7 +11,7 @@ struct DownloadManager {
 
   var hasRoom: Bool {
     let limit = max(1, min(6, UserDefaults.standard.object(forKey: "videoLimit") as? Int ?? 3))
-    return transfers.lazy.filter { !$0.completed && !$0.queued }.count < limit
+    return transfers.lazy.filter { $0.occupiesSlot }.count < limit
   }
 
   func matching(source: String?, media: String) -> PlaybackDownload? {
@@ -31,7 +31,7 @@ struct DownloadManager {
     precondition(preview === stream)
     transfers.append(stream)
     preview = nil
-    stream.promoted = true
+    stream.promote()
   }
 
   mutating func add(_ session: PlaybackDownload) { transfers.append(session) }
@@ -46,8 +46,7 @@ struct DownloadManager {
   func admit() {
     for session in transfers where session.queued && session.worker?.isCancelled != true {
       guard hasRoom else { break }
-      session.queued = false
-      session.admission.continuation.finish()
+      session.admit()
     }
   }
 }

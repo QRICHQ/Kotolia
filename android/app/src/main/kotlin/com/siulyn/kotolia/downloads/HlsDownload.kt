@@ -39,7 +39,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 val safe = !redirected && (base.protocol == "https" || base.host == "127.0.0.1")
                 preview.captionManifest = if (safe && text.contains("TYPE=SUBTITLES")) text else ""
             }
-            val plan = request("playlist", "content" to text, "inspectLive" to (preview.onDemand && !preview.promoted))
+            val plan = request("playlist", "content" to text, "inspectLive" to (preview.streaming))
             manifest.delete()
             val next = plan.list("variants").firstOrNull()
             if (next != null) {
@@ -48,7 +48,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 return@repeat
             }
             if (plan.optBoolean("live")) {
-                preview.live = true
+                preview.markLive()
                 val plans = org.json.JSONArray().put(plan)
                 val bases = mutableListOf(base)
                 audio?.let { source ->
@@ -144,7 +144,7 @@ internal suspend fun LibraryStore.downloadHls(link: String, target: File, previe
                 }
                 check(preview.segments == parts.size)
                 ensureActive()
-                preview.finalizing = true
+                preview.beginFinalization()
                 request("merge", "id" to target.name, "plan" to plan, "preview" to true)
             } finally {
                 for (i in parts.indices) {
