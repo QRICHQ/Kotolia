@@ -45,7 +45,7 @@ internal fun LibraryStore.infer(
         translateCloud(style, automatic, intent)
         return
     }
-    beginCaptions(translate, automatic, generate = !translate)
+    beginCaptions(if (translate) CaptionOperation.Translate else CaptionOperation.Recognize, follow = automatic)
     val seed = studio.s("translation")
     val outputLanguage = target
     val mediaId = id

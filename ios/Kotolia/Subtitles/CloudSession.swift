@@ -272,7 +272,7 @@ extension LibraryStore {
 
   func translateCloud(_ style: String, intent: TranslationIntent, automatic: Bool) {
     guard !hasActiveTask, cloudEnabled, !studio.s("run").isEmpty else { return }
-    beginCaptions(true, follow: true)
+    beginCaptions(.translate, follow: true)
     let session = CloudSession(store: self, style: style, intent: intent, watch: false, automatic: automatic)
     cloudSession = session
     perform(.cloud, AppLanguage.text("Translating…")) {

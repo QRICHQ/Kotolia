@@ -17,6 +17,8 @@ import com.siulyn.kotolia.models.selectedModels
 internal fun isCaptionSeek(from: Long, to: Long, elapsedMs: Long) =
     to >= 0 && (from - to > 900 || to - from > maxOf(2000L, elapsedMs * 3 + 500))
 
+internal enum class PlaybackAction { Watch, Translate }
+
 internal class PlaybackCaptions {
     private var autoPending = false
     private var offeredThisSession = false
@@ -58,8 +60,8 @@ internal class PlaybackCaptions {
         if (selected?.s("waitingForCache")?.isNotEmpty() == true || mediaId != id || (playbackDuration <= 0 && !webLive)) return
         if (!consume(playing, canEditStudio && models.isNotEmpty())) return
         val action = playbackTask() ?: return
-        if (afterSource && action != "translate") return
-        val missing = selectedModels(automaticResources(action == "watch")).missing
+        if (afterSource && action != PlaybackAction.Translate) return
+        val missing = selectedModels(automaticResources(action == PlaybackAction.Watch)).missing
         if (missing.isEmpty()) startPlaybackTask(missing)
         else if (!offeredThisSession) {
             offeredThisSession = true
@@ -86,16 +88,17 @@ internal class PlaybackCaptions {
         val style = version?.s("prompt_style")?.ifEmpty { null } ?: preferredStyle
         if (webLive) previousWebRun = studio.s("run")
         when (playbackTask()) {
-            "watch" -> listen(playbackMs, autoTranslateCurrent, missing,
+            PlaybackAction.Watch -> listen(playbackMs, autoTranslateCurrent, missing,
                 selected?.s("kind") != "online_stream", automatic = !webLive, foreignOnly = true, style = style)
-            "translate" -> infer(true, language, style, automatic = true)
+            PlaybackAction.Translate -> infer(true, language, style, automatic = true)
+            null -> Unit
         }
     }
 }
 
 // Partial timelines can have text to translate without permission to resume recognition.
-internal fun openingTask(webLive: Boolean, webRequest: Boolean, action: String, translate: Boolean): String? = when {
-    webLive || (webRequest && action == "watch") -> "watch"
-    translate -> "translate"
+internal fun openingTask(webLive: Boolean, webRequest: Boolean, action: String, translate: Boolean): PlaybackAction? = when {
+    webLive || (webRequest && action == "watch") -> PlaybackAction.Watch
+    translate -> PlaybackAction.Translate
     else -> null
 }

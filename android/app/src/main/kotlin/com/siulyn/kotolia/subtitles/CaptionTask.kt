@@ -6,6 +6,22 @@ import java.net.HttpURLConnection
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
+internal enum class CaptionOperation(val generatesTimeline: Boolean) {
+    Recognize(true), OriginalOnly(true), Bilingual(true), Regenerate(false), Translate(false);
+
+    val allowsAutoTranslation get() = this == Recognize
+
+    companion object {
+        fun playback(regenerating: Boolean, bilingual: Boolean, local: Boolean, automatic: Boolean) = when {
+            regenerating -> Regenerate
+            bilingual -> Bilingual
+            // A manual online request for original subtitles must stay original-only.
+            !local && !automatic -> OriginalOnly
+            else -> Recognize
+        }
+    }
+}
+
 /** Mutable state for the current subtitle job. Recognition and translation progress can overlap. */
 internal class CaptionTask {
     private enum class Input { Idle, Preparing, Listening, Inference }

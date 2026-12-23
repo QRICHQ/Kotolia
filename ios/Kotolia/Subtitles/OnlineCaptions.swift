@@ -14,7 +14,9 @@ extension LibraryStore {
       }
       return
     }
-    beginCaptions(cue != nil || bilingual || (!local && !automatic), follow: true, generate: cue == nil)
+    let operation = CaptionOperation.playback(regenerating: cue != nil, bilingual: bilingual,
+                                              local: local, automatic: automatic)
+    beginCaptions(operation, follow: true)
     let media = CaptionMedia(row: item)
     let version = SubtitleVersion(studio)
     let capture = media.browser && webLive ? webAudio : nil

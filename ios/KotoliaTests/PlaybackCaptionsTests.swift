@@ -2,6 +2,24 @@ import XCTest
 @testable import Kotolia
 
 final class PlaybackCaptionsTests: XCTestCase {
+  func testPlaybackOperationPreservesGenerationAndTranslationPolicy() {
+    let flags = [false, true]
+    for cue in flags {
+      for bilingual in flags {
+        for local in flags {
+          for automatic in flags {
+            let operation = CaptionOperation.playback(regenerating: cue, bilingual: bilingual,
+                                                      local: local, automatic: automatic)
+            XCTAssertEqual(operation.generatesTimeline, !cue)
+            XCTAssertEqual(operation.allowsAutoTranslation, !cue && !bilingual && (local || automatic))
+          }
+        }
+      }
+    }
+    XCTAssertFalse(CaptionOperation.translate.generatesTimeline)
+    XCTAssertFalse(CaptionOperation.translate.allowsAutoTranslation)
+  }
+
   func testSharedPlaybackContract() throws {
     let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "caption-scheduling", withExtension: "json"))
     let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? Record)
@@ -34,10 +52,10 @@ final class PlaybackCaptionsTests: XCTestCase {
     let task = PlaybackCaptions.openingTask
     XCTAssertNil(task(false, false, "watch", false))
     XCTAssertNil(task(false, false, "translate", false))
-    XCTAssertEqual(task(false, false, "translate", true), "translate")
-    XCTAssertEqual(task(false, false, "watch", true), "translate")
-    XCTAssertEqual(task(false, true, "watch", false), "watch")
-    XCTAssertEqual(task(true, false, "none", false), "watch")
+    XCTAssertEqual(task(false, false, "translate", true), .translate)
+    XCTAssertEqual(task(false, false, "watch", true), .translate)
+    XCTAssertEqual(task(false, true, "watch", false), .watch)
+    XCTAssertEqual(task(true, false, "none", false), .watch)
   }
 
   func testReadinessAndSeriesSelection() {

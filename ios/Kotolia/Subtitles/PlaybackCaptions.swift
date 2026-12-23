@@ -7,6 +7,8 @@ enum CaptionScheduling {
   }
 }
 
+enum PlaybackAction { case watch, translate }
+
 final class PlaybackCaptions {
   private var autoPending = false
   private var playbackStarted = false
@@ -14,9 +16,9 @@ final class PlaybackCaptions {
   var declinedOffer = false
 
   // Partial timelines can have text to translate without permission to resume recognition.
-  static func openingTask(webLive: Bool, webRequest: Bool, action: String, translate: Bool) -> String? {
-    if webLive || (webRequest && action == "watch") { return "watch" }
-    return translate ? "translate" : nil
+  static func openingTask(webLive: Bool, webRequest: Bool, action: String, translate: Bool) -> PlaybackAction? {
+    if webLive || (webRequest && action == "watch") { return .watch }
+    return translate ? .translate : nil
   }
 
   func select(sameSeries: Bool) {
@@ -49,7 +51,7 @@ final class PlaybackCaptions {
 }
 
 extension LibraryStore {
-  private var playbackTask: String? {
+  private var playbackTask: PlaybackAction? {
     PlaybackCaptions.openingTask(webLive: webLive, webRequest: !webCaptionSource.isEmpty,
       action: studio.s("playbackAction"), translate: studio.n("watch") == 0 && studio.n("translationPaused") == 0 &&
         studio.n("needsTranslation") == 1 && canAutoTranslate)
@@ -59,8 +61,8 @@ extension LibraryStore {
     guard selected?.s("waitingForCache").isEmpty == true, id == mediaID, playbackDuration > 0 || webLive else { return }
     let ready = !taskRunning && studio["rows"] != nil && !models.isEmpty
     guard playbackCaptions.consume(playing: playing, ready: ready) else { return }
-    guard let action = playbackTask, action == "translate" || !playbackCaptions.afterSource else { return }
-    let missing = action == "watch" ? playbackRequirements(translate: canAutoTranslate) : requirements(true, false)
+    guard let action = playbackTask, action == .translate || !playbackCaptions.afterSource else { return }
+    let missing = action == .watch ? playbackRequirements(translate: canAutoTranslate) : requirements(true, false)
     if missing.isEmpty { startPlaybackTask() }
     else if !playbackCaptions.declinedOffer { autoOffer = missing }
   }
@@ -78,7 +80,7 @@ extension LibraryStore {
       if !webCaptionSource.isEmpty && (webLive || timeline.rows.isEmpty) { close(); return }
       playbackCaptions.declinedOffer = true
       // Existing on-device recognition remains usable after declining a translation download.
-      if playbackTask == "watch", playbackRequirements().isEmpty {
+      if playbackTask == .watch, playbackRequirements().isEmpty {
         startPlaybackTask(originalOnly: true)
       }
     }
@@ -91,12 +93,12 @@ extension LibraryStore {
     let style = version?.s("prompt_style") ?? prefs.string(forKey: "style") ?? "natural"
     if webLive { previousWebRun = studio.s("run") }
     switch playbackTask {
-    case "watch":
+    case .watch:
       listen(playbackMs, canAutoTranslate && !originalOnly, [],
              local: item.s("kind") != "online_stream", automatic: !webLive, foreignOnly: true, requestedStyle: style)
-    case "translate":
+    case .translate:
       infer(true, prefs.string(forKey: "language") ?? "auto", style, automatic: true)
-    default: break
+    case nil: break
     }
   }
 }

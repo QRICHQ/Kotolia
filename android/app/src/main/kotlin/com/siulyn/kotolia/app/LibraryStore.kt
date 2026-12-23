@@ -32,6 +32,7 @@ import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.playback.PlaybackClock
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
+import com.siulyn.kotolia.subtitles.CaptionOperation
 import com.siulyn.kotolia.subtitles.CaptionTask
 import com.siulyn.kotolia.subtitles.SubtitleSession
 import java.io.File
@@ -107,11 +108,11 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun resolveOffer(accept: Boolean) = playbackCaptions.resolve(this, accept)
 
-    fun beginCaptions(bilingual: Boolean, follow: Boolean, generate: Boolean = false) {
-        if (generate) subtitles.clearPictures()
-        captionTask.begin(id, follow, generate)
+    fun beginCaptions(operation: CaptionOperation, follow: Boolean) {
+        if (operation.generatesTimeline) subtitles.clearPictures()
+        captionTask.begin(id, follow, operation.generatesTimeline)
         playbackCaptions.clearOffer()
-        playbackCaptions.afterRecognition(!bilingual && autoTranslateCurrent, webLive)
+        playbackCaptions.afterRecognition(operation.allowsAutoTranslation && autoTranslateCurrent, webLive)
     }
 
     val playbackMs get() = playback.position

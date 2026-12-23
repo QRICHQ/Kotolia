@@ -8,6 +8,7 @@ import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.subtitles.CaptionOperation
 import com.siulyn.kotolia.subtitles.TranslationIntent
 import com.siulyn.kotolia.subtitles.TranslationMode
 import kotlinx.coroutines.*
@@ -29,7 +30,7 @@ internal suspend fun LibraryStore.translateRegenerated(media: String, style: Str
 internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, intent: TranslationIntent) {
     val media = id
     val source = studio
-    beginCaptions(bilingual = true, follow = true)
+    beginCaptions(CaptionOperation.Translate, follow = true)
     perform(LibraryTask.Cloud, message(R.string.translating)) {
         captionTask.infer()
         cloud.whileEnabled { config ->

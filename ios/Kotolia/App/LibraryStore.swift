@@ -64,12 +64,12 @@ final class LibraryStore: ObservableObject {
       && (!cloudEnabled || cloudFailures.count(run: studio.s("run"), target: translationTarget) == 0)
   }
 
-  func beginCaptions(_ bilingual: Bool, follow: Bool, generate: Bool = false) {
-    if generate { subtitles.clearPictures() }
-    captionTask = CaptionTask(input: .preparing, media: id, generating: generate, following: follow)
+  func beginCaptions(_ operation: CaptionOperation, follow: Bool) {
+    if operation.generatesTimeline { subtitles.clearPictures() }
+    captionTask = CaptionTask(input: .preparing, media: id, generating: operation.generatesTimeline, following: follow)
     forgetPlaybackPreparation()
     autoOffer = []
-    playbackCaptions.afterRecognition(translate: !bilingual && autoTranslate, live: webLive)
+    playbackCaptions.afterRecognition(translate: operation.allowsAutoTranslation && autoTranslate, live: webLive)
   }
 
   var playbackMs: Int { playback.position }

@@ -20,7 +20,9 @@ internal fun LibraryStore.listen(
 ) {
     if (!canEditStudio) return
     val item = selected ?: return
-    beginCaptions(cue != null || bilingual || (!local && !automatic), true, generate = cue == null)
+    val operation = CaptionOperation.playback(regenerating = cue != null, bilingual = bilingual,
+        local = local, automatic = automatic)
+    beginCaptions(operation, follow = true)
     val media = CaptionMedia(item)
     val mediaId = media.id
     val version = SubtitleVersion(studio)

@@ -1,5 +1,26 @@
 import Foundation
 
+enum CaptionOperation {
+  case recognize, originalOnly, bilingual, regenerate, translate
+
+  var generatesTimeline: Bool {
+    switch self {
+    case .recognize, .originalOnly, .bilingual: return true
+    case .regenerate, .translate: return false
+    }
+  }
+
+  var allowsAutoTranslation: Bool { self == .recognize }
+
+  static func playback(regenerating: Bool, bilingual: Bool, local: Bool, automatic: Bool) -> Self {
+    if regenerating { return .regenerate }
+    if bilingual { return .bilingual }
+    // A manual online request for original subtitles must stay original-only.
+    if !local && !automatic { return .originalOnly }
+    return .recognize
+  }
+}
+
 /// A single writer publishes the job flags and both progress layers to the library.
 struct CaptionTask {
   enum Input { case idle, preparing, listening, inference }

@@ -9,6 +9,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackCaptionsTest {
+    @Test fun playbackOperationPreservesGenerationAndTranslationPolicy() {
+        val flags = listOf(false, true)
+        for (cue in flags) for (bilingual in flags) for (local in flags) for (automatic in flags) {
+            val operation = CaptionOperation.playback(cue, bilingual, local, automatic)
+            assertEquals(!cue, operation.generatesTimeline)
+            assertEquals(!cue && !bilingual && (local || automatic), operation.allowsAutoTranslation)
+        }
+        assertFalse(CaptionOperation.Translate.generatesTimeline)
+        assertFalse(CaptionOperation.Translate.allowsAutoTranslation)
+    }
+
     @Test fun sharedPlaybackContract() {
         val input = requireNotNull(javaClass.getResourceAsStream("/caption-scheduling.json"))
         val cases = JSONObject(input.bufferedReader().use { it.readText() })
@@ -37,10 +48,10 @@ class PlaybackCaptionsTest {
     @Test fun openingOnlyTranslatesExistingTextUnlessRequestedByTheBrowser() {
         assertNull(openingTask(false, false, "watch", false))
         assertNull(openingTask(false, false, "translate", false))
-        assertEquals("translate", openingTask(false, false, "translate", true))
-        assertEquals("translate", openingTask(false, false, "watch", true))
-        assertEquals("watch", openingTask(false, true, "watch", false))
-        assertEquals("watch", openingTask(true, false, "none", false))
+        assertEquals(PlaybackAction.Translate, openingTask(false, false, "translate", true))
+        assertEquals(PlaybackAction.Translate, openingTask(false, false, "watch", true))
+        assertEquals(PlaybackAction.Watch, openingTask(false, true, "watch", false))
+        assertEquals(PlaybackAction.Watch, openingTask(true, false, "none", false))
     }
 
     @Test fun waitsForReadinessAndRunsOncePerSelection() {

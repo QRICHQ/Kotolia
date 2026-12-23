@@ -53,7 +53,7 @@ extension LibraryStore {
       translateCloud(style, intent: intent, automatic: automatic)
       return
     }
-    beginCaptions(translate, follow: automatic, generate: !translate)
+    beginCaptions(translate ? .translate : .recognize, follow: automatic)
     let selectedVersion = studio.s("translation")
     let key = id
     let run = studio.s("run")
