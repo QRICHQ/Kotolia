@@ -1,10 +1,21 @@
 package com.siulyn.kotolia.core
 
+import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
 class CaptionContractsTest {
+    @Test fun snapshotDistinguishesUnloadedFromEmptyAndKeepsUnknownActionsInert() {
+        assertFalse(SubtitleSnapshot().isLoaded)
+        val snapshot = SubtitleSnapshot(obj("rows" to JSONArray(), "offset" to -350, "playbackAction" to "future"))
+        assertTrue(snapshot.isLoaded)
+        assertTrue(snapshot.timeline.rows.isEmpty())
+        assertEquals(-350L, snapshot.offsetMs)
+        assertEquals(SuggestedAction.Unknown, snapshot.version.playbackAction)
+        assertEquals(SuggestedAction.Watch, SubtitleVersion(obj("playbackAction" to "watch")).playbackAction)
+    }
+
     @Test fun playbackVersionUsesTheSelectedStyleAndOnlyTranslatesPendingText() {
         val versions = JSONArray(listOf(obj("id" to "a"), obj("id" to "b", "prompt_style" to "custom")))
         val view = obj("versions" to versions, "translation" to "b", "needsTranslation" to true)

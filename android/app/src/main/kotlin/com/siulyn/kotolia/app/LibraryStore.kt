@@ -69,7 +69,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         private set
     var copyOffer by mutableStateOf<Uri?>(null)
     val subtitles = SubtitleSession()
-    val studio get() = subtitles.snapshot.view
+    val subtitleSnapshot get() = subtitles.snapshot
+    val studio get() = subtitleSnapshot.view
     val timeline get() = subtitles.snapshot.timeline
     var note by mutableStateOf("")
     val tasks = TaskCoordinator()
@@ -92,7 +93,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val pictureCues get() = subtitles.pictureCues
     val pictureTrack get() = subtitles.pictureTrack
     val studioUpdating get() = subtitles.updating
-    val canEditStudio get() = !studioUpdating && !taskRunning && studio.has("rows")
+    val canEditStudio get() = !studioUpdating && !taskRunning && subtitleSnapshot.isLoaded
     val playbackCaptions = PlaybackCaptions()
     val autoOffer get() = playbackCaptions.offer
     val holdSpeed get() = preferences.holdSpeed
@@ -122,7 +123,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     val playbackMs get() = playback.position
     val playbackDuration get() = playback.duration
-    val captionPosition get() = playback.captionPosition(studio.optLong("offset"))
+    val captionPosition get() = playback.captionPosition(subtitleSnapshot.offsetMs)
 
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
         if (mediaId != id) return

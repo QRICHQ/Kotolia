@@ -31,7 +31,7 @@ internal data class TranslationIntent(
 }
 
 internal fun LibraryStore.translationResources(intent: TranslationIntent, split: Boolean = captionSplit(intent.foreignOnly)) = intent.resources(
-    studio.optBoolean("watch"), cloud.enabled, overlapMode(split, playbackDuration > 0),
+    subtitleVersion.resumable, cloud.enabled, overlapMode(split, playbackDuration > 0),
 )
 
 /** Full retries include every language but can carry over edits made in this target language. */

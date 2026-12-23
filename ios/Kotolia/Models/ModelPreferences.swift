@@ -21,8 +21,9 @@ struct SubtitlePreferences {
       && defaults.string(forKey: "subtitleMode") != "original"
   }
   var splitOverlap: Bool { defaults.object(forKey: "splitOverlappingSpeech") as? Bool ?? false }
-  func splitOverlap(resuming studio: Record) -> Bool {
-    studio.n("watch") == 1 ? studio.n("watchSplit") == 1 : splitOverlap
+  func splitOverlap(resuming version: SubtitleVersion?) -> Bool {
+    guard let version, version.resumable else { return splitOverlap }
+    return version.watchSplit
   }
   /// Splitting voices turns on once its models are verified, so a paused or failed download leaves it off.
   /// The wish outlives the app, as such a download may be resumed later and from another page.
@@ -124,7 +125,7 @@ extension LibraryStore {
   /// Unfinished subtitles keep the choice they began with, as another one would start a new version
   /// without the lines already heard. The setting applies to the next video or a new version.
   func captionSplit(resuming: Bool = true) -> Bool {
-    SubtitlePreferences().splitOverlap(resuming: resuming ? studio : [:])
+    SubtitlePreferences().splitOverlap(resuming: resuming ? subtitleVersion : nil)
   }
   func activeResources(_ categories: [String]) -> SubtitleResources {
     let ids = Set(categories.map(modelID))

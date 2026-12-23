@@ -55,7 +55,7 @@ struct WebCaptions: View {
       let result = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.\(player)')]?.frame()")
       guard !Task.isCancelled, store.webCaptionSource == source else { return }
       guard let row = result as? Record, row.s("source") == source else { store.close(); return }
-      if store.webLive, let previous = store.previousWebRun, previous != store.studio.s("run"),
+      if store.webLive, let previous = store.previousWebRun, previous != store.subtitleVersion.run,
          let last = store.timeline.rows.last {
         let key = String(last.n("start")) + last.s("translation")
         if recent != key { recent = key; expires = Date().addingTimeInterval(5.5) }
@@ -75,7 +75,7 @@ struct WebCaptions: View {
       guard frame.n("playing") == 1, expires > Date(), !store.timeline.rows.isEmpty else { return [] }
       return store.timeline.captions([store.timeline.rows.count - 1], mode: mode == "hidden" ? "bilingual" : mode)
     }
-    let cursor = store.timeline.selection(at: frame.n("time") - store.studio.n("offset"))
+    let cursor = store.timeline.selection(at: frame.n("time") - store.subtitleSnapshot.offsetMs)
     return store.timeline.captions(cursor.active, mode: mode == "hidden" ? "bilingual" : mode)
   }
 

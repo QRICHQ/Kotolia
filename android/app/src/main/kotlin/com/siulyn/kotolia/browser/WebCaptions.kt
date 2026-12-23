@@ -94,12 +94,12 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
         }
     }
     if (frame.optInt("hide") == 1 || !frame.has("time")) return
-    val cursor = store.timeline.index.at(frame.optLong("time"), store.studio.optLong("offset"))
+    val cursor = store.timeline.index.at(frame.optLong("time"), store.subtitleSnapshot.offsetMs)
     val mode = store.prefs.getString("subtitleMode", "bilingual")?.takeUnless { it == "hidden" } ?: "bilingual"
     // Recognition may finish after the spoken interval has passed on live streams.
     val rows = store.timeline.rows
     val liveRow = if (store.webLive && store.previousWebRun != null &&
-        store.previousWebRun != store.studio.s("run")) rows.lastOrNull() else null
+        store.previousWebRun != store.subtitleVersion.run) rows.lastOrNull() else null
     var recent by remember(source) { mutableStateOf(false) }
     LaunchedEffect(liveRow?.optLong("start"), liveRow?.s("translation")) {
         recent = liveRow != null

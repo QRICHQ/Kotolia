@@ -92,10 +92,10 @@ final class OfflineResourcesTests: XCTestCase {
     try withPreferences { prefs in
       for setting in [true, false] {
         prefs.defaults.set(setting, forKey: "splitOverlappingSpeech")
-        XCTAssertTrue(prefs.splitOverlap(resuming: ["watch": true, "watchSplit": true]))
-        XCTAssertFalse(prefs.splitOverlap(resuming: ["watch": true, "watchSplit": false]))
-        XCTAssertEqual(prefs.splitOverlap(resuming: ["watch": false, "watchSplit": false]), setting)
-        XCTAssertEqual(prefs.splitOverlap(resuming: [:]), setting)
+        XCTAssertTrue(prefs.splitOverlap(resuming: SubtitleVersion(["watch": true, "watchSplit": true])))
+        XCTAssertFalse(prefs.splitOverlap(resuming: SubtitleVersion(["watch": true, "watchSplit": false])))
+        XCTAssertEqual(prefs.splitOverlap(resuming: SubtitleVersion(["watch": false, "watchSplit": false])), setting)
+        XCTAssertEqual(prefs.splitOverlap(resuming: SubtitleVersion([:])), setting)
       }
     }
   }

@@ -45,10 +45,10 @@ internal fun LibraryStore.infer(
         return
     }
     beginCaptions(if (translate) CaptionOperation.Translate else CaptionOperation.Recognize, follow = automatic)
-    val seed = studio.s("translation")
+    val seed = subtitleVersion.translation
     val outputLanguage = target
     val mediaId = id
-    val run = studio.s("run")
+    val run = subtitleVersion.run
     val missing = requirements(translate, split, split)
     val chosen = modelId(if (translate) "translation" else "asr")
     val vad = modelId("vad")

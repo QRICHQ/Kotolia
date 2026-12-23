@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SuggestedAction
 import com.siulyn.kotolia.core.list
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -54,12 +55,12 @@ class PlaybackCaptionsTest {
     }
 
     @Test fun openingOnlyTranslatesExistingTextUnlessRequestedByTheBrowser() {
-        assertNull(openingTask(false, false, "watch", false))
-        assertNull(openingTask(false, false, "translate", false))
-        assertEquals(PlaybackAction.Translate, openingTask(false, false, "translate", true))
-        assertEquals(PlaybackAction.Translate, openingTask(false, false, "watch", true))
-        assertEquals(PlaybackAction.Watch, openingTask(false, true, "watch", false))
-        assertEquals(PlaybackAction.Watch, openingTask(true, false, "none", false))
+        assertNull(openingTask(false, false, SuggestedAction.Watch, false))
+        assertNull(openingTask(false, false, SuggestedAction.Translate, false))
+        assertEquals(PlaybackAction.Translate, openingTask(false, false, SuggestedAction.Translate, true))
+        assertEquals(PlaybackAction.Translate, openingTask(false, false, SuggestedAction.Watch, true))
+        assertEquals(PlaybackAction.Watch, openingTask(false, true, SuggestedAction.Watch, false))
+        assertEquals(PlaybackAction.Watch, openingTask(true, false, SuggestedAction.None, false))
     }
 
     @Test fun waitsForReadinessAndRunsOncePerSelection() {

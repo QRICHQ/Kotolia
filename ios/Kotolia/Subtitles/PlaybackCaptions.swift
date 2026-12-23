@@ -16,8 +16,8 @@ final class PlaybackCaptions {
   var declinedOffer = false
 
   // Partial timelines can have text to translate without permission to resume recognition.
-  static func openingTask(webLive: Bool, webRequest: Bool, action: String, translate: Bool) -> PlaybackAction? {
-    if webLive || (webRequest && action == "watch") { return .watch }
+  static func openingTask(webLive: Bool, webRequest: Bool, action: SuggestedAction, translate: Bool) -> PlaybackAction? {
+    if webLive || (webRequest && action == .watch) { return .watch }
     return translate ? .translate : nil
   }
 
@@ -58,7 +58,7 @@ extension LibraryStore {
 
   func followPlayback(_ mediaID: String, playing: Bool) {
     guard selectedMedia?.cacheToken.isEmpty == true, id == mediaID, playbackDuration > 0 || webLive else { return }
-    let ready = !taskRunning && studio["rows"] != nil && !models.isEmpty
+    let ready = !taskRunning && subtitleSnapshot.isLoaded && !models.isEmpty
     guard playbackCaptions.consume(playing: playing, ready: ready) else { return }
     guard let action = playbackTask, action == .translate || !playbackCaptions.afterSource else { return }
     let missing = action == .watch ? playbackRequirements(translate: canAutoTranslate) : requirements(true, false)

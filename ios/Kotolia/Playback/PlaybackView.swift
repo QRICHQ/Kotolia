@@ -77,7 +77,7 @@ struct PlaybackView: View {
   @Binding var fullscreenChoice: Bool?
   @State private var initialFullscreen: Bool?
   private var fullscreen: Bool { fullscreenChoice ?? initialFullscreen ?? (media.n("tracks") == 0) }
-  private var loaded: Bool { store.studio["rows"] != nil }
+  private var loaded: Bool { store.subtitleSnapshot.isLoaded }
   private var hasSubtitles: Bool {
     !store.timeline.rows.isEmpty || !store.pictureCues.isEmpty || (!loaded && media.n("tracks") > 0)
   }
@@ -103,7 +103,7 @@ struct PlaybackView: View {
     guard !path.contains(".."), !path.hasPrefix("/") else { return nil }
     return Core.root.appending(path: path)
   }
-  var offset: Int { store.studio.n("offset") }
+  var offset: Int { store.subtitleSnapshot.offsetMs }
   var selection: CueSelection { store.timeline.selection(at: time - offset) }
   @State private var recentLive = ""
   @State private var expires = Date.distantPast
@@ -317,7 +317,7 @@ struct PlaybackView: View {
       }
       if store.webLive {
         store.followPlayback(media.identifier, playing: fast.active.timeControlStatus == .playing)
-        if let previous = store.previousWebRun, previous != store.studio.s("run"), let last = store.timeline.rows.last {
+        if let previous = store.previousWebRun, previous != store.subtitleVersion.run, let last = store.timeline.rows.last {
           let key = String(last.n("start")) + last.s("translation")
           if recentLive != key { recentLive = key; expires = Date().addingTimeInterval(5.5) }
         }

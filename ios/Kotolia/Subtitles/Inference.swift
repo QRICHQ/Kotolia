@@ -42,7 +42,7 @@ extension LibraryStore {
       }
       return
     }
-    let resumeWatch = translate && !automatic && intent == .pending && studio.n("watch") == 1
+    let resumeWatch = translate && !automatic && intent == .pending && subtitleVersion.resumable
     if (!translate && (windowed || !local)) || resumeWatch {
       let start = CaptionStart(position: playbackMs, bilingual: translate || canAutoTranslate,
                                local: local, automatic: automatic)
@@ -55,9 +55,9 @@ extension LibraryStore {
       return
     }
     beginCaptions(translate ? .translate : .recognize, follow: automatic)
-    let selectedVersion = studio.s("translation")
+    let selectedVersion = subtitleVersion.translation
     let key = id
-    let run = studio.s("run")
+    let run = subtitleVersion.run
     let model = modelID(translate ? "translation" : "asr")
     let vad = modelID("vad")
     let options = intent.options(defaultPrompt: translationPrompt)

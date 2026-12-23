@@ -50,7 +50,7 @@ extension LibraryStore {
       let recognized = plan.recognized(prior)
       captionProgress = CaptionProgress(
         phase: "recognize", coverage: plan.windows.isEmpty ? nil : plan.coverage(recognized),
-        streaming: true, before: prior.isEmpty && cue == nil ? studio.s("run") : "")
+        streaming: true, before: prior.isEmpty && cue == nil ? subtitleVersion.run : "")
       let language = options.language ?? (priorLanguage.isEmpty
         ? preferences.language : priorLanguage)
       let style = options.style ?? preferences.style

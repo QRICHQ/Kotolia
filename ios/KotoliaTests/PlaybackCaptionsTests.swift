@@ -59,12 +59,12 @@ final class PlaybackCaptionsTests: XCTestCase {
 
   func testOpeningDoesNotStartRecognitionOrResumeAnUnfinishedRun() {
     let task = PlaybackCaptions.openingTask
-    XCTAssertNil(task(false, false, "watch", false))
-    XCTAssertNil(task(false, false, "translate", false))
-    XCTAssertEqual(task(false, false, "translate", true), .translate)
-    XCTAssertEqual(task(false, false, "watch", true), .translate)
-    XCTAssertEqual(task(false, true, "watch", false), .watch)
-    XCTAssertEqual(task(true, false, "none", false), .watch)
+    XCTAssertNil(task(false, false, .watch, false))
+    XCTAssertNil(task(false, false, .translate, false))
+    XCTAssertEqual(task(false, false, .translate, true), .translate)
+    XCTAssertEqual(task(false, false, .watch, true), .translate)
+    XCTAssertEqual(task(false, true, .watch, false), .watch)
+    XCTAssertEqual(task(true, false, .none, false), .watch)
   }
 
   func testReadinessAndSeriesSelection() {

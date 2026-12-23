@@ -2,6 +2,16 @@ import XCTest
 @testable import Kotolia
 
 final class CaptionContractsTests: XCTestCase {
+  func testSnapshotDistinguishesUnloadedFromEmptyAndKeepsUnknownActionsInert() {
+    XCTAssertFalse(SubtitleSnapshot().isLoaded)
+    let snapshot = SubtitleSnapshot(["rows": [Record](), "offset": -350, "playbackAction": "future"])
+    XCTAssertTrue(snapshot.isLoaded)
+    XCTAssertTrue(snapshot.timeline.rows.isEmpty)
+    XCTAssertEqual(snapshot.offsetMs, -350)
+    XCTAssertEqual(snapshot.version.playbackAction, .unknown)
+    XCTAssertEqual(SubtitleVersion(["playbackAction": "watch"]).playbackAction, .watch)
+  }
+
   func testPlaybackVersionUsesTheSelectedStyleAndOnlyTranslatesPendingText() {
     let versions: [Record] = [["id": "a"], ["id": "b", "prompt_style": "custom"]]
     var view: Record = ["versions": versions, "translation": "b", "needsTranslation": true]

@@ -460,8 +460,8 @@ struct PlayerSurface: View {
       if playing && !accelerating { fast.play(speed, store: store) }
       revision += 1
     }
-    .task(id: store.studio.s("run") + String(store.pictureCues.isEmpty)) {
-      guard let item = player.currentItem, !store.studio.s("run").isEmpty || !store.pictureCues.isEmpty,
+    .task(id: store.subtitleVersion.run + String(store.pictureCues.isEmpty)) {
+      guard let item = player.currentItem, !store.subtitleVersion.run.isEmpty || !store.pictureCues.isEmpty,
             let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
       item.select(nil, in: group)
     }
@@ -470,7 +470,7 @@ struct PlayerSurface: View {
       guard let item = player.currentItem else { return }
       Task {
         guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
-        if value == "hidden" || !store.studio.s("run").isEmpty || !store.pictureCues.isEmpty { item.select(nil, in: group) }
+        if value == "hidden" || !store.subtitleVersion.run.isEmpty || !store.pictureCues.isEmpty { item.select(nil, in: group) }
         else if old == "hidden" { item.selectMediaOptionAutomatically(in: group) }
       }
     }

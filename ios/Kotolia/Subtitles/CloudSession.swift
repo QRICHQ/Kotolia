@@ -80,7 +80,7 @@ final class CloudSession {
        watch: Bool, automatic: Bool) {
     self.store = store
     mediaID = store.id
-    inputRun = store.studio.s("run")
+    inputRun = store.subtitleVersion.run
     inputCount = store.studio.list("rows").count
     self.style = style
     target = store.translationTarget
@@ -271,7 +271,7 @@ extension LibraryStore {
   }
 
   func translateCloud(_ style: String, intent: TranslationIntent, automatic: Bool) {
-    guard !hasActiveTask, cloudEnabled, !studio.s("run").isEmpty else { return }
+    guard !hasActiveTask, cloudEnabled, !subtitleVersion.run.isEmpty else { return }
     beginCaptions(.translate, follow: true)
     let session = CloudSession(store: self, style: style, intent: intent, watch: false, automatic: automatic)
     cloudSession = session
@@ -286,7 +286,7 @@ extension LibraryStore {
     for entry in result.list("regenerated") {
       try Task.checkCancellation()
       try await refreshSubtitles(key, confirmed: true)
-      guard cloudEnabled, id == key, studio.s("run") == result.s("run") else { return }
+      guard cloudEnabled, id == key, subtitleVersion.run == result.s("run") else { return }
       let session = CloudSession(store: self, style: style,
                                  intent: .line(entry.n("id"), instructions: ""), watch: false, automatic: false)
       cloudSession = session

@@ -1,5 +1,7 @@
 import Foundation
 
+enum SuggestedAction: String { case watch, translate, none, unknown }
+
 struct SubtitleVersion {
   private let view: Record
   let run: String
@@ -17,7 +19,8 @@ struct SubtitleVersion {
 
   var selectionGeneration: Int { view.n("selectionGeneration") }
   var watchLanguage: String { view.s("watchLanguage") }
-  var playbackAction: String { view.s("playbackAction") }
+  var playbackAction: SuggestedAction { SuggestedAction(rawValue: view.s("playbackAction")) ?? .unknown }
+  var watchSplit: Bool { view.n("watchSplit") == 1 }
   var translationPaused: Bool { view.n("translationPaused") != 0 }
   var pendingTranslation: Bool {
     view.n("watch") == 0 && !translationPaused && view.n("needsTranslation") == 1

@@ -50,10 +50,10 @@ internal fun SubtitlePanel(
     pause: () -> Unit, seek: (Long) -> Unit, modifier: Modifier,
 ) {
     val rows = timeline.rows
-    val offset = store.studio.optLong("offset")
+    val offset = store.subtitleSnapshot.offsetMs
     val online = media.s("kind") == "online_stream"
     val list = rememberLazyListState()
-    val run = store.studio.s("run")
+    val run = store.subtitleVersion.run
     val follow = remember { store.prefs.getBoolean("follow", true) }
     var browsing by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -65,8 +65,8 @@ internal fun SubtitlePanel(
     val focus = remember { FocusRequester() }
     val files = rememberStudioFiles(store, media, mode)
     // The offer to translate stands where the languages are switched afterwards.
-    val offer = rows.isNotEmpty() && !timeline.bilingual && !store.captionActive && !store.studio.optBoolean("watch") &&
-        store.studio.optBoolean("needsTranslation") && store.supportsTranslation && store.cloud.paused(store.studio, store.target) == null
+    val offer = rows.isNotEmpty() && !timeline.bilingual && !store.captionActive && !store.subtitleVersion.resumable &&
+        store.subtitleVersion.needsTranslation && store.supportsTranslation && store.cloud.paused(store.studio, store.target) == null
     val filtered = remember(timeline, query, searching) { if (searching) timeline.search(query) else rows }
     val highlighted = cursor.active.map { rows[it] }
     val first = cursor.active.firstOrNull()
@@ -129,7 +129,7 @@ internal fun SubtitlePanel(
             StudioMenu(store, media, rows, mode, setMode) { showAction(R.string.edit_subtitle) }
         }
         // The progress makes way for the search field and its matches while the keyboard is open.
-        if (!searching || !keyboardOpen()) CaptionActions(store, (online && live && !store.studio.optBoolean("needsTranslation")),
+        if (!searching || !keyboardOpen()) CaptionActions(store, (online && live && !store.subtitleVersion.needsTranslation),
             translate = !offer && !timeline.dual, ::showAction)
         AnimatedVisibility(searching && rows.isNotEmpty(),
             enter = expandVertically(tween(Motion.Emphasis), expandFrom = Alignment.Top) + fadeIn(),
@@ -159,7 +159,7 @@ internal fun SubtitlePanel(
                         online -> R.string.online_subtitle_hint
                         else -> R.string.subtitle_import_hint
                     })
-                    if (store.studio.has("rows") && !store.captionActive && !store.studio.optBoolean("watch"))
+                    if (store.subtitleSnapshot.isLoaded && !store.captionActive && !store.subtitleVersion.resumable)
                         EmptyScript(hint, store.studio.heardNothing, store.canEditStudio, { showAction(R.string.create_subtitles) }, files.load)
                 } else if (filtered.isEmpty()) item {
                     Text(stringResource(R.string.no_subtitle_matches), Modifier.padding(10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -219,11 +219,11 @@ internal fun SubtitlePanel(
 private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Boolean, show: (Int, RowData?) -> Unit) {
     val status = captionStatus(store)
     val failure = store.cloud.paused(store.studio, store.target)
-    val partial = store.studio.optBoolean("watch")
-    val unfinished = translate && store.studio.optBoolean("needsTranslation") && store.supportsTranslation
+    val partial = store.subtitleVersion.resumable
+    val unfinished = translate && store.subtitleVersion.needsTranslation && store.supportsTranslation
     // A finished script needs no caption about itself.
     if (!store.captionActive && failure == null && !unfinished && !create && !partial) return
-    if (!store.captionActive && failure == null && !create && (partial || store.studio.s("translation").isNotEmpty())) {
+    if (!store.captionActive && failure == null && !create && (partial || store.subtitleVersion.translation.isNotEmpty())) {
         val view = store.studio
         val done = if (partial) view.optLong("recognizedMs") else view.optLong("translated")
         val total = if (partial) view.optLong("plannedMs") else view.optLong("required")

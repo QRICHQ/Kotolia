@@ -116,7 +116,7 @@ class TimelineTest {
 
     @Test fun savingAnEditKeepsTheDisplayedSelectionAndUnchangedLineIds() {
         val view = obj("run" to "source-A", "translation" to "version-B")
-        assertEquals(mapOf("run" to "source-A", "translation" to "version-B"), view.editSelection().toMap())
+        assertEquals(mapOf("run" to "source-A", "translation" to "version-B"), com.siulyn.kotolia.core.SubtitleVersion(view).selection().toMap())
         val original = row(12345678901234L, 0, 100).put("edited", 0)
         val renamed = original.savedCue("New name")
         assertEquals(0, renamed.get("edited"))

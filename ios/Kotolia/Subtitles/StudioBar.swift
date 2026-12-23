@@ -55,15 +55,15 @@ struct StudioBar: View {
     guard !store.hasActiveTask, !estimating else { return }
     estimate = nil
     guard store.cloudEnabled else { confirmAll = true; return }
-    let run = studio.s("run")
-    let translation = studio.s("translation")
+    let run = store.subtitleVersion.run
+    let translation = store.subtitleVersion.translation
     estimating = true
     Task {
       defer { estimating = false }
       do {
         guard let profile = try await CloudVault.shared.profile() else { throw CloudIssue.credential }
         guard store.cloudEnabled, store.id == media.identifier, !store.hasActiveTask,
-              studio.s("run") == run, studio.s("translation") == translation else { return }
+              store.subtitleVersion.run == run, store.subtitleVersion.translation == translation else { return }
         estimate = CloudRebuildEstimate(studio: studio, target: store.translationTarget, profile: profile)
         confirmAll = true
       } catch {
@@ -74,8 +74,8 @@ struct StudioBar: View {
 
   func export(_ format: String) {
     let args: Record = [
-      "id": media.identifier, "format": format, "mode": mode, "run": studio.s("run"),
-      "translation": studio.s("translation"),
+      "id": media.identifier, "format": format, "mode": mode, "run": store.subtitleVersion.run,
+      "translation": store.subtitleVersion.translation,
     ]
     store.launch {
       let text = try await Core.call("export", args).s("content")
@@ -88,8 +88,8 @@ struct StudioBar: View {
   }
   /// The offer to translate stands where the languages are switched afterwards.
   private var offersTranslation: Bool {
-    !empty && !store.timeline.bilingual && !store.captionActive && store.playbackDownload == nil && studio.n("watch") == 0 &&
-      studio.n("translated") < studio.n("required") && store.cloudRetryCount == 0
+    !empty && !store.timeline.bilingual && !store.captionActive && store.playbackDownload == nil && !store.subtitleVersion.resumable &&
+      store.subtitleSnapshot.translatedCount < store.subtitleSnapshot.requiredCount && store.cloudRetryCount == 0
   }
 
   private var header: some View {
@@ -125,8 +125,8 @@ struct StudioBar: View {
 
   /// A finished script needs no caption about itself.
   @ViewBuilder private var status: some View {
-    let done = studio.n("translated"), required = studio.n("required")
-    let partial = studio.n("watch") == 1
+    let done = store.subtitleSnapshot.translatedCount, required = store.subtitleSnapshot.requiredCount
+    let partial = store.subtitleVersion.resumable
     if let download = store.playbackDownload {
       PlaybackResourceStatus(download: download).statusCard()
     } else if store.captionActive {
@@ -155,14 +155,14 @@ struct StudioBar: View {
     }
   }
 
-  private var heard: Double { Double(studio.n("recognizedMs")) / Double(max(1, studio.n("plannedMs"))) }
+  private var heard: Double { Double(store.subtitleSnapshot.recognizedMs) / Double(max(1, store.subtitleSnapshot.plannedMs)) }
   private var planned: String {
-    studio.n("plannedMs") > 0 ? timeLabel(studio.n("recognizedMs")) + " / " + timeLabel(studio.n("plannedMs")) : ""
+    store.subtitleSnapshot.plannedMs > 0 ? timeLabel(store.subtitleSnapshot.recognizedMs) + " / " + timeLabel(store.subtitleSnapshot.plannedMs) : ""
   }
 
   @ViewBuilder private var beginning: some View {
     // Nothing can be said about a film's subtitles before they have been looked for.
-    if empty && studio["rows"] != nil && studio.n("watch") == 0 && !store.captionActive && store.playbackDownload == nil {
+    if empty && store.subtitleSnapshot.isLoaded && !store.subtitleVersion.resumable && !store.captionActive && store.playbackDownload == nil {
       let hint = !store.pictureCues.isEmpty
         ? AppLanguage.text("These subtitles are pictures and appear on the film itself. Create subtitles to read and translate them line by line.")
         : studio.heardNothing ? AppLanguage.text("No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.")
@@ -184,7 +184,7 @@ struct StudioBar: View {
   private var shown: [String] {
     let session = store.saving
     return [mode, "\(empty)", "\(estimating)", "\(store.hasActiveTask)", "\(store.canAutoTranslate)", "\(store.cloudRetryCount)",
-            studio.s("run"), studio.s("translation"), "\(studio.n("watch"))", "\(studio.n("offset"))",
+            store.subtitleVersion.run, store.subtitleVersion.translation, "\(store.subtitleVersion.resumable ? 1 : 0)", "\(store.subtitleSnapshot.offsetMs)",
             session.map { "\($0.completed) \(store.downloadPercent)" } ?? "", media.identifier, "\(store.media.count)"]
       + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + studio.list("versions").map(\.identifier)
   }
@@ -207,15 +207,15 @@ struct StudioBar: View {
       }
       if !empty {
         Section {
-          if studio.n("watch") == 1 && (online || !store.canAutoTranslate) {
+          if store.subtitleVersion.resumable && (online || !store.canAutoTranslate) {
             Button("Translate subtitles") { start(true) }
           }
-          if !online && studio.n("watch") == 1 && store.cloudRetryCount > 0 {
+          if !online && store.subtitleVersion.resumable && store.cloudRetryCount > 0 {
             Button("Resume transcription", action: resumeOriginal)
           }
           Button("Retranslate all", action: confirmRebuild).disabled(estimating)
             .accessibilityIdentifier("subtitles.retranslateAll")
-          if !studio.s("translation").isEmpty {
+          if !store.subtitleVersion.translation.isEmpty {
             Button("Clear current translation", role: .destructive) {
               clearSelection = TranslationSelection(studio: studio)
             }.accessibilityIdentifier("subtitles.clearTranslation")
@@ -234,7 +234,7 @@ struct StudioBar: View {
         }
         if !empty {
           Button("Adjust timing") {
-            offset = studio.n("offset")
+            offset = store.subtitleSnapshot.offsetMs
             adjusting = true
           }
         }
@@ -293,17 +293,17 @@ struct StudioBar: View {
       }
       .alert("Delete current translation?", isPresented: $removeTranslation) {
         Button("Delete", role: .destructive) {
-          store.applySubtitle(.deleteTranslation(studio.s("translation")))
+          store.applySubtitle(.deleteTranslation(store.subtitleVersion.translation))
         }
         Button("Cancel", role: .cancel) {}
       }
       .alert("Delete this version and its translations?", isPresented: $removing) {
-        Button("Delete", role: .destructive) { store.applySubtitle(.deleteRun(studio.s("run"))) }
+        Button("Delete", role: .destructive) { store.applySubtitle(.deleteRun(store.subtitleVersion.run)) }
         Button("Cancel", role: .cancel) {}
       }
       .actionDialog(isPresented: $adjusting, title: AppLanguage.text("Subtitle timing"),
                     confirm: AppLanguage.text("Apply"), action: {
-        store.applySubtitle(.offset(run: studio.s("run"), milliseconds: offset))
+        store.applySubtitle(.offset(run: store.subtitleVersion.run, milliseconds: offset))
       }) {
         Stepper(
           String(format: AppLanguage.text("%+.1f s"), Double(offset) / 1000), value: $offset,

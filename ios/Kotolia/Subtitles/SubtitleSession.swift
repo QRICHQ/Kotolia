@@ -101,7 +101,7 @@ extension LibraryStore {
     }
     launch {
       guard revision == self.subtitleRevision else { return }
-      if command.intent == .load, self.studio["rows"] == nil, let item = self.selected,
+      if command.intent == .load, !self.subtitleSnapshot.isLoaded, let item = self.selected,
          let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
            transfer: self.streamCache ?? self.saving) {
         guard revision == self.subtitleRevision else { return }

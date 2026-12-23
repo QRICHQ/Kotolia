@@ -2,6 +2,8 @@ package com.siulyn.kotolia.core
 
 import org.json.JSONArray
 
+internal enum class SuggestedAction { Watch, Translate, None, Unknown }
+
 internal class SubtitleVersion(private val view: RowData) {
     val run = view.s("run")
     val translation = view.s("translation")
@@ -9,9 +11,15 @@ internal class SubtitleVersion(private val view: RowData) {
     val resumable = view.optBoolean("watch")
     val selectionGeneration = view.optLong("selectionGeneration")
     val watchLanguage = view.s("watchLanguage")
-    val playbackAction = view.s("playbackAction")
+    val playbackAction = when (view.s("playbackAction")) {
+        "watch" -> SuggestedAction.Watch
+        "translate" -> SuggestedAction.Translate
+        "none" -> SuggestedAction.None
+        else -> SuggestedAction.Unknown
+    }
     val translationPaused = view.optBoolean("translationPaused")
-    val pendingTranslation = !resumable && !translationPaused && view.optBoolean("needsTranslation")
+    val needsTranslation = view.optBoolean("needsTranslation")
+    val pendingTranslation = !resumable && !translationPaused && needsTranslation
     val recognizedWindows get() = view.list("recognizedWindows")
     val selectedStyle get() = view.list("versions").firstOrNull { it.s("id") == translation }
         ?.s("prompt_style")?.ifEmpty { null }

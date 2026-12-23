@@ -11,6 +11,9 @@ internal class SubtitleSnapshot(
     private val digest: ByteArray? = null,
     previous: CueTimeline? = null,
 ) {
+    // An empty timeline can be a completed read with no speech.
+    val isLoaded = view.has("rows")
+    val offsetMs = view.optLong("offset")
     val version = SubtitleVersion(view)
     val timeline = CueTimeline(view.list("rows"), previous)
 

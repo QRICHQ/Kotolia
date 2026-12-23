@@ -114,11 +114,11 @@ internal class SubtitleSession {
         }
         val mediaId = id
         val revision = reads.invalidate()
-        val selection = if (initial || command is SubtitleCommand.Select) emptyArray() else studio.editSelection()
+        val selection = if (initial || command is SubtitleCommand.Select) emptyArray() else subtitleVersion.selection()
         updating = true
         launch {
             try {
-                if (initial && !studio.has("rows")) {
+                if (initial && !subtitleSnapshot.isLoaded) {
                     if (revision != studioRevision) return@launch
                     val item = selected ?: return@launch
                     try {
@@ -138,7 +138,7 @@ internal class SubtitleSession {
                 if (id != mediaId || revision != studioRevision) return@launch
                 if (command == SubtitleCommand.ClearTranslation || command is SubtitleCommand.ClearCue ||
                     command == SubtitleCommand.DeleteTranslation || command == SubtitleCommand.DeleteRun)
-                    cloud.pause(studio.s("run"), null)
+                    cloud.pause(subtitleVersion.run, null)
                 snapshot = updated
                 if (!initial) clearPictures()
                 if (!initial) playbackCaptions.stop()

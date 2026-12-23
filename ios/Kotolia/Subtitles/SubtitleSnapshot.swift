@@ -9,13 +9,18 @@ struct SubtitleSnapshot {
     let digest: Data?
   }
 
+  var isLoaded: Bool { studio["rows"] != nil }
+  var offsetMs: Int { studio.n("offset") }
+  var translatedCount: Int { studio.n("translated") }
+  var requiredCount: Int { studio.n("required") }
+  var recognizedMs: Int { studio.n("recognizedMs") }
+  var plannedMs: Int { studio.n("plannedMs") }
   let version: SubtitleVersion
   let studio: Record
   let timeline: SubtitleTimeline
   let reference: Reference
 
   init(_ studio: Record = [:], digest: Data? = nil, previous: Reference? = nil) {
-    let run = studio.s("run")
     let rows = studio.list("rows")
     // Bridge Foundation's nested dictionaries once, outside the player clock.
     // Preserve a missing rows key until the first actual snapshot arrives.
@@ -23,6 +28,7 @@ struct SubtitleSnapshot {
     if normalized["rows"] != nil { normalized["rows"] = rows }
     self.studio = normalized
     version = SubtitleVersion(normalized)
+    let run = version.run
     let reusable = !run.isEmpty && previous?.run == run && previous?.timing.count == rows.count
     let timing = reusable ? previous?.timing : nil
     timeline = SubtitleTimeline(rows, reusing: timing)

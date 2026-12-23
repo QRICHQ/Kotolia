@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
+import com.siulyn.kotolia.core.SuggestedAction
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.models.automaticResources
 import com.siulyn.kotolia.models.missing
@@ -96,8 +96,8 @@ internal class PlaybackCaptions {
 }
 
 // Partial timelines can have text to translate without permission to resume recognition.
-internal fun openingTask(webLive: Boolean, webRequest: Boolean, action: String, translate: Boolean): PlaybackAction? = when {
-    webLive || (webRequest && action == "watch") -> PlaybackAction.Watch
+internal fun openingTask(webLive: Boolean, webRequest: Boolean, action: SuggestedAction, translate: Boolean): PlaybackAction? = when {
+    webLive || (webRequest && action == SuggestedAction.Watch) -> PlaybackAction.Watch
     translate -> PlaybackAction.Translate
     else -> null
 }

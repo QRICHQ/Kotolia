@@ -48,7 +48,7 @@ internal suspend fun LibraryStore.followCloud(
         generate {}
         return
     }
-    val originalRun = studio.s("run")
+    val originalRun = subtitleVersion.run
     coroutineScope {
         val changes = Channel<Unit>(Channel.CONFLATED)
         var revision = 0L
@@ -68,7 +68,7 @@ internal suspend fun LibraryStore.followCloud(
             }
         }
         var previousCount = 0
-        val initialCount = studio.optJSONArray("rows")?.length() ?: 0
+        val initialCount = timeline.rows.size
         captions.onTimeline = { view ->
             val count = view.optJSONArray("rows")?.length() ?: 0
             if (count > previousCount && (view.s("run") != originalRun || (!captions.sequential && count > initialCount))) {

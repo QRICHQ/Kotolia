@@ -17,7 +17,8 @@ final class LibraryStore: ObservableObject {
   var sourceTracks: [Record] { subtitles.sourceTracks }
   var pictureTrack: String { subtitles.pictureTrack }
   var pictureCues: [Record] { subtitles.pictureCues }
-  var studio: Record { subtitles.snapshot.studio }
+  var subtitleSnapshot: SubtitleSnapshot { subtitles.snapshot }
+  var studio: Record { subtitleSnapshot.studio }
   var timeline: SubtitleTimeline { subtitles.snapshot.timeline }
 
   @Published var captionTask = CaptionTask()
@@ -77,7 +78,7 @@ final class LibraryStore: ObservableObject {
     get { playback.duration }
     set { playback.duration = newValue }
   }
-  var captionPosition: Int { playback.captionPosition(offset: studio.n("offset")) }
+  var captionPosition: Int { playback.captionPosition(offset: subtitleSnapshot.offsetMs) }
 
   func playbackPosition(_ mediaID: String, _ ms: Int) {
     guard mediaID == id else { return }
@@ -252,7 +253,7 @@ final class LibraryStore: ObservableObject {
     captionTask = CaptionTask()
   }
 
-  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selected != nil && studio["rows"] == nil) }
+  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selected != nil && !subtitleSnapshot.isLoaded) }
 
   func prepareTranslation(_ key: String, session: String = UUID().uuidString) -> (String, Int) {
     let position = key == id ? captionPosition : 0

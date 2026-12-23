@@ -60,8 +60,8 @@ internal fun rememberStudioFiles(store: LibraryStore, media: RowData, mode: Stri
     }
     return StudioFiles({ load.launch(arrayOf("*/*")) }) { ext ->
         format = ext
-        run = store.studio.s("run")
-        translation = store.studio.s("translation")
+        run = store.subtitleVersion.run
+        translation = store.subtitleVersion.translation
         track = if (mode == "original" || mode == "translation") mode else "bilingual"
         save.launch(media.s("title").substringBeforeLast('.') + "." + ext)
     }

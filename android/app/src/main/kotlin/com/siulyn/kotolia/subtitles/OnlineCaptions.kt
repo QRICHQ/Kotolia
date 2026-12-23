@@ -77,7 +77,7 @@ internal fun LibraryStore.listen(
                     worker.process(source.first)
                     publish()
                 } else {
-                    captions.before = if (prior.isEmpty()) studio.s("run") else ""
+                    captions.before = if (prior.isEmpty()) subtitleVersion.run else ""
                     worker.generate(plan.recognized(prior)) {
                         if (useCloud) publish() else refreshSubtitles(mediaId, confirmed = true)
                     }
