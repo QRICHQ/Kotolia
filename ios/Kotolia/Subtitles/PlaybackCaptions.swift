@@ -50,7 +50,7 @@ final class PlaybackCaptions {
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   private var playbackTask: PlaybackAction? {
     PlaybackCaptions.openingTask(webLive: webLive, webRequest: !webCaptionSource.isEmpty,
       action: subtitleVersion.playbackAction, translate: subtitleVersion.pendingTranslation && canAutoTranslate)

@@ -9,7 +9,7 @@ struct PlaybackPreparation {
   let translation: String
   let plan: String
   let automatic: Bool
-  let start: @MainActor (LibraryStore) -> Void
+  let start: @MainActor (any CaptionHost) -> Void
   var verified = false
 
   func matches(media: String, version: SubtitleVersion) -> Bool {
@@ -26,7 +26,7 @@ extension SubtitleResources {
   }
 }
 
-extension LibraryStore {
+extension ModelHost {
   func forgetPlaybackPreparation() {
     if modelManager.preparation != nil { modelManager.preparation = nil }
   }
@@ -36,7 +36,9 @@ extension LibraryStore {
           let download = packDownload, download.id == pending.plan else { return nil }
     return download
   }
+}
 
+extension CaptionHost {
   func inferenceRequirements(_ translate: Bool,
                              intent: TranslationIntent = .pending,
                              split: Bool? = nil, automatic: Bool = false) -> [ModelRecord] {
@@ -51,7 +53,7 @@ extension LibraryStore {
   }
 
   func preparePlaybackResources(_ missing: [ModelRecord], automatic: Bool,
-                                start: @escaping @MainActor (LibraryStore) -> Void) {
+                                start: @escaping @MainActor (any CaptionHost) -> Void) {
     guard !hasActiveTask, !id.isEmpty, let plan = preparationPlan(missing) else { return }
     modelManager.preparation = PlaybackPreparation(
       media: id, run: subtitleVersion.run, translation: subtitleVersion.translation,

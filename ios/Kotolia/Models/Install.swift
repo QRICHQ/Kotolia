@@ -1,6 +1,6 @@
 import Foundation
 
-extension LibraryStore {
+extension ModelHost {
   func install(_ model: ModelRecord, packOffset: Int? = nil) async throws {
     var offset = packOffset
     let artifacts = model.artifacts

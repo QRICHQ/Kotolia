@@ -22,7 +22,7 @@ enum TranslationIntent: Equatable {
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   var supportsCaptionPipeline: Bool {
     ProcessInfo.processInfo.activeProcessorCount >= 4 && !ProcessInfo.processInfo.isLowPowerModeEnabled
   }

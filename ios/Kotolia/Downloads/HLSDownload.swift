@@ -2,7 +2,7 @@ import CryptoKit
 import Combine
 import Foundation
 
-extension LibraryStore {
+extension DownloadHost {
   func cachedPart(_ address: URL, source: String) -> URL? {
     guard let saving, saving.source.absoluteString == source else { return nil }
     return saving.cachedParts[address.absoluteString]
@@ -89,7 +89,7 @@ extension LibraryStore {
           try Task.checkCancellation()
           let order = try await preview.next(done, parallel: true)
           preview.segments = order.n("readyCount")
-          if saving === preview { objectWillChange.send() }
+          if saving === preview { refreshSaving() }
           for (slot, index) in (order["jobs"] as? [Int] ?? []).enumerated() {
             let playback = preview.streaming || slot < order.n("playbackCount")
             let target = file.appendingPathExtension(String(index))

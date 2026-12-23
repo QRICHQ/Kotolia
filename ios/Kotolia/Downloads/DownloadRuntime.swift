@@ -14,7 +14,7 @@ protocol DownloadRuntime: AnyObject {
   func transferFile(_ session: PlaybackDownload) async throws
 }
 
-extension LibraryStore: DownloadRuntime {
+extension DownloadHost {
   var cacheToken: String? { selectedMedia?.cacheToken }
   func playWhenDownloaded() { note = AppLanguage.text("This video can play once the download finishes.") }
 

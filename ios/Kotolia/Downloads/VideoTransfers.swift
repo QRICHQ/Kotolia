@@ -1,6 +1,6 @@
 import Foundation
 
-extension LibraryStore {
+extension DownloadHost {
   func cleanAbandonedPreviews() {
     let preferences = UserDefaults.standard
     for preview in [Preference.transientPreview, .finishedPreview] {

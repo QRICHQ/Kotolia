@@ -1,6 +1,6 @@
 import Foundation
 
-extension LibraryStore {
+extension CaptionHost {
   func listen(_ start: CaptionStart, missing: [ModelRecord] = [], options: RecognitionOptions = .init()) {
     guard !taskRunning, let media = selectedMedia else { return }
     let split = options.split ?? captionSplit(resuming: !options.fresh)

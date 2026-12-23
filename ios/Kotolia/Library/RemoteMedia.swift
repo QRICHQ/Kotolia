@@ -141,7 +141,9 @@ extension LibraryStore {
          await CoverFiles.save(id, data: data, time: 0) { self.coverRevision += 1 }
     }
   }
+}
 
+extension DownloadHost {
   func remoteTransfer(_ session: PlaybackDownload) async throws {
     let source = session.source
     guard let server = try await MediaAccounts.shared.all().first(where: { $0.id == source.host }) else {

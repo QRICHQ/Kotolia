@@ -60,7 +60,7 @@ func feedRanges(_ url: URL, _ session: String, length: Int, validator: String, a
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   func cachedVideo(_ url: URL, validator: String, length: Int, start: Int, count: Int) async -> URL? {
     guard let download = saving, download.source.absoluteString == url.absoluteString,
           !download.endpoint.isEmpty, download.total == length, !download.finalizing,

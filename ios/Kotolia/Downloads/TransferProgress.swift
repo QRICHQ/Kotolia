@@ -1,6 +1,6 @@
 import Foundation
 
-extension LibraryStore {
+extension DownloadHost {
   @discardableResult
   func transfer(_ link: URL, to file: URL, expected: Int = 0, limit: Int = .max, video: PlaybackDownload? = nil,
                 packOffset: Int? = nil, playback: Bool = false) async throws -> URL

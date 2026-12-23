@@ -55,7 +55,7 @@ struct SubtitleSource: Identifiable {
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   var subtitleSources: [SubtitleSource] {
     SubtitleSource.all(snapshot: subtitleSnapshot, tracks: sourceTracks, picture: pictureCues.isEmpty ? nil : pictureTrack)
   }

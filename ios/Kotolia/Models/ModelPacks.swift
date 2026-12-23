@@ -65,7 +65,7 @@ struct ModelSetup: Identifiable {
   }
 }
 
-extension LibraryStore {
+extension ModelHost {
   func setup(_ id: String) -> ModelSetup? {
     ModelSetup(id: id, catalog: models, packs: state.modelPacks)
   }

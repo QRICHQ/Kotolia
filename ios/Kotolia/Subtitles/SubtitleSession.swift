@@ -46,7 +46,7 @@ struct SubtitleSession {
   mutating func clearPictures() { showPictures("", []) }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   func chooseTrack(_ track: SubtitleTrack) {
     guard let item = selectedMedia, !hasActiveTask else { return }
     let revision = subtitles.reads.invalidate()

@@ -50,7 +50,7 @@ final class CloudSession {
     let selectionGeneration: Int
     let outstanding: Int
   }
-  private weak var store: LibraryStore?
+  private weak var store: (any CaptionHost)?
   let mediaID: String
   private let inputRun: String
   private let inputCount: Int
@@ -75,7 +75,7 @@ final class CloudSession {
   private var accepting = true
   private var worker: Task<Void, Never>?
 
-  init(store: LibraryStore, style: String, intent: TranslationIntent = .pending,
+  init(store: any CaptionHost, style: String, intent: TranslationIntent = .pending,
        watch: Bool, automatic: Bool) {
     self.store = store
     mediaID = store.id
@@ -264,7 +264,7 @@ final class CloudSession {
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   var cloudRetryCount: Int {
     cloudEnabled ? cloudFailures.visibleCount(studio: subtitleSnapshot, target: translationTarget) : 0
   }

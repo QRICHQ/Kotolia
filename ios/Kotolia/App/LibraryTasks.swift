@@ -1,7 +1,7 @@
 import Foundation
 
-extension LibraryStore {
-  func perform(_ kind: LibraryTask, _ label: String, translating: Bool = false,
+extension CaptionHost {
+  func perform(_ kind: LibraryTask, _ label: String, translating: Bool,
                _ work: @escaping () async throws -> Void) {
     guard let run = tasks.begin(kind, media: id, revision: subtitleRevision, label: label) else {
       note = AppLanguage.text("Wait for the current task to finish.")

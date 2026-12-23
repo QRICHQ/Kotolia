@@ -23,7 +23,7 @@ struct CaptionPollPolicy {
   }
 }
 
-extension LibraryStore {
+extension CaptionHost {
   func pollCaptionTask(translating: Bool) async throws {
     var policy = CaptionPollPolicy(translating: translating)
     while !Task.isCancelled {

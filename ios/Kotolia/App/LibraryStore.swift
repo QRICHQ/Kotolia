@@ -1,36 +1,19 @@
 import SwiftUI
 
 @MainActor
-final class LibraryStore: ObservableObject {
+final class LibraryStore: ObservableObject, CaptionHost {
   @Published var modelManager = ModelManager()
-  var packDownload: PackDownload? { modelManager.download }
 
   @Published private(set) var state = LibrarySnapshot()
   var webAudio: WebCapture?
-  var webLive: Bool { selectedMedia?.live == true }
   var previousWebRun: String?
-  var webCaptionSource: String { selectedMedia?.webCaptionSource ?? "" }
   @Published var openingCover: CoverOpening?
   @Published private(set) var selectedMedia: MediaRecord?
   @Published var subtitles = SubtitleSession()
-  var subtitleRevision: Int { subtitles.reads.revision }
-  var sourceTracks: [SubtitleTrack] { subtitles.sourceTracks }
-  var pictureTrack: String { subtitles.pictureTrack }
-  var pictureCues: [Record] { subtitles.pictureCues }
-  var subtitleSnapshot: SubtitleSnapshot { subtitles.snapshot }
-  var timeline: SubtitleTimeline { subtitles.snapshot.timeline }
 
   @Published var captionTask = CaptionTask()
-  var captionProgress: CaptionProgress {
-    get { captionTask.progress }
-    set { captionTask.progress = newValue }
-  }
   @Published private(set) var cloudEnabled = CloudConsent.active
   @Published var cloudFailures = CloudFailures()
-  var cloudSession: CloudSession? {
-    get { captionTask.cloud }
-    set { captionTask.cloud = newValue }
-  }
 
   func setCloudEnabled(_ enabled: Bool) {
     cloudSession?.cancel()
@@ -38,30 +21,16 @@ final class LibraryStore: ObservableObject {
     CloudConsent.save(enabled)
   }
   @Published var note = ""
-  var inferring: Bool { captionTask.input == .inference }
-  var captionActive: Bool {
-    !id.isEmpty && captionTask.media == id && tasks.ownsSelection(id, subtitleRevision) &&
-      (listening || inferring || cloudSession?.mediaID == id)
-  }
-  var following: Bool { captionTask.following }
   let playbackCaptions = PlaybackCaptions()
   @Published var autoOffer: [ModelRecord] = []
-  var playableMedia: [Record] { media + state.streams }
   var playbackHistory: [MediaRecord] { MediaRecord.history(playableMedia) }
-  var subtitleVersion: SubtitleVersion { subtitles.snapshot.version }
   private var playback = PlaybackClock()
   func recordPlayback(_ key: String) {
     guard key == id, playback.recordOnce() else { return }
     change(.played(key))
   }
-  var generating: Bool { captionTask.generating }
 
   let preferences = SubtitlePreferences()
-  var autoTranslate: Bool { preferences.autoTranslate }
-  var canAutoTranslate: Bool {
-    autoTranslate && !subtitleVersion.translationPaused
-      && (!cloudEnabled || cloudFailures.count(run: subtitleVersion.run, target: translationTarget) == 0)
-  }
 
   func beginCaptions(_ operation: CaptionOperation, follow: Bool) {
     if operation.generatesTimeline { subtitles.clearPictures() }
@@ -86,28 +55,8 @@ final class LibraryStore: ObservableObject {
     playback.syncCaptions(seek: seek, position: position, attempt: captionTask.attempt, launch: launch)
   }
 
-  var listening: Bool { captionTask.input == .listening }
   @Published var tasks = TaskCoordinator()
-  var taskLabel: String {
-    get { tasks.label }
-    set { tasks.label = newValue }
-  }
-  var stopping: Bool { tasks.stopping }
   @Published var downloads = DownloadManager()
-  var playbackTraffic: PlaybackTraffic { downloads.traffic }
-  var streamCache: PlaybackDownload? { downloads.preview }
-  var transfers: [PlaybackDownload] { downloads.transfers }
-  var pendingPlayback: String? {
-    get { downloads.pendingPlayback }
-    set { downloads.pendingPlayback = newValue }
-  }
-  var saving: PlaybackDownload? { downloads.matching(source: selectedMedia?.url, media: id) }
-  var downloadPercent: Int { saving?.percent ?? 0 }
-  var canDownload: Bool { downloads.hasRoom }
-  var progress: Double {
-    get { tasks.progress }
-    set { tasks.progress = newValue }
-  }
   @Published var seriesArtwork = Set<String>()
   var checkedSeriesArtwork = false
   @Published var coverRevision = 0
@@ -117,11 +66,7 @@ final class LibraryStore: ObservableObject {
   @Published var webTabs = LibraryStore.restoredTabs()
   @Published var browser: BrowserPage?
   @Published var copyOffer: OriginalVideo?
-  var taskRunning: Bool { tasks.busy }
-  var media: [Record] { state.media }
-  var models: [ModelRecord] { state.models }
   var id: String { selectedMedia?.id ?? "" }
-  let manager = FileManager.default
   init() {
     do {
       try LibraryStartup.prepareDirectories(manager)
@@ -155,17 +100,13 @@ final class LibraryStore: ObservableObject {
       do { try await work() } catch { note = failureMessage(error) }
     }
   }
-  func change(_ command: CoreCommand) {
-    launch {
-      _ = try await Core.call(command)
-      try await self.reload()
-    }
-  }
   func attachPreview(_ session: PlaybackDownload) {
     guard let media = selectedMedia, media.cacheToken == session.token else { return }
     if session.live { relinquishLivePage(session.source) }
     selectedMedia = media.withPreview(session.endpoint, live: session.live)
   }
+
+  func refreshSaving() { objectWillChange.send() }
 
   func finishCacheWait(_ token: String) {
     if selectedMedia?.cacheToken == token { selectedMedia = selectedMedia?.finishingWait(token) }
@@ -180,7 +121,7 @@ final class LibraryStore: ObservableObject {
     }
   }
 
-  func select(_ source: Record, original: OriginalVideo? = nil) {
+  func select(_ source: Record, original: OriginalVideo?) {
     pendingPlayback = nil
     var row = source
     if let original { row["original"] = original }
@@ -226,9 +167,7 @@ final class LibraryStore: ObservableObject {
     captionTask = CaptionTask()
   }
 
-  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selectedMedia != nil && !subtitleSnapshot.isLoaded) }
-
-  func prepareTranslation(_ key: String, session: String = UUID().uuidString) -> (String, Int) {
+  func prepareTranslation(_ key: String, session: String) -> (String, Int) {
     let position = key == id ? captionPosition : 0
     return playback.follow(session, at: position)
   }

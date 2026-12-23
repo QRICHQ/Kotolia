@@ -100,7 +100,7 @@ struct SubtitleResources {
   }
 }
 
-extension LibraryStore {
+extension ModelHost {
   var translationContext: Int { preferences.contextLines }
   var translationTarget: String { preferences.target }
   var translationPrompt: String { preferences.prompt(fallback: state.faithfulPrompt) }
