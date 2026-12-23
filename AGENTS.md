@@ -143,6 +143,10 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   Keep each build in its own products directory. When reusing a UI runner, resolve both
   `UITargetAppPath` and `DependentProductPaths` against that directory. Compare the installed
   app binary with the intended build during the run, including the debug dylib when present.
+  For compact layouts, scroll offscreen controls into view and check the selected value
+  after a tap. When diagnosing a missed tap, sort XCTest events by timestamp within that
+  test, match them to logged actions and account for rotation. Verify cropped landscape
+  attachments against a full simulator screenshot.
 - Exercise the [shared scheduling cases](native/tests/contracts/caption-scheduling.json)
   in Android JVM tests, iOS unit tests and native audio tests. For subtitle changes check a
   seek, pause and resume, late reads, cached windows, partial translations and version reuse.
