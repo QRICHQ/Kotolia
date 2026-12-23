@@ -13,8 +13,7 @@ extension LibraryStore {
 
   // Select a native-only endpoint. Never pass its token to page scripts.
   func prepareStream(_ item: inout Record) {
-    guard item.s("kind") == "online_stream", item.n("webLive") == 0 || item.s("webCaptionSource").isEmpty,
-          let source = try? PlaybackDownload.mediaURL(item.s("url")), PlaybackDownload.supports(source) else { return }
+    guard let source = try? PlaybackDownload.mediaURL(item.s("url")), PlaybackDownload.supports(source) else { return }
     if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
       ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.identifier)) && !$0.completed && !$0.queued
     }) {

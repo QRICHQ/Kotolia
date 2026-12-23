@@ -184,15 +184,14 @@ final class LibraryStore: ObservableObject {
   }
   func select(_ source: Record, original: OriginalVideo? = nil) {
     pendingPlayback = nil
-    let switching = selected != nil && source.identifier != id
-    if !id.isEmpty, !switching, !webLive, source.n("webLive") != 1,
-       source.s("webCaptionSource").isEmpty, selected?.n("browserMedia") != 1,
-       !webCaptionSource.isEmpty || selected?.s("kind") == "online_stream" || captionActive {
+    let next = PlaybackSource(row: source)
+    let switching = selected != nil && next.id != id
+    if next.continuesTimeline(from: selected.map(PlaybackSource.init), captionsActive: captionActive) {
       // Hand the same timeline to the native player without resetting the clock or subtitles.
       selected?["position"] = playbackMs
       selected?.removeValue(forKey: "webCaptionSource")
-      if !source.s("preview").isEmpty {
-        selected?["preview"] = source.s("preview")
+      if !next.preview.isEmpty {
+        selected?["preview"] = next.preview
         selected?.removeValue(forKey: "waitingForCache")
       }
       browser?.suspendForPlayer()
@@ -201,13 +200,11 @@ final class LibraryStore: ObservableObject {
     if switching && (listening || following || cloudSession != nil) { cancel() }
     if switching { releasePlaybackDownload() }
     forgetPlaybackPreparation()
-    if source.s("webCaptionSource").isEmpty { browser?.suspendForPlayer() }
+    if !next.inlineCaptions { browser?.suspendForPlayer() }
     var item = source
     if let original { item["original"] = original }
-    if let cache = streamCache, cache.source.absoluteString != item.s("url") || item.s("kind") != "online_stream" || (item.n("webLive") == 1 && !item.s("webCaptionSource").isEmpty) {
-      downloads.discardPreview()
-    }
-    if item.n("browserMedia") != 1 { prepareStream(&item) }
+    if let cache = streamCache, !next.keepsPreview(cache.source) { downloads.discardPreview() }
+    if next.supportsPreview { prepareStream(&item) }
     playback.select(start: item.n("position"), length: item.n("duration"))
     playbackCaptions.select(sameSeries: item.isEpisode && selected?.collectionID == item.collectionID)
     autoOffer = []

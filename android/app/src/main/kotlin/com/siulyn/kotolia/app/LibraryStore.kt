@@ -31,6 +31,7 @@ import com.siulyn.kotolia.models.reconcileModels
 import com.siulyn.kotolia.models.shareTranslationSettings
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.playback.PlaybackClock
+import com.siulyn.kotolia.playback.PlaybackSource
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
 import com.siulyn.kotolia.subtitles.CaptionOperation
 import com.siulyn.kotolia.subtitles.CaptionTask
@@ -213,25 +214,24 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun select(source: RowData) {
         pendingPlayback = null
-        // Hand the same timeline to the native player without resetting the clock or subtitles.
-        if (id.isNotEmpty() && id == source.s("id") && !webLive && !source.optBoolean("webLive") &&
-            source.s("webCaptionSource").isEmpty() && selected?.optBoolean("browserMedia") != true &&
-            (webCaptionSource.isNotEmpty() || selected?.s("kind") == "online_stream" || captionActive)) {
+        val next = PlaybackSource(source)
+        if (next.continuesTimeline(selected?.let(::PlaybackSource), captionActive)) {
+            // Keep the playback clock and subtitle session alive during the handoff.
             selected = JSONObject(selected.toString()).put("position", playbackMs).apply {
                 remove("webCaptionSource")
-                if (source.s("preview").isNotEmpty()) {
-                    put("preview", source.s("preview"))
+                if (next.preview.isNotEmpty()) {
+                    put("preview", next.preview)
                     remove("waitingForCache")
                 }
             }
             return
         }
-        if (id.isNotEmpty() && id != source.s("id")) {
+        if (id.isNotEmpty() && id != next.id) {
             if (listening || following) cancel()
             releasePlaybackDownload()
         }
         cloud.cancel()
-        val item = prepareStream(source)
+        val item = prepareStream(next)
         playbackCaptions.select(item.isEpisode && selected?.collectionId == item.collectionId)
         playback.select(item.optLong("position"), item.optLong("duration"))
         previousWebRun = null

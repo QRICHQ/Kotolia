@@ -10,6 +10,7 @@ import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
+import com.siulyn.kotolia.playback.PlaybackSource
 import java.io.File
 import java.net.URL
 import java.util.UUID
@@ -31,13 +32,11 @@ internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     }
 }
 
-internal fun LibraryStore.prepareStream(item: JSONObject): JSONObject {
-    val source = item.s("url")
-    val inlineLive = item.optBoolean("browserMedia") || item.optBoolean("webLive") && item.s("webCaptionSource").isNotEmpty()
-    if (streamCache?.source != source || item.s("kind") != "online_stream" || inlineLive) {
-        downloads.discardPreview()
-    }
-    if (item.s("kind") != "online_stream" || inlineLive) return item
+internal fun LibraryStore.prepareStream(next: PlaybackSource): JSONObject {
+    val item = next.row
+    val source = next.url
+    if (streamCache?.source != source || !next.supportsPreview) downloads.discardPreview()
+    if (!next.supportsPreview) return item
     val ext = downloadableExtension(source) ?: return item
     val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed && !it.queued }
     if (shared != null) {
