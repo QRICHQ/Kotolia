@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
@@ -12,7 +13,7 @@ internal fun LibraryStore.reconcileModels() {
     prefs.edit {
         for (category in listOf("vad", "asr", "translation", "diarization", "separation")) {
             val saved = prefs.getString(category, null) ?: continue
-            if (catalog.none { it.s("category") == category && it.s("id") == saved }) remove(category)
+            if (catalog.none { it.category == category && it.id == saved }) remove(category)
         }
         val pack = prefs.getString("modelPack", null)
         if (pack != null && packs.none { it.s("id") == pack }) {
@@ -50,8 +51,8 @@ private const val SPLIT_PENDING = "splitOverlapPending"
 internal val LibraryStore.splitOverlap: Boolean
     get() = prefs.getBoolean(SPLIT_OVERLAP, false)
 
-internal val List<RowData>.splitsOverlap: Boolean
-    get() = any { it.s("category") in setOf("diarization", "separation") }
+internal val List<ModelRecord>.splitsOverlap: Boolean
+    get() = any { it.category in setOf("diarization", "separation") }
 
 internal fun LibraryStore.setSplitOverlap(enabled: Boolean) = prefs.edit {
     remove(SPLIT_PENDING)
@@ -67,7 +68,7 @@ internal fun LibraryStore.splitOverlapWhenReady(plan: ModelPlan) {
     acquireModels(plan)
 }
 
-internal fun LibraryStore.finishSplitOverlap(installed: List<RowData>) {
+internal fun LibraryStore.finishSplitOverlap(installed: List<ModelRecord>) {
     if (prefs.getBoolean(SPLIT_PENDING, false) && installed.splitsOverlap) setSplitOverlap(true)
 }
 
@@ -81,12 +82,12 @@ internal fun LibraryStore.captionSplit(resuming: Boolean = true): Boolean =
 internal val RowData.resumedSplit: Boolean?
     get() = if (optBoolean("watch")) optBoolean("watchSplit") else null
 
-internal fun LibraryStore.playbackRequirements(split: Boolean = captionSplit()): List<RowData> {
+internal fun LibraryStore.playbackRequirements(split: Boolean = captionSplit()): List<ModelRecord> {
     val mode = overlapMode(split, playbackDuration > 0)
     return requirements(false, mode > 0, mode == 2)
 }
 
-internal fun LibraryStore.requirements(translate: Boolean, people: Boolean, separate: Boolean = false): List<RowData> {
+internal fun LibraryStore.requirements(translate: Boolean, people: Boolean, separate: Boolean = false): List<ModelRecord> {
     if (translate && cloud.enabled) return emptyList()
     val mode = if (!people) 0 else if (separate) 2 else 1
     return selectedModels(SubtitleResources(!translate, translate, mode)).missing

@@ -46,7 +46,7 @@ final class LibraryStore: ObservableObject {
   }
   var following: Bool { captionTask.following }
   let playbackCaptions = PlaybackCaptions()
-  @Published var autoOffer: [Record] = []
+  @Published var autoOffer: [ModelRecord] = []
   var playableMedia: [Record] { media + state.streams }
   var playbackHistory: [MediaRecord] { MediaRecord.history(playableMedia) }
   var subtitleVersion: SubtitleVersion { subtitles.snapshot.version }
@@ -126,7 +126,7 @@ final class LibraryStore: ObservableObject {
   @Published var copyOffer: OriginalVideo?
   var taskRunning: Bool { tasks.busy }
   var media: [Record] { state.media }
-  var models: [Record] { state.models }
+  var models: [ModelRecord] { state.models }
   var id: String { selectedMedia?.id ?? "" }
   let manager = FileManager.default
   init() {

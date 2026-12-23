@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.*
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Group
@@ -139,7 +138,7 @@ private fun OverlapPreference(store: LibraryStore) {
     var offer by remember { mutableStateOf<ModelPlan?>(null) }
     SwitchRow(stringResource(R.string.default_overlap), store.splitOverlap) { enabled ->
         // Recognition models are offered with the first subtitles.
-        val missing = store.models.filter { it.s("id") in setOf(store.modelId("diarization"), store.modelId("separation")) }.missing
+        val missing = store.models.filter { it.id in setOf(store.modelId("diarization"), store.modelId("separation")) }.missing
         when {
             !enabled || missing.isEmpty() -> store.setSplitOverlap(enabled)
             store.taskRunning -> store.note = store.message(R.string.wait_for_the_current_task_to_finish)

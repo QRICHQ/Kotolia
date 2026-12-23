@@ -32,11 +32,11 @@ struct SubtitlePreferences {
     defaults.removeObject(forKey: "splitOverlapPending")
     defaults.set(enabled, forKey: "splitOverlappingSpeech")
   }
-  func finishSplitOverlap(_ installed: [Record]) {
+  func finishSplitOverlap(_ installed: [ModelRecord]) {
     if defaults.bool(forKey: "splitOverlapPending"), Self.splitsOverlap(installed) { setSplitOverlap(true) }
   }
-  static func splitsOverlap(_ models: [Record]) -> Bool {
-    models.contains { ["diarization", "separation"].contains($0.s("category")) }
+  static func splitsOverlap(_ models: [ModelRecord]) -> Bool {
+    models.contains { ["diarization", "separation"].contains($0.category) }
   }
   var manualMode: Int { splitOverlap ? 2 : 0 }
   var watchMode: Int { manualMode }
@@ -63,11 +63,11 @@ struct SubtitlePreferences {
     defaults.set(true, forKey: "sharedTranslationV1")
   }
 
-  func reconcile(catalog: [Record], packs: [Record]) {
+  func reconcile(catalog: [ModelRecord], packs: [Record]) {
     guard !catalog.isEmpty else { return }
     for category in ["vad", "asr", "translation", "diarization", "separation"] {
       if let id = defaults.string(forKey: category),
-         !catalog.contains(where: { $0.identifier == id && $0.s("category") == category }) {
+         !catalog.contains(where: { $0.identifier == id && $0.category == category }) {
         defaults.removeObject(forKey: category)
       }
     }
@@ -77,18 +77,18 @@ struct SubtitlePreferences {
     }
   }
 
-  func select(_ models: [Record], pack: String? = nil) {
+  func select(_ models: [ModelRecord], pack: String? = nil) {
     if let pack {
       defaults.set(pack, forKey: "modelPack")
     }
-    for model in models { defaults.set(model.identifier, forKey: model.s("category")) }
+    for model in models { defaults.set(model.identifier, forKey: model.category) }
   }
 }
 
 struct SubtitleResources {
-  let models: [Record]
-  var missing: [Record] { models.filter { $0.n("ready") == 0 } }
-  var downloadBytes: Int { missing.reduce(0) { $0 + $1.n("size") } }
+  let models: [ModelRecord]
+  var missing: [ModelRecord] { models.filter { !$0.ready } }
+  var downloadBytes: Int { missing.reduce(0) { $0 + $1.transferBytes } }
   var additionalBytes: Int { missing.reduce(0) { $0 + $1.installationSize } }
   var totalBytes: Int { models.reduce(0) { $0 + $1.installationSize } }
 
@@ -98,12 +98,6 @@ struct SubtitleResources {
     if mode == 2 { categories.append("separation") }
     if translate { categories.append("translation") }
     return categories
-  }
-}
-
-extension Dictionary where Key == String, Value == Any {
-  var installationSize: Int {
-    list("artifacts").reduce(0) { $0 + $1.n("installedSizeBytes") }
   }
 }
 
@@ -136,12 +130,12 @@ extension LibraryStore {
     return activeResources(SubtitleResources.categories(for: mode, translate: autoTranslate && !cloudEnabled))
   }
   func playbackRequirements(translate: Bool = false,
-                            split: Bool? = nil) -> [Record] {
+                            split: Bool? = nil) -> [ModelRecord] {
     let mode = playbackOverlapMode(split ?? captionSplit())
     return activeResources(SubtitleResources.categories(for: mode, translate: translate && !cloudEnabled)).missing
   }
 
-  func requirements(_ translate: Bool, _ people: Bool, _ separate: Bool = false) -> [Record] {
+  func requirements(_ translate: Bool, _ people: Bool, _ separate: Bool = false) -> [ModelRecord] {
     if translate && cloudEnabled { return [] }
     let categories = translate ? ["translation"]
       : SubtitleResources.categories(for: people ? (separate ? 2 : 1) : 0, translate: false)

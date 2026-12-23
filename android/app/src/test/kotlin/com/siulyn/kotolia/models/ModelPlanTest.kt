@@ -1,16 +1,15 @@
 package com.siulyn.kotolia.models
 
-import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.ModelRecord
 import com.siulyn.kotolia.core.obj
-import com.siulyn.kotolia.core.s
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
 class ModelPlanTest {
-    private fun model(id: String, ready: Boolean, blocked: Boolean = false): RowData =
-        obj("id" to id, "ready" to ready, "size" to 10L, "unavailable" to blocked,
-            "artifacts" to JSONArray().put(obj("installedSizeBytes" to 20L)))
+    private fun model(id: String, ready: Boolean, blocked: Boolean = false): ModelRecord =
+        ModelRecord(obj("id" to id, "ready" to ready, "size" to 10L, "unavailable" to blocked,
+            "artifacts" to JSONArray().put(obj("installedSizeBytes" to 20L))))
 
     private val voice = model("speech", true)
     private val text = model("translation", false)
@@ -45,7 +44,7 @@ class ModelPlanTest {
     @Test fun preparationResumesWithExactMembersAndNoPreferenceChanges() {
         val key = ModelPlan.prepare(catalog).key
         val resumed = ModelPlan.resolve(key, catalog.reversed(), emptyList())!!
-        assertEquals(listOf("speech", "translation"), resumed.members.map { it.s("id") })
+        assertEquals(listOf("speech", "translation"), resumed.members.map { it.id })
         assertFalse(resumed.activate)
         assertEquals(10L, resumed.remaining)
         assertEquals(20L, resumed.space)
@@ -54,7 +53,7 @@ class ModelPlanTest {
     }
 
     @Test fun legacyPresetAndCustomChoiceCanResume() {
-        val daily = obj("id" to "daily", "members" to JSONArray(catalog))
+        val daily = obj("id" to "daily", "members" to JSONArray(catalog.map { obj("id" to it.id) }))
         val preset = ModelPlan.resolve("daily", catalog, listOf(daily))!!
         assertTrue(preset.activate)
         assertEquals(10L, preset.remaining)

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.core.ModelRecord
 import com.siulyn.kotolia.core.LibrarySnapshot
 import com.siulyn.kotolia.core.SubtitleTrack
 import android.app.Application
@@ -96,7 +97,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val studioUpdating get() = subtitles.updating
     val canEditStudio get() = !studioUpdating && !taskRunning && subtitleSnapshot.isLoaded
     val playbackCaptions = PlaybackCaptions()
-    val autoOffer get() = playbackCaptions.offer
+    val autoOffer: List<ModelRecord> get() = playbackCaptions.offer
     val holdSpeed get() = preferences.holdSpeed
     val playableMedia get() = media + state.streams
     val playbackHistory get() = MediaRecord.history(playableMedia)
@@ -158,8 +159,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val translationPrompt get() = preferences.prompt(state.faithfulPrompt)
     val language get() = preferences.language
 
-    val models
-        get() = state.models
+    val models: List<ModelRecord> get() = state.models
 
     val media
         get() = state.media

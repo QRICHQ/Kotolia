@@ -1,14 +1,12 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.core.CoreFailure
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.downloads.transfer
 import java.io.File
@@ -29,7 +27,7 @@ internal fun LibraryStore.acquireModels(plan: ModelPlan) {
     }
 }
 
-internal suspend fun LibraryStore.installMissingModels(missing: List<RowData>) {
+internal suspend fun LibraryStore.installMissingModels(missing: List<ModelRecord>) {
     if (missing.isNotEmpty()) downloadModels(ModelPlan.prepare(missing))
 }
 
@@ -45,18 +43,18 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
             currentCoroutineContext().ensureActive()
             modelManager.verifying(false)
             install(model, offset)
-            offset += model.optLong("size")
+            offset += model.transferBytes
         }
         currentCoroutineContext().ensureActive()
         if (plan.activate) {
-            if (plan.members.any { it.s("category") == "translation" && it.s("id") != modelId("translation") })
+            if (plan.members.any { it.category == "translation" && it.id != modelId("translation") })
                 request("releaseTranslation")
             currentCoroutineContext().ensureActive()
             prefs.edit {
                 if (setup.startsWith("select:")) remove("modelPack") else putString("modelPack", setup)
-                plan.members.forEach { putString(it.s("category"), it.s("id")) }
+                plan.members.forEach { putString(it.category, it.id) }
             }
-            if (setup.startsWith("select:") && plan.members.single().s("category") == "translation" && cloud.enabled)
+            if (setup.startsWith("select:") && plan.members.single().category == "translation" && cloud.enabled)
                 cloud.disable()
         }
         finishSplitOverlap(plan.members)
@@ -66,23 +64,23 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
     }
 }
 
-internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) {
+internal suspend fun LibraryStore.install(m: ModelRecord, packOffset: Long? = null) {
     var offset = packOffset
-    checkForUser(!m.optBoolean("unavailable")) { message(R.string.requires_64_bit) }
-    for (artifact in m.list("artifacts")) {
-        taskLabel = localizedContext.getString(R.string.downloading_model, m.s("name"))
-        val file = File(root, "incoming/" + artifact.s("artifactId"))
+    checkForUser(!m.unavailable) { message(R.string.requires_64_bit) }
+    for (artifact in m.artifacts) {
+        taskLabel = localizedContext.getString(R.string.downloading_model, m.name)
+        val file = File(root, "incoming/" + artifact.id)
         val start = offset
-        val size = artifact.getLong("transferSizeBytes")
+        val size = artifact.transferBytes
         offset = start?.plus(size)
         if (file.length() == size) {
             if (offset != null) modelManager.received(offset)
             continue
         }
-        val mirrors = artifact.list("mirrors")
+        val mirrors = artifact.mirrors
         for ((index, mirror) in mirrors.withIndex()) {
             try {
-                transfer(mirror.s("url"), file, size, packOffset = start)
+                transfer(mirror, file, size, packOffset = start)
                 if (offset != null) modelManager.received(offset)
                 break
             } catch (e: CancellationException) {
@@ -97,11 +95,11 @@ internal suspend fun LibraryStore.install(m: RowData, packOffset: Long? = null) 
     if (packOffset != null) modelManager.verifying(true)
     taskLabel = message(R.string.verifying_model)
     try {
-        request("install", "id" to m.s("id"))
+        request("install", "id" to m.id)
     } catch (e: IllegalStateException) {
         if (e is CoreFailure && e.code == "model_verification_failed")
-            m.list("artifacts").forEach {
-                File(root, "incoming/" + it.s("artifactId")).delete()
+            m.artifacts.forEach {
+                File(root, "incoming/" + it.id).delete()
             }
         throw e
     }

@@ -14,7 +14,7 @@ import com.siulyn.kotolia.models.translationContext
 import java.util.UUID
 
 internal fun LibraryStore.listen(
-    start: CaptionStart, missing: List<RowData>, options: RecognitionOptions = RecognitionOptions(),
+    start: CaptionStart, missing: List<ModelRecord>, options: RecognitionOptions = RecognitionOptions(),
 ) {
     if (!canEditStudio) return
     val media = selectedMedia ?: return

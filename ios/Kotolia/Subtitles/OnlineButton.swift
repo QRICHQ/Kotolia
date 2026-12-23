@@ -11,7 +11,7 @@ struct PlayerCaptionPrompt: ViewModifier {
   @AppStorage("style") private var style = "natural"
   @State private var importing = false
   private var online: Bool { media.stream }
-  private var missing: [Record] {
+  private var missing: [ModelRecord] {
     online ? store.playbackRequirements(translate: store.canAutoTranslate) : store.inferenceRequirements(false)
   }
 
@@ -72,7 +72,7 @@ struct OnlineButton: View {
 }
 
 extension View {
-  func generationDialog(isPresented: Binding<Bool>, title: String, online: Bool, missing: [Record],
+  func generationDialog(isPresented: Binding<Bool>, title: String, online: Bool, missing: [ModelRecord],
                         enabled: Bool, start: @escaping () -> Void) -> some View {
     let bytes = SubtitleResources(models: missing).downloadBytes
     return actionDialog(isPresented: isPresented, title: title,

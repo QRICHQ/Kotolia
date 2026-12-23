@@ -28,7 +28,7 @@ internal fun ModelLicenses(store: LibraryStore) {
         }
     }
     SettingsColumn {
-        store.models.flatMap { it.list("notices") }.forEach { notice ->
+        store.models.flatMap { it.notices }.forEach { notice ->
             Group {
                 Row(
                     Modifier.fillMaxWidth().clickable { open(notice.s("url")) }.padding(16.dp),

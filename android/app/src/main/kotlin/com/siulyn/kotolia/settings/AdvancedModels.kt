@@ -34,7 +34,7 @@ internal fun InstalledModels(store: LibraryStore) {
                 Group { Box(Modifier.padding(16.dp)) { ModelProgress(store, pending, plan) } }
             }
         }
-        if (store.models.none { it.optBoolean("ready") }) {
+        if (store.models.none { it.ready }) {
             Text(stringResource(R.string.no_downloaded_models), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else ModelList(store)
     }
@@ -71,14 +71,14 @@ private fun ModelList(store: LibraryStore) {
         "vad" to R.string.voice_activity_detection,
     )
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
-    val byCategory = store.models.filter { it.optBoolean("ready") }.groupBy { it.s("category") }
+    val byCategory = store.models.filter { it.ready }.groupBy { it.category }
     for ((category, label) in categories) {
         val rows = byCategory[category] ?: continue
         Text(stringResource(label), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
         Group {
             for (model in rows) {
-                val id = model.s("id")
-                val selected = id == store.modelId(category) && !model.optBoolean("unavailable") &&
+                val id = model.id
+                val selected = id == store.modelId(category) && !model.unavailable &&
                     (category != "translation" || !store.cloud.enabled)
                 Row(
                     Modifier.fillMaxWidth().clickable(enabled = !store.taskRunning && store.packDownload == null) { detailId = id }.padding(16.dp),
@@ -86,10 +86,10 @@ private fun ModelList(store: LibraryStore) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(model.s("name"), style = MaterialTheme.typography.titleSmall)
+                        Text(model.name, style = MaterialTheme.typography.titleSmall)
                         val size = stringResource(R.string.downloaded_prefix) + sizeText(model.installBytes)
                         Text(
-                            if (model.optBoolean("unavailable")) stringResource(R.string.requires_64_bit) else size,
+                            if (model.unavailable) stringResource(R.string.requires_64_bit) else size,
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -101,20 +101,20 @@ private fun ModelList(store: LibraryStore) {
             }
         }
     }
-    store.models.firstOrNull { it.s("id") == detailId && it.optBoolean("ready") }?.let { model ->
+    store.models.firstOrNull { it.id == detailId && it.ready }?.let { model ->
         ModelDetail(store, model) { detailId = null }
     }
 }
 
 @Composable
-private fun ModelDetail(store: LibraryStore, model: RowData, close: () -> Unit) {
-    val active = model.s("id") == store.modelId(model.s("category"))
+private fun ModelDetail(store: LibraryStore, model: ModelRecord, close: () -> Unit) {
+    val active = model.id == store.modelId(model.category)
     Confirm(
-        stringResource(R.string.remove_model_title, model.s("name")),
+        stringResource(R.string.remove_model_title, model.name),
         stringResource(if (active) R.string.remove_active_model_hint else R.string.remove_model_hint),
         stringResource(R.string.remove), close,
     ) {
         if (listOf(model).splitsOverlap) store.setSplitOverlap(false)
-        store.change("removeModel", "id" to model.s("id"))
+        store.change("removeModel", "id" to model.id)
     }
 }

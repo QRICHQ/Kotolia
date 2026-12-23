@@ -168,12 +168,12 @@ private fun Playback(store: LibraryStore, media: MediaRecord, options: PlayerOpt
 
 @Composable
 internal fun SubtitleOffer(store: LibraryStore) {
-    val size = sizeText(store.autoOffer.sumOf { it.optLong("size") })
+    val size = sizeText(store.autoOffer.sumOf { it.transferBytes })
     SoftAlert(
         onDismissRequest = { store.resolveOffer(false) },
         title = { Text(stringResource(R.string.download_offline_subtitle_models)) },
         text = {
-            if (store.autoOffer.all { it.s("category") == "translation" })
+            if (store.autoOffer.all { it.category == "translation" })
                 Text(stringResource(R.string.translation_download_size, size))
             else if (store.cloud.enabled && store.autoTranslateCurrent)
                 Text(stringResource(R.string.cloud_auto_download, size, store.cloud.profile?.name.orEmpty()))

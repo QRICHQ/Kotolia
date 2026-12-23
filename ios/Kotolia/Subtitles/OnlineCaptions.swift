@@ -1,7 +1,7 @@
 import Foundation
 
 extension LibraryStore {
-  func listen(_ start: CaptionStart, missing: [Record] = [], options: RecognitionOptions = .init()) {
+  func listen(_ start: CaptionStart, missing: [ModelRecord] = [], options: RecognitionOptions = .init()) {
     guard !taskRunning, let media = selectedMedia else { return }
     let split = options.split ?? captionSplit(resuming: !options.fresh)
     if !missing.isEmpty {

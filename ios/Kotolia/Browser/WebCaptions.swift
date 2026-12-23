@@ -116,7 +116,7 @@ struct WebCaptions: View {
       Button("Download and start") { store.resolveOffer(true) }
       Button("Not now", role: .cancel) { store.resolveOffer(false) }
     } message: {
-      let size = sizeLabel(store.autoOffer.reduce(0) { $0 + $1.n("size") })
+      let size = sizeLabel(store.autoOffer.reduce(0) { $0 + $1.transferBytes })
       if store.cloudEnabled {
         Text(String(format: AppLanguage.text("Download %@ for on-device speech recognition. Cloud translation sends only subtitle text and instructions."), size))
       } else {

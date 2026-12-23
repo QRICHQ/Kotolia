@@ -1,10 +1,9 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.ModelRecord
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.testTag
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -44,7 +43,7 @@ internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
     val current = ModelPlan.prepare(store.selectedModels(resources))
     val pending = store.packDownload
     val pendingPlan = pending?.let { store.modelPlan(it.id) }
-    val installed = store.models.filter { it.optBoolean("ready") }.sumOf { it.installBytes }
+    val installed = store.models.filter { it.ready }.sumOf { it.installBytes }
     SettingsColumn {
         Group {
             Column(
@@ -84,12 +83,12 @@ internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
         }
         Group {
             val cloud = store.cloud.profile?.takeIf { store.cloud.enabled }
-            val local = store.models.firstOrNull { it.s("id") == store.modelId("translation") }
+            val local = store.models.firstOrNull { it.id == store.modelId("translation") }
             val selected = when {
                 cloud != null -> stringResource(R.string.cloud_active_name, cloud.model)
                 store.cloud.enabled || !store.supportsLocalTranslation || local == null -> providerSummary(store)
-                local.optBoolean("ready") -> local.s("name").substringBefore(" (")
-                pendingPlan?.members?.any { it.s("id") == local.s("id") } == true ->
+                local.ready -> local.name.substringBefore(" (")
+                pendingPlan?.members?.any { it.id == local.id } == true ->
                     stringResource(if (pending.paused) R.string.paused else R.string.model_downloading)
                 else -> stringResource(R.string.model_not_downloaded)
             }
@@ -115,7 +114,7 @@ internal fun ModelProgress(store: LibraryStore, download: PackDownload, plan: Mo
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(status, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        if (plan.key.startsWith("select:")) Text(plan.members.single().s("name"))
+        if (plan.key.startsWith("select:")) Text(plan.members.single().name)
         if (download.total > 0) {
             SoftProgress(progress = { download.fraction.toFloat() }, modifier = Modifier.fillMaxWidth())
             Text("${(download.fraction * 100).toInt()}% · ${sizeText(download.bytes)} / ${sizeText(download.total)}",
@@ -178,17 +177,17 @@ private fun InUse() {
 
 @Composable
 private fun LocalTranslators(store: LibraryStore) {
-    var pending by remember { mutableStateOf<RowData?>(null) }
+    var pending by remember { mutableStateOf<ModelRecord?>(null) }
     val canSelect = !store.taskRunning && store.packDownload == null
     Text(stringResource(R.string.local_translation), style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary)
     Group {
-        val models = store.models.filter { it.s("category") == "translation" && !it.optBoolean("unavailable") }
+        val models = store.models.filter { it.category == "translation" && !it.unavailable }
         for ((index, model) in models.withIndex()) {
-            val ready = model.optBoolean("ready")
-            val active = !store.cloud.enabled && model.s("id") == store.modelId("translation")
+            val ready = model.ready
+            val active = !store.cloud.enabled && model.id == store.modelId("translation")
             val plan = ModelPlan.select(model)
-            val badge = when (model.s("id")) {
+            val badge = when (model.id) {
                 "hy-mt3-1.8b-q4_k_m" -> R.string.translator_recommended
                 "qwen3.5-0.8b-q4_k_m" -> R.string.pack_light
                 else -> R.string.translator_memory
@@ -196,10 +195,10 @@ private fun LocalTranslators(store: LibraryStore) {
             if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp))
             Row(Modifier.fillMaxWidth().clickable(enabled = canSelect && !(active && ready)) {
                 if (ready) store.acquireModels(plan) else pending = model
-            }.testTag("translator." + model.s("id")).padding(horizontal = 16.dp, vertical = 13.dp),
+            }.testTag("translator." + model.id).padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(model.s("name").substringBefore(" ("), style = MaterialTheme.typography.titleMedium)
+                    Text(model.name.substringBefore(" ("), style = MaterialTheme.typography.titleMedium)
                     val size = if (ready) stringResource(R.string.downloaded_prefix) + sizeText(model.installBytes)
                         else sizeText(plan.remaining)
                     Text(stringResource(badge) + " · " + size, style = MaterialTheme.typography.bodySmall,
@@ -215,7 +214,7 @@ private fun LocalTranslators(store: LibraryStore) {
         val plan = ModelPlan.select(model)
         SoftAlert(
             onDismissRequest = { pending = null },
-            title = { Text(model.s("name")) },
+            title = { Text(model.name) },
             text = { Text(stringResource(R.string.download_switch_hint, sizeText(plan.space))) },
             confirmButton = { TextButton({
                 pending = null

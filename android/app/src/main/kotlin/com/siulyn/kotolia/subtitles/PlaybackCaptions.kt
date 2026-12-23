@@ -1,10 +1,10 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.ModelRecord
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.SuggestedAction
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.models.automaticResources
@@ -23,7 +23,7 @@ internal class PlaybackCaptions {
     private var offeredThisSession = false
     private var playbackStarted = false
     private var afterSource = false
-    var offer by mutableStateOf<List<RowData>>(emptyList())
+    var offer by mutableStateOf<List<ModelRecord>>(emptyList())
         private set
 
     fun select(sameSeries: Boolean) {
@@ -80,7 +80,7 @@ internal class PlaybackCaptions {
         subtitleVersion.pendingTranslation && autoTranslateCurrent,
     )
 
-    private fun LibraryStore.startPlaybackTask(missing: List<RowData>) {
+    private fun LibraryStore.startPlaybackTask(missing: List<ModelRecord>) {
         if (taskRunning || selectedMedia == null) return
         val style = subtitleVersion.selectedStyle ?: preferredStyle
         if (webLive) previousWebRun = subtitleVersion.run

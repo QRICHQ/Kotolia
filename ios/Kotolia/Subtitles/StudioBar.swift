@@ -28,7 +28,7 @@ struct StudioBar: View {
   var studio: Record { store.studio }
   var empty: Bool { store.timeline.rows.isEmpty }
   var online: Bool { media.stream }
-  private var missing: [Record] {
+  private var missing: [ModelRecord] {
     resumingOriginal ? store.playbackRequirements(translate: store.canAutoTranslate)
       : store.inferenceRequirements(translation, intent: intent)
   }

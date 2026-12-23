@@ -18,7 +18,7 @@ internal fun obj(vararg args: Pair<String, Any>) =
 internal class LibrarySnapshot(private val data: RowData = RowData()) {
     val media by lazy { data.list("media") }
     val streams by lazy { data.list("streams") }
-    val models by lazy { data.list("models") }
+    val models by lazy { data.list("models").map(::ModelRecord) }
     val modelPacks by lazy { data.list("modelPacks") }
     val folders by lazy { data.list("folders") }
     val series by lazy { data.list("series").map(::SeriesRecord) }
@@ -56,4 +56,25 @@ internal value class DownloadRecord(private val row: RowData) {
     val segments get() = row.optInt("completed_segments")
     val count get() = row.optInt("total_segments")
     val failed get() = row.s("status") == "failed"
+}
+
+@JvmInline
+internal value class ModelRecord(private val row: RowData) {
+    val id get() = row.s("id")
+    val category get() = row.s("category")
+    val name get() = row.s("name")
+    val ready get() = row.optBoolean("ready")
+    val unavailable get() = row.optBoolean("unavailable")
+    val transferBytes get() = row.optLong("size")
+    val artifacts get() = row.list("artifacts").map(::ModelArtifact)
+    val installBytes get() = artifacts.sumOf { it.installBytes }
+    val notices get() = row.list("notices")
+}
+
+@JvmInline
+internal value class ModelArtifact(private val row: RowData) {
+    val id get() = row.s("artifactId")
+    val transferBytes get() = row.getLong("transferSizeBytes")
+    val installBytes get() = row.optLong("installedSizeBytes")
+    val mirrors get() = row.list("mirrors").map { it.s("url") }
 }

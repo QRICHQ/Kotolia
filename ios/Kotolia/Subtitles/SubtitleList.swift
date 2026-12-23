@@ -135,7 +135,7 @@ struct SubtitleList: View {
     } message: { item in
       let missing = store.requirements(true, false)
       if !missing.isEmpty {
-        Text(String(format: AppLanguage.text("Download %@ of models to continue."), sizeLabel(missing.reduce(0) { $0 + $1.n("size") })))
+        Text(String(format: AppLanguage.text("Download %@ of models to continue."), sizeLabel(missing.reduce(0) { $0 + $1.transferBytes })))
       } else if instructions.utf8.count > 1024 {
         Text(String(format: AppLanguage.text("%@ / 1024 bytes"), String(instructions.utf8.count)))
       } else {

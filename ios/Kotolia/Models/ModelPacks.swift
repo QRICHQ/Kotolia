@@ -28,7 +28,7 @@ struct ModelSetup: Identifiable {
   let selection: Selection
   let resources: SubtitleResources
 
-  init?(id: String, catalog: [Record], packs: [Record]) {
+  init?(id: String, catalog: [ModelRecord], packs: [Record]) {
     let ids: [String]
     if id.hasPrefix("prepare:") {
       selection = .keepCurrent
@@ -42,7 +42,7 @@ struct ModelSetup: Identifiable {
       ids = pack.list("members").map(\.identifier)
     }
     let members = ids.compactMap { id in
-      catalog.first { $0.identifier == id && $0.n("unavailable") == 0 }
+      catalog.first { $0.identifier == id && !$0.unavailable }
     }
     guard !ids.isEmpty, members.count == ids.count, Set(ids).count == ids.count else { return nil }
     self.id = id
@@ -51,8 +51,8 @@ struct ModelSetup: Identifiable {
 
   func resuming(automatic: Bool, localTranslation: Bool) -> ModelSetup? {
     guard automatic, !localTranslation, selection == .keepCurrent else { return self }
-    let retained = resources.models.filter { $0.s("category") != "translation" }
-    guard retained.contains(where: { $0.n("ready") == 0 }) else { return nil }
+    let retained = resources.models.filter { $0.category != "translation" }
+    guard retained.contains(where: { !$0.ready }) else { return nil }
     return ModelSetup(id: "prepare:" + retained.map(\.identifier).joined(separator: ","),
                       catalog: retained, packs: [])
   }
@@ -71,7 +71,7 @@ extension LibraryStore {
     ModelSetup(id: id, catalog: models, packs: state.modelPacks)
   }
 
-  func preparationPlan(_ missing: [Record]) -> ModelSetup? {
+  func preparationPlan(_ missing: [ModelRecord]) -> ModelSetup? {
     if let paused = packDownload, paused.paused, let prior = setup(paused.id),
        prior.selection == .keepCurrent,
        Set(prior.resources.missing.map(\.identifier)) == Set(missing.map(\.identifier)) {
@@ -81,7 +81,7 @@ extension LibraryStore {
     return setup(key)
   }
 
-  func prepareResources(_ missing: [Record]) {
+  func prepareResources(_ missing: [ModelRecord]) {
     if let request = preparationPlan(missing) { useSetup(request) }
   }
 
@@ -111,17 +111,17 @@ extension LibraryStore {
         try Task.checkCancellation()
         self.modelManager.verifying(false)
         try await self.install(model, packOffset: offset)
-        offset += model.n("size")
+        offset += model.transferBytes
       }
       if setup.selection != .keepCurrent, setup.resources.models.contains(where: {
-        $0.s("category") == "translation" && $0.identifier != self.modelID("translation")
+        $0.category == "translation" && $0.identifier != self.modelID("translation")
       }) {
         _ = try await Core.call("releaseTranslation")
       }
       try Task.checkCancellation()
       setup.commit(to: SubtitlePreferences())
       SubtitlePreferences().finishSplitOverlap(setup.resources.models)
-      if setup.selection == .selectModel, setup.resources.models.first?.s("category") == "translation",
+      if setup.selection == .selectModel, setup.resources.models.first?.category == "translation",
          self.cloudEnabled {
         self.setCloudEnabled(false)
       }

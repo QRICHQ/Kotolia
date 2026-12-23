@@ -39,7 +39,7 @@ extension LibraryStore {
 
   func inferenceRequirements(_ translate: Bool,
                              intent: TranslationIntent = .pending,
-                             split: Bool? = nil, automatic: Bool = false) -> [Record] {
+                             split: Bool? = nil, automatic: Bool = false) -> [ModelRecord] {
     let watch = translate && !automatic && intent == .pending && subtitleVersion.resumable
     let split = split ?? captionSplit(resuming: watch)
     let categories = SubtitleResources.inferenceCategories(
@@ -50,7 +50,7 @@ extension LibraryStore {
     return activeResources(categories).missing
   }
 
-  func preparePlaybackResources(_ missing: [Record], automatic: Bool,
+  func preparePlaybackResources(_ missing: [ModelRecord], automatic: Bool,
                                 start: @escaping @MainActor (LibraryStore) -> Void) {
     guard !hasActiveTask, !id.isEmpty, let plan = preparationPlan(missing) else { return }
     modelManager.preparation = PlaybackPreparation(
