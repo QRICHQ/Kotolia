@@ -49,6 +49,7 @@ add_library(kotolia_core STATIC
     src/subtitles/translate.cpp
     src/subtitles/versions.cpp
     src/subtitles/playback.cpp
+    src/subtitles/playback_store.cpp
     src/subtitles/regenerate.cpp
     ${sql}/sqlite3.c ${vec}/sqlite-vec.c ${deps}/sha256.c ${bz}/blocksort.c ${bz}/huffman.c ${bz}/crctable.c
     ${bz}/randtable.c ${bz}/compress.c ${bz}/decompress.c ${bz}/bzlib.c)
