@@ -21,7 +21,7 @@ struct PlaybackActions: View {
       if let active = store.saving, active.source == url || active.mediaID == media.id {
         PlaybackTransferProgress(active: active)
       } else {
-        let resume = store.state.list("tasks").contains { $0.s("url") == url.absoluteString }
+        let resume = store.state.downloads.contains { $0.url == url.absoluteString }
         Button {
           store.downloadVideo(url, title: media.title, position: store.playbackMs)
         } label: {

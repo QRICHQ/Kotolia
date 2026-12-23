@@ -45,7 +45,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     val density = LocalDensity.current.density
     val scroll = rememberUpdatedState(remember(density) { BrowserScroll(density) })
     val state = remember(page) { BrowserPageState(tab, tabs, page, scroll) }
-    val folders = remember(store.state) { BookmarkTree(store.state.list("bookmarkFolders")).destinations(null) }
+    val folders = remember(store.state) { BookmarkTree(store.state.bookmarkFolders).destinations(null) }
     var saving by remember { mutableStateOf<RowData?>(null) }
     var toolbarHeight by remember { mutableIntStateOf(0) }
 
@@ -91,7 +91,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             state.fullCallback = null
         }
     }
-    val saved = store.state.list("bookmarks").any { it.s("url") == state.url }
+    val saved = store.state.bookmarks.any { it.url == state.url }
     Box(Modifier.fillMaxSize()) {
         val expanded = media.info.optInt("expanded") == 1
         if (expanded || state.fullscreen != null) com.siulyn.kotolia.playback.ImmersiveSystemBars()
@@ -138,7 +138,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
                 }
                 context.startActivity(android.content.Intent.createChooser(intent, null))
             },
-            downloadCount = store.state.list("tasks").size,
+            downloadCount = store.state.downloads.size,
             openTab = openTab,
             downloads = { downloads = true }, tabCount = tabs.pages.size,
             overview = { tabs.capture(tab, web); switcher = true },

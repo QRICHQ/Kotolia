@@ -17,7 +17,7 @@ struct BrowserToolbar: View {
   @State private var destination: BookmarkDestination?
 
   private var saved: Record? {
-    store.state.list("bookmarks").first { $0.urlKey == page.current.absoluteString }
+    store.state.bookmarks.first { $0.url == page.current.absoluteString }?.row
   }
 
   private var found: Bool { !page.videos.isEmpty || !page.info.list("subtitles").isEmpty }
@@ -87,7 +87,7 @@ struct BrowserToolbar: View {
         if !found {
           Button(action: videos) { Label("Web video", systemImage: "play.rectangle") }.accessibilityIdentifier("browser.videos")
         }
-        if let saved, !store.state.list("bookmarkFolders").isEmpty {
+        if let saved, !store.state.bookmarkFolders.isEmpty {
           Button { destination = .moveBookmark(saved) } label: { Label("Move to folder", systemImage: "folder") }
         }
         Button { page.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: {
@@ -97,7 +97,7 @@ struct BrowserToolbar: View {
         Button(action: history) { Label("Recent pages", systemImage: "clock") }
         Button(action: downloads) {
           Label("Downloads", systemImage: "arrow.down.circle")
-          if !store.state.list("tasks").isEmpty { Text(verbatim: String(store.state.list("tasks").count)) }
+          if !store.state.downloads.isEmpty { Text(verbatim: String(store.state.downloads.count)) }
         }.accessibilityIdentifier("browser.downloads")
       }
       Section {
@@ -120,7 +120,7 @@ struct BrowserToolbar: View {
   private func bookmark() {
     let title = page.web.title ?? page.current.host ?? AppLanguage.text("Web page")
     let entry: Record = ["url": page.current.absoluteString, "title": title]
-    if store.state.list("bookmarkFolders").isEmpty { store.change("saveBookmark", entry) }
+    if store.state.bookmarkFolders.isEmpty { store.change("saveBookmark", entry) }
     else { destination = .save(entry) }
   }
 

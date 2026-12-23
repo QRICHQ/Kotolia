@@ -59,7 +59,7 @@ struct BookmarkDestinations: View {
 
   var body: some View {
     let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
-    let folders = destination.availableFolders(store.state.list("bookmarkFolders"))
+    let folders = destination.availableFolders(store.state.bookmarkFolders)
       .filter { query.isEmpty || $0.s("path").localizedCaseInsensitiveContains(query) }
       .sorted { $0.s("path").localizedStandardCompare($1.s("path")) == .orderedAscending }
     NavigationStack {

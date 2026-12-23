@@ -12,6 +12,7 @@ internal class MediaRecord(val row: RowData) {
     val linked get() = reference.isNotEmpty()
     val linkedSize get() = row.getLong("size")
     val fingerprint get() = row.s("fingerprint")
+    val downloadedAt get() = row.optLong("downloadedAt")
     val downloaded get() = row.s("kind") == "downloaded"
     val id get() = row.s("id")
     val url get() = row.s("url")

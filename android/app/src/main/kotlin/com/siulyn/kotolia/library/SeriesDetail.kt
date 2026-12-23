@@ -147,7 +147,7 @@ internal fun SeriesDetail(store: LibraryStore, series: RowData, close: () -> Uni
         SeriesEdit.Add -> BatchEpisodes(store, series, episodes, dismiss)
         SeriesEdit.Rename -> SeriesNameDialog(store, dismiss, editing = series)
         SeriesEdit.Reorder -> ReorderEpisodes(store, id, episodes, dismiss)
-        SeriesEdit.Move -> FolderPicker(store.state.list("folders"), series.s("folder"), dismiss) { folder ->
+        SeriesEdit.Move -> FolderPicker(store.state.folders, series.s("folder"), dismiss) { folder ->
             dismiss()
             store.change("series", "id" to id, "folder" to folder)
         }

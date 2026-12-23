@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.*
 
@@ -51,9 +50,9 @@ internal fun Explore(store: LibraryStore) {
 internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: MutableState<String?>, close: () -> Unit) {
     var filter by folder
     val scrollStates = rememberSaveableStateHolder()
-    val entries = remember(store.state) { store.state.list("bookmarks") }
-    val history = remember(store.state) { store.state.list("history") }
-    val folders = remember(store.state) { store.state.list("bookmarkFolders") }
+    val entries = remember(store.state) { store.state.bookmarks.map { it.row } }
+    val history = remember(store.state) { store.state.history.map { it.row } }
+    val folders = remember(store.state) { store.state.bookmarkFolders }
     val tree = remember(folders) { BookmarkTree(folders) }
     val selected = tree.folder(filter)
     val parent = tree.folder(selected?.s("parent"))

@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.translationContext
 import androidx.compose.ui.platform.testTag
 import com.siulyn.kotolia.shared.Group
@@ -20,7 +19,7 @@ import com.siulyn.kotolia.shared.SoftField
 @Composable
 private fun TranslationPrompt(store: LibraryStore) {
     val prefs = store.prefs
-    val preset = store.state.s("faithfulPrompt")
+    val preset = store.state.faithfulPrompt
     var enabled by remember { mutableStateOf(prefs.getBoolean("promptEnabled", false)) }
     var saved by remember { mutableStateOf(prefs.getString("translationPrompt", null)) }
     SwitchRow(stringResource(R.string.custom_translation_prompt), enabled) {

@@ -68,7 +68,7 @@ struct ModelSetup: Identifiable {
 
 extension LibraryStore {
   func setup(_ id: String) -> ModelSetup? {
-    ModelSetup(id: id, catalog: models, packs: state.list("modelPacks"))
+    ModelSetup(id: id, catalog: models, packs: state.modelPacks)
   }
 
   func preparationPlan(_ missing: [Record]) -> ModelSetup? {

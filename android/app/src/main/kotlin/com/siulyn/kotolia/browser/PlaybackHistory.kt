@@ -39,7 +39,7 @@ internal fun PlaybackHistory(store: LibraryStore, close: () -> Unit) {
         }
         Box {
             ListItem(headlineContent = { Text(stringResource(R.string.keep_history)) },
-                supportingContent = { Text(stringResource(periods[store.state.optInt("historyDays")] ?: R.string.keep_all)) },
+                supportingContent = { Text(stringResource(periods[store.state.historyDays] ?: R.string.keep_all)) },
                 modifier = Modifier.clickable { duration = true })
             PopMenu(duration, { duration = false }) {
                 periods.forEach { (days, title) ->

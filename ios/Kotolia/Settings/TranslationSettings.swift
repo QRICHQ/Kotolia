@@ -152,7 +152,7 @@ struct TranslationOptions: View {
     Section {
       Toggle("Custom translation prompt", isOn: $promptEnabled).accessibilityIdentifier("translation.prompt")
       if promptEnabled {
-        let preset = store.state.s("faithfulPrompt")
+        let preset = store.state.faithfulPrompt
         let prompt = savedPrompt ?? preset
         TextField("Enter translation instructions", text: Binding(
           get: { savedPrompt ?? preset },

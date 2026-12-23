@@ -13,6 +13,7 @@ struct MediaRecord {
   var linkedSize: Int { row.n("size") }
   var fingerprint: String { row.s("fingerprint") }
   var original: OriginalVideo? { row["original"] as? OriginalVideo }
+  var downloadedAt: Int { row.n("downloadedAt") }
   var downloaded: Bool { row.s("kind") == "downloaded" }
   var id: String { row.identifier }
   var url: String { row.s("url") }

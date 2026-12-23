@@ -8,6 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaRecordTest {
+    @Test fun librarySnapshotKeepsDownloadCountersAndIndependentPageLists() {
+        val state = LibrarySnapshot(obj(
+            "tasks" to org.json.JSONArray().put(obj("downloaded_bytes" to 5000000000L, "status" to "failed")),
+            "bookmarks" to org.json.JSONArray().put(obj("url" to "https://example.org")),
+        ))
+        assertTrue(state.downloads.single().failed)
+        assertEquals(5000000000L, state.downloads.single().bytes)
+        assertEquals("https://example.org", state.bookmarks.single().url)
+        assertTrue(state.history.isEmpty())
+    }
+
     @Test fun playerHandoffKeepsTheVersionCountAndOnlyClearsWaitForANewEndpoint() {
         val page = MediaRecord(obj("tracks" to 2, "webCaptionSource" to "page", "extra" to 9)).waitingFor("new")
         assertTrue(page.hasSubtitleVersions)

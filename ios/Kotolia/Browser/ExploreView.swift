@@ -25,7 +25,7 @@ struct ExploreView: View {
 
   /// One row of sites. The rest stay with the bookmarks.
   @ViewBuilder private var shortcuts: some View {
-    let favorites = store.state.list("bookmarks").filter { !store.hiddenBookmarks.contains($0.identifier) }.prefix(4)
+    let favorites = store.state.bookmarks.map(\.row).filter { !store.hiddenBookmarks.contains($0.identifier) }.prefix(4)
     if !favorites.isEmpty {
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 4)) {
         ForEach(Array(favorites), id: \.identifier) { entry in
@@ -69,7 +69,7 @@ struct ExploreView: View {
           }
           if typing {
             VStack(spacing: 0) {
-              ForEach(store.suggestions(input), id: \.urlKey) { SuggestionRow(row: $0, open: visit) }
+              ForEach(store.suggestions(input), id: \.url) { SuggestionRow(row: $0, open: visit) }
             }.padding(.horizontal, 10).padding(.top, 14)
           } else if shortcutsVisible { shortcuts.padding(.top, 30) }
         }
@@ -134,9 +134,9 @@ struct ExploreCollection: View {
   @State private var name = ""
   @State private var deleting = false
   @State private var destination: BookmarkDestination?
-  private var folders: [Record] { store.state.list("bookmarkFolders") }
-  private var bookmarks: [Record] { store.state.list("bookmarks") }
-  private var recent: [Record] { store.state.list("history") }
+  private var folders: [Record] { store.state.bookmarkFolders }
+  private var bookmarks: [Record] { store.state.bookmarks.map(\.row) }
+  private var recent: [Record] { store.state.history.map(\.row) }
   private var folder: String {
     if case let .folder(id) = route { return id }
     return ""

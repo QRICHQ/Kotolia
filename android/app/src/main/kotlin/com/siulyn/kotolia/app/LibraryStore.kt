@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.core.LibrarySnapshot
 import com.siulyn.kotolia.core.SubtitleTrack
 import android.app.Application
 import android.net.Uri
@@ -17,7 +18,6 @@ import com.siulyn.kotolia.core.CoreClient
 import com.siulyn.kotolia.core.SubtitleCommand
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.TranslationBackend
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.DownloadManager
@@ -42,7 +42,6 @@ import com.siulyn.kotolia.subtitles.SubtitleSession
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
-import org.json.JSONObject
 
 internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     // On Android 12 and earlier the application context doesn't inherit the activity locale.
@@ -60,7 +59,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val translationBackend: String
         get() = prefs.getString(TranslationBackend.key, null)?.takeIf { it in translationDevices }
             ?: translationDevices.keys.first()
-    var state by mutableStateOf(JSONObject())
+    var state by mutableStateOf(LibrarySnapshot())
+        private set
     var webAudio: com.siulyn.kotolia.browser.WebCapture? = null
     val webLive get() = selectedMedia?.live == true
     var previousWebRun by mutableStateOf<String?>(null)
@@ -98,7 +98,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val playbackCaptions = PlaybackCaptions()
     val autoOffer get() = playbackCaptions.offer
     val holdSpeed get() = preferences.holdSpeed
-    val playableMedia get() = media + state.list("streams")
+    val playableMedia get() = media + state.streams
     val playbackHistory get() = MediaRecord.history(playableMedia)
     val subtitleVersion get() = subtitles.snapshot.version
     private val playback = PlaybackClock()
@@ -155,14 +155,14 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var coverRevision by mutableIntStateOf(0)
     val tabs = com.siulyn.kotolia.browser.BrowserTabs(prefs)
     val target get() = preferences.target
-    val translationPrompt get() = preferences.prompt(state.s("faithfulPrompt"))
+    val translationPrompt get() = preferences.prompt(state.faithfulPrompt)
     val language get() = preferences.language
 
     val models
-        get() = state.list("models")
+        get() = state.models
 
     val media
-        get() = state.list("media")
+        get() = state.media
 
     val id
         get() = selectedMedia?.id.orEmpty()
@@ -208,7 +208,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     suspend fun reload() {
         val region = android.content.res.Resources.getSystem().configuration.locales[0].country
-        state = request("state", "preferCN" to (region == "CN"))
+        state = LibrarySnapshot(request("state", "preferCN" to (region == "CN")))
         reconcileSeriesArtwork()
     }
 

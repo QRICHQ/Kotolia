@@ -8,7 +8,7 @@ struct PlaybackHistory: View {
     let rows = store.playbackHistory
     PageList {
       Picker("Keep playback history", selection: Binding(
-        get: { store.state.n("historyDays") },
+        get: { store.state.historyDays },
         set: { store.change("historyPolicy", ["days": $0]) }
       )) {
         Text("Until cleared").tag(0)

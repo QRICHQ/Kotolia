@@ -32,7 +32,7 @@ struct SeriesDetail: View {
   }
 
   private var series: Record? {
-    store.state.list("series").first { $0.identifier == seriesID }
+    store.state.series.first { $0.id == seriesID }?.row
   }
 
   private var items: [Record] {

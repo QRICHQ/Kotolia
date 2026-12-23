@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.SoftSwitch
@@ -38,7 +37,7 @@ internal fun BrowsingSettings(store: LibraryStore, userscripts: () -> Unit, adap
                 Text(stringResource(R.string.user_scripts), Modifier.weight(1f))
                 Icon(Icons.Rounded.ChevronRight, null)
             }
-            TextButton({ confirming = true }, enabled = store.state.list("history").isNotEmpty()) {
+            TextButton({ confirming = true }, enabled = store.state.history.isNotEmpty()) {
                 Text(stringResource(R.string.clear_history))
             }
         }

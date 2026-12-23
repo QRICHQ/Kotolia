@@ -22,7 +22,7 @@ extension LibraryStore {
       else if !session.plainTransfer && !session.finalizing { item = item.waitingFor(session.token) }
       return
     }
-    guard source.scheme == "nas" || !state.list("tasks").contains(where: { $0.s("url") == source.absoluteString }) else { return }
+    guard source.scheme == "nas" || !state.downloads.contains(where: { $0.url == source.absoluteString }) else { return }
     let key = UUID().uuidString
     let session = PlaybackDownload(source, item.title, item.position, key)
     session.mediaID = item.id
@@ -58,8 +58,8 @@ extension LibraryStore {
       if play { select(item) } else { note = AppLanguage.text("Video already downloaded") }
       return
     }
-    let existing = state.list("tasks").first { $0.s("url") == source.absoluteString }
-    let key = existing?.identifier ?? key
+    let existing = state.downloads.first { $0.url == source.absoluteString }
+    let key = existing?.id ?? key
     guard UUID(uuidString: key) != nil else { return }
     // A paused NAS download owns its checkpoint. Resume that ID instead of
     // promoting an independent playback cache into a duplicate download.
@@ -75,10 +75,10 @@ extension LibraryStore {
     session.mediaID = streamID
     session.queued = !canDownload
     if session.queued {
-      session.bytes = existing?.n("downloaded_bytes") ?? 0
-      session.total = existing?.n("total_bytes") ?? 0
-      session.segments = existing?.n("completed_segments") ?? 0
-      session.count = existing?.n("total_segments") ?? 0
+      session.bytes = existing?.bytes ?? 0
+      session.total = existing?.total ?? 0
+      session.segments = existing?.segments ?? 0
+      session.count = existing?.count ?? 0
       note = AppLanguage.text("Queued")
     } else if !play { note = AppLanguage.text("Added to downloads") }
     downloads.add(session)

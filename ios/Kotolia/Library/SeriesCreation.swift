@@ -16,7 +16,7 @@ private struct SeriesPlacement: ViewModifier {
   @EnvironmentObject private var store: LibraryStore
 
   func body(content: Content) -> some View {
-    let canChoose = !store.state.list("series").isEmpty
+    let canChoose = !store.state.series.isEmpty
     let presented = Binding(get: { video != nil }, set: { if !$0 { video = nil } })
     content
       .sheet(isPresented: Binding(get: { canChoose && presented.wrappedValue },

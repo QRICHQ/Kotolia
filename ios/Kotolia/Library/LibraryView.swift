@@ -29,8 +29,8 @@ struct LibraryView: View {
   @State private var deletingFolder = false
   @State private var moving: Record?
 
-  private var folders: [Record] { store.state.list("folders") }
-  private var series: [Record] { store.state.list("series") }
+  private var folders: [Record] { store.state.folders }
+  private var series: [SeriesRecord] { store.state.series }
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
@@ -45,7 +45,7 @@ struct LibraryView: View {
             FolderPage(level: level, up: { pages.up(to: $0) }) { visit(level.server, $0, level.trail) }
           }
         }
-        .onChange(of: series.map(\.identifier)) { pages.keepSeries(Set($0)) }
+        .onChange(of: series.map(\.id)) { pages.keepSeries(Set($0)) }
     }
     .onAppear { remote.refresh() }
     .onReceive(remote.$shelves) { shelves in

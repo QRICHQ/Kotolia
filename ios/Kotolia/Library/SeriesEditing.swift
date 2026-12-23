@@ -89,7 +89,7 @@ struct SeriesEditor: View {
         if trimmed.utf8.count > 180 {
           Text("Shorten the series title.").font(.footnote).foregroundStyle(.red)
         }
-        let folders = store.state.list("folders")
+        let folders = store.state.folders
         if !folders.isEmpty {
           Picker("Folder", selection: $folder) {
             Text("Unfiled").tag("")
@@ -127,7 +127,7 @@ struct SeriesPicker: View {
           Button { creating = true } label: {
             Label("New series", systemImage: "plus")
           }.accessibilityIdentifier("series.createInstead")
-          ForEach(store.state.list("series"), id: \.identifier) { show in
+          ForEach(store.state.series.map(\.row), id: \.identifier) { show in
             NavigationLink {
               AssignEpisode(video: video, show: show) { dismiss() }
             } label: {

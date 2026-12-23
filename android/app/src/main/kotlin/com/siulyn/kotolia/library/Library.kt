@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.*
 import kotlinx.coroutines.Job
@@ -41,8 +40,8 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     var removeId by rememberSaveable { mutableStateOf<String?>(null) }
     var inspecting by remember { mutableStateOf<Pair<MediaServer, RowData>?>(null) }
     val media = remember(store.state) { store.media }
-    val folders = remember(store.state) { store.state.list("folders") }
-    val series = remember(store.state) { store.state.list("series") }
+    val folders = remember(store.state) { store.state.folders }
+    val series = store.state.series
     val shelves = store.remote.shelves
     val scope = store.libraryFolder
     val current = folders.find { it.s("id") == scope }
@@ -100,7 +99,7 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     BackHandler(scope != "all" && pages.stack.isEmpty()) { choose("all") }
     BackHandler(pages.stack.isNotEmpty()) { pages.back() }
     // Something removed meanwhile takes its page with it.
-    LaunchedEffect(series, pages.stack) { pages.remove { page -> page is LibraryPage.Series && series.none { it.s("id") == page.id } } }
+    LaunchedEffect(series, pages.stack) { pages.remove { page -> page is LibraryPage.Series && series.none { it.id == page.id } } }
     if (network) AddServer(store, { network = false }) {
         network = false
         store.libraryFolder = it.scope
@@ -135,7 +134,7 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     )
     PageSlide(pages.stack, forward = { from, to -> to.size > from.size }, key = { it.lastOrNull() }) { way ->
         when (val page = way.lastOrNull()) {
-            is LibraryPage.Series -> series.find { it.s("id") == page.id }?.let { SeriesDetail(store, it, pages::back) { id -> removeId = id } }
+            is LibraryPage.Series -> series.find { it.id == page.id }?.let { SeriesDetail(store, it.row, pages::back) { id -> removeId = id } }
             is LibraryPage.Show -> ShowPage(store, page.show, pages::back)
             is LibraryPage.Categories -> CategoryGallery(store, page.shelf, pages::back) { visit(page.shelf.server, it.folder) }
             is LibraryPage.Folder -> FolderPage(store, page.level, pages::back, up = { depth ->

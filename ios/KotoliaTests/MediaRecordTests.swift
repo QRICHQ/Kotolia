@@ -2,6 +2,17 @@ import XCTest
 @testable import Kotolia
 
 final class MediaRecordTests: XCTestCase {
+  func testLibrarySnapshotKeepsDownloadCountersAndIndependentPageLists() {
+    let state = LibrarySnapshot([
+      "tasks": [["downloaded_bytes": 5_000_000_000, "status": "failed"]],
+      "bookmarks": [["url": "https://example.org"]],
+    ])
+    XCTAssertEqual(state.downloads.first?.failed, true)
+    XCTAssertEqual(state.downloads.first?.bytes, 5_000_000_000)
+    XCTAssertEqual(state.bookmarks.first?.url, "https://example.org")
+    XCTAssertTrue(state.history.isEmpty)
+  }
+
   func testPlayerHandoffAndLateCacheCallbacks() {
     let page = MediaRecord(row: ["tracks": 2, "webCaptionSource": "page", "extra": 9]).waitingFor("new")
     XCTAssertTrue(page.hasSubtitleVersions)

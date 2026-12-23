@@ -5,7 +5,7 @@ final class LibraryStore: ObservableObject {
   @Published var modelManager = ModelManager()
   var packDownload: PackDownload? { modelManager.download }
 
-  @Published var state: Record = [:]
+  @Published private(set) var state = LibrarySnapshot()
   var webAudio: WebCapture?
   var webLive: Bool { selectedMedia?.live == true }
   var previousWebRun: String?
@@ -47,7 +47,7 @@ final class LibraryStore: ObservableObject {
   var following: Bool { captionTask.following }
   let playbackCaptions = PlaybackCaptions()
   @Published var autoOffer: [Record] = []
-  var playableMedia: [Record] { media + state.list("streams") }
+  var playableMedia: [Record] { media + state.streams }
   var playbackHistory: [MediaRecord] { MediaRecord.history(playableMedia) }
   var subtitleVersion: SubtitleVersion { subtitles.snapshot.version }
   private var playback = PlaybackClock()
@@ -125,8 +125,8 @@ final class LibraryStore: ObservableObject {
   @Published var browser: BrowserPage?
   @Published var copyOffer: OriginalVideo?
   var taskRunning: Bool { tasks.busy }
-  var media: [Record] { state.list("media") }
-  var models: [Record] { state.list("models") }
+  var media: [Record] { state.media }
+  var models: [Record] { state.models }
   var id: String { selectedMedia?.id ?? "" }
   let manager = FileManager.default
   init() {
@@ -155,7 +155,7 @@ final class LibraryStore: ObservableObject {
           }
         }
         try await self.reload()
-        SubtitlePreferences().reconcile(catalog: self.models, packs: self.state.list("modelPacks"))
+        SubtitlePreferences().reconcile(catalog: self.models, packs: self.state.modelPacks)
         if let pending = self.packDownload, self.setup(pending.id) == nil {
           self.discardPausedSetup()
         }
@@ -168,7 +168,7 @@ final class LibraryStore: ObservableObject {
     } catch { note = failureMessage(error) }
   }
   func reload() async throws {
-    state = try await Core.call("state", ["preferCN": Locale.current.region?.identifier == "CN"])
+    state = LibrarySnapshot(try await Core.call("state", ["preferCN": Locale.current.region?.identifier == "CN"]))
     await reconcileSeriesArtwork()
   }
   func launch(_ work: @escaping () async throws -> Void) {

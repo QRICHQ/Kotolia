@@ -11,7 +11,7 @@ struct BrowserSettings: View {
       NavigationLink("Userscripts") { UserScripts() }
       NavigationLink("Web video scripts") { WebAdapters() }
       Button("Clear browsing history", role: .destructive) { confirming = true }
-        .disabled(store.state.list("history").isEmpty)
+        .disabled(store.state.history.isEmpty)
     }.navigationTitle("Browser").navigationBarTitleDisplayMode(.inline)
       .alert("Clear browsing history?", isPresented: $confirming) {
         Button("Clear", role: .destructive) { store.change("clearHistory") }

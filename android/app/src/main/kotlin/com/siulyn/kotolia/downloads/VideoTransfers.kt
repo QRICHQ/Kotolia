@@ -7,7 +7,6 @@ import com.siulyn.kotolia.library.serverError
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.core.MediaRecord
@@ -43,7 +42,7 @@ internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
         if (!shared.plainTransfer && !shared.finalizing) return next.waitingFor(shared.token)
         return next
     }
-    if (!source.startsWith("nas://") && state.list("tasks").any { it.s("url") == source }) return next
+    if (!source.startsWith("nas://") && state.downloads.any { it.url == source }) return next
     val key = UUID.randomUUID().toString()
     val session = PlaybackDownload(source, next.title, next.position, key)
     session.onDemand = true
@@ -118,8 +117,8 @@ internal fun LibraryStore.downloadVideo(
     }
     // Resume a paused NAS task with its checkpoint instead of promoting
     // an independent playback cache into a second download.
-    val existing = state.list("tasks").find { it.s("url") == source }
-    streamCache?.takeIf { canDownload && (it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId)) && (existing == null || it.key == existing.s("id")) }?.let { stream ->
+    val existing = state.downloads.find { it.url == source }
+    streamCache?.takeIf { canDownload && (it.source == source || (streamId.isNotEmpty() && it.mediaId == streamId)) && (existing == null || it.key == existing.id) }?.let { stream ->
         if (stream.live) {
             note = message(R.string.stream_only)
             return
@@ -129,15 +128,15 @@ internal fun LibraryStore.downloadVideo(
         else stream.requestPlay(this, position)
         return
     }
-    val session = PlaybackDownload(source, title, position, existing?.s("id") ?: key)
+    val session = PlaybackDownload(source, title, position, existing?.id ?: key)
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
     session.queued = !canDownload
     if (session.queued) {
-        session.bytes = existing?.optLong("downloaded_bytes") ?: 0
-        session.total = existing?.optLong("total_bytes") ?: 0
-        session.segments = existing?.optInt("completed_segments") ?: 0
-        session.count = existing?.optInt("total_segments") ?: 0
+        session.bytes = existing?.bytes ?: 0
+        session.total = existing?.total ?: 0
+        session.segments = existing?.segments ?: 0
+        session.count = existing?.count ?: 0
         note = message(R.string.download_queued)
     } else if (!play) note = message(R.string.added_to_downloads)
     downloads.queue.add(session)

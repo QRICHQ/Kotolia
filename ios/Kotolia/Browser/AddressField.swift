@@ -92,7 +92,7 @@ struct EditAddressSheet: View {
           AddressField(input: $input, focusOnAppear: true, allowsSearch: true, open: visit)
             .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4)
             .background(Palette.field, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).padding(.bottom, 12)
-          ForEach(store.suggestions(input == address ? "" : input, limit: 20), id: \.urlKey) { SuggestionRow(row: $0, open: visit) }
+          ForEach(store.suggestions(input == address ? "" : input, limit: 20), id: \.url) { SuggestionRow(row: $0, open: visit) }
         }.padding(.horizontal, 18).padding(.top, 8)
       }
       .background(Palette.background.ignoresSafeArea())

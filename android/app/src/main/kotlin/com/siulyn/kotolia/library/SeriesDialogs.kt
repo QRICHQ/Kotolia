@@ -20,7 +20,6 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.shared.FullDialog
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.SoftAlert
 import com.siulyn.kotolia.shared.SoftCheck
@@ -49,7 +48,7 @@ internal fun SeriesNameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(editing?.s("title").orEmpty()) }
     var number by rememberSaveable { mutableStateOf("1") }
-    val existing = remember(store.state) { store.state.list("series") }
+    val existing = remember(store.state) { store.state.series.map { it.row } }
     val duplicate = existing.any { it.s("id") != editing?.s("id") && it.s("title").equals(name.trim(), true) }
     SoftAlert(
         onDismissRequest = close,
@@ -77,7 +76,7 @@ internal fun SeriesNameDialog(
 
 @Composable
 internal fun AssignSeries(store: LibraryStore, video: RowData, renumber: Boolean, close: () -> Unit) {
-    val series = remember(store.state) { store.state.list("series") }
+    val series = remember(store.state) { store.state.series.map { it.row } }
     val destinations = series.filterNot { it.s("id") == video.collectionId }
     var target by rememberSaveable { mutableStateOf(if (renumber) video.collectionId else null) }
     val destination = series.find { it.s("id") == target }

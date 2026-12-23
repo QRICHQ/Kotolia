@@ -34,4 +34,4 @@ internal class ModelPlan private constructor(
 }
 
 internal fun LibraryStore.modelPlan(key: String): ModelPlan? =
-    ModelPlan.resolve(key, models, state.list("modelPacks"))
+    ModelPlan.resolve(key, models, state.modelPacks)

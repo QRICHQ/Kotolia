@@ -110,13 +110,13 @@ extension Dictionary where Key == String, Value == Any {
 extension LibraryStore {
   var translationContext: Int { preferences.contextLines }
   var translationTarget: String { preferences.target }
-  var translationPrompt: String { preferences.prompt(fallback: state.s("faithfulPrompt")) }
+  var translationPrompt: String { preferences.prompt(fallback: state.faithfulPrompt) }
   func modelID(_ category: String) -> String {
     let keys = [
       "asr": "offlineAsrId", "translation": "offlineTranslationId", "vad": "defaultVadId",
       "diarization": "diarizationId", "separation": "separationId",
     ]
-    return UserDefaults.standard.string(forKey: category) ?? (state["defaults"] as? Record)?.s(
+    return UserDefaults.standard.string(forKey: category) ?? state.defaults?.s(
       keys[category] ?? "") ?? ""
   }
   func playbackOverlapMode(_ enabled: Bool) -> Int {

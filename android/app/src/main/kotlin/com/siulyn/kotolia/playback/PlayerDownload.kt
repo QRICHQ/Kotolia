@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.downloadVideo
 import com.siulyn.kotolia.downloads.downloadableExtension
@@ -29,7 +28,7 @@ internal fun PlayerDownload(store: LibraryStore, media: MediaRecord, session: Pl
     val saved = remember(store.state, media) {
         store.media.any { it.s("kind") == "downloaded" && (it.s("id") == media.id || it.s("url") == source) }
     }
-    val resume = remember(store.state, source) { store.state.list("tasks").any { it.s("url") == source } }
+    val resume = remember(store.state, source) { store.state.downloads.any { it.url == source } }
     if (saved || active?.completed == true) return
     val downloading = if (active?.queued == true) stringResource(R.string.download_queued) else stringResource(R.string.download_speed_prefix) + store.downloadPercent + "%"
     IconButton(

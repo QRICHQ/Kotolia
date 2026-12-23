@@ -3,13 +3,12 @@ package com.siulyn.kotolia.models
 import androidx.core.content.edit
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 
 internal fun LibraryStore.reconcileModels() {
     val catalog = models
     if (catalog.isEmpty()) return
-    val packs = state.list("modelPacks")
+    val packs = state.modelPacks
     prefs.edit {
         for (category in listOf("vad", "asr", "translation", "diarization", "separation")) {
             val saved = prefs.getString(category, null) ?: continue
@@ -31,7 +30,7 @@ internal fun LibraryStore.reconcileModels() {
 }
 
 internal fun LibraryStore.modelId(category: String): String {
-    val defaults = state.optJSONObject("defaults")
+    val defaults = state.defaults
     val key =
         when (category) {
             "asr" -> "offlineAsrId"
