@@ -3,8 +3,12 @@
 #include "hls.hpp"
 
 #include "live_window.hpp"
+#include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <fcntl.h>
+#include <memory>
+#include <mutex>
 #include <sys/stat.h>
 #include <unordered_map>
 

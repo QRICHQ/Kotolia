@@ -1,5 +1,7 @@
 #include "preview_server.hpp"
 #include "preview.hpp"
+#include <memory>
+#include <mutex>
 
 namespace kt {
 namespace {

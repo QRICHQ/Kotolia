@@ -19,6 +19,9 @@
 #include <fstream>
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <memory>
+#include <mutex>
 
 namespace kt {
 #ifdef KT_LLAMA

@@ -1,6 +1,7 @@
 #pragma once
 #include "core.hpp"
 #include <array>
+#include <memory>
 extern "C" {
 #include <libavutil/aes.h>
 #include <libavutil/mem.h>

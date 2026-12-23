@@ -2,6 +2,7 @@
 #include "models/catalog.hpp"
 #include "models/install.hpp"
 #include "core.hpp"
+#include <memory>
 
 namespace kt {
 template <class T, class D> auto own(T *p, D destroy) {

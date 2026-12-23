@@ -1,6 +1,8 @@
 #include "work.hpp"
 #include "network/stream.hpp"
 #include "job.hpp"
+#include <atomic>
+#include <mutex>
 
 namespace kt {
 static std::mutex busy;
