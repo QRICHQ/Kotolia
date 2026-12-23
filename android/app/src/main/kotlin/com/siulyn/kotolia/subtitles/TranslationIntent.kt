@@ -1,7 +1,7 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.models.ModelHost
 import com.siulyn.kotolia.core.SubtitleCue
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.models.*
 
 /** A line override is scoped to the selected version. Only a full retry forks it unconditionally. */
@@ -29,7 +29,7 @@ internal data class TranslationIntent(
     }.toTypedArray()
 }
 
-internal fun LibraryStore.translationResources(intent: TranslationIntent, split: Boolean = captionSplit(intent.foreignOnly)) = intent.resources(
+internal fun ModelHost.translationResources(intent: TranslationIntent, split: Boolean = captionSplit(intent.foreignOnly)) = intent.resources(
     subtitleVersion.resumable, cloud.enabled, overlapMode(split, playbackDuration > 0),
 )
 

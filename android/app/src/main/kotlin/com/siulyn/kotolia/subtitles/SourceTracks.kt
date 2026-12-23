@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.CoreCommand
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
@@ -46,7 +47,7 @@ private class CaptionReader {
 internal suspend fun LibraryStore.discoverTracks(item: MediaRecord): List<SubtitleTrack> {
     val id = item.id
     if (!item.stream)
-        return request("embeddedTracks", "id" to id, "target" to target).list("tracks").map(::SubtitleTrack)
+        return request(CoreCommand.Subtitles.embeddedTracks(id, target)).list("tracks").map(::SubtitleTrack)
     val base = URL(item.url)
     val tracks = item.row.list("webTracks").filter { it.optInt("associated") == 1 }.toMutableList()
     if (base.path.endsWith(".m3u8", true)) {
@@ -59,13 +60,13 @@ internal suspend fun LibraryStore.discoverTracks(item: MediaRecord): List<Subtit
                 }.orEmpty()
             }
             if (master.contains("TYPE=SUBTITLES")) {
-                request("captionPlan", "content" to master, "target" to target).list("tracks").forEach {
+                request(CoreCommand.Subtitles.playlistTracks(master, target)).list("tracks").forEach {
                     tracks.add(it.put("url", URL(base, it.s("url")).toString()))
                 }
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { /* No usable rendition. */ }
     }
-    return request("captionPlan", "target" to target, "tracks" to JSONArray(tracks)).list("tracks").map(::SubtitleTrack)
+    return request(CoreCommand.Subtitles.rankTracks(tracks, target)).list("tracks").map(::SubtitleTrack)
 }
 
 /** A zero generation is a manual choice on a fresh video. Only discovery has no selection. */
@@ -81,7 +82,7 @@ internal suspend fun LibraryStore.useTrack(
     val selection = trackSelection(generation)
     val index = track.index
     if (index != null) {
-        val result = request("embeddedTracks", "id" to key, "index" to index, *selection)
+        val result = request(CoreCommand.Subtitles.useEmbedded(key, index, selection))
         if (key != id || revision != studioRevision) return false
         if (track.picture) {
             val rows = result.list("pictures")
@@ -97,7 +98,7 @@ internal suspend fun LibraryStore.useTrack(
     if (key != id || revision != studioRevision) return false
     val segments = JSONArray()
     if (text.startsWith("#EXTM3U")) {
-        val parts = request("captionPlan", "content" to text).list("parts")
+        val parts = request(CoreCommand.Subtitles.playlistParts(text)).list("parts")
         if (parts.isEmpty()) return false
         for (part in parts) {
             if (key != id || revision != studioRevision) return false
@@ -107,8 +108,7 @@ internal suspend fun LibraryStore.useTrack(
         }
     } else segments.put(obj("content" to text))
     if (key != id || revision != studioRevision) return false
-    return request("reuseText", "id" to key, "language" to track.language,
-        *selection, "segments" to segments).optBoolean("saved")
+    return request(CoreCommand.Subtitles.useText(key, segments, track.language, selection)).optBoolean("saved")
 }
 
 @Composable

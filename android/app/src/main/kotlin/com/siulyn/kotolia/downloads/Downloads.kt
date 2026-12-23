@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.downloads
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.DownloadRecord
 import com.siulyn.kotolia.core.MediaRecord
 import androidx.compose.foundation.*
@@ -252,7 +253,7 @@ private fun DownloadRow(store: LibraryStore, task: DownloadRecord, modifier: Mod
         if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key && store.transfers.none { it.key == key }) {
             File(store.root, "incoming").listFiles()?.filter { it.name == key || it.name.startsWith("$key.") }
                 ?.forEach { it.deleteRecursively() }
-            store.change("task", "id" to key, "url" to task.url, "status" to "canceled")
+            store.change(CoreCommand.cancelDownload(key, task.url))
         }
     }
 }

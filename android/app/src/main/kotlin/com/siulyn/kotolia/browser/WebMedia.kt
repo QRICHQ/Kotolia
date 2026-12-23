@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import android.net.Uri
@@ -191,8 +192,7 @@ internal class WebMedia(private val store: LibraryStore) {
             val page = web.url.orEmpty()
             val video = info.s("videoKey")
             store.launch {
-                val id = store.request("add", "title" to title, "url" to link, "playOnly" to true,
-                    "page" to page, "videoKey" to video).s("id")
+                val id = store.request(CoreCommand.addPlayable(link, title, page, video)).s("id")
                 if (store.media.any { it.s("id") == id && it.s("kind") == "downloaded" })
                     store.note = store.message(R.string.video_already_downloaded)
                 else store.downloadVideo(link, title, at, streamId = id)

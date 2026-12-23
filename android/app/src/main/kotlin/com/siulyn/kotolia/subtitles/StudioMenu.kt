@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
@@ -42,7 +43,7 @@ internal fun StudioMenu(
             if (online && store.media.none { it.s("id") == store.id }) {
                 PopMenuItem({ Text(stringResource(R.string.save_media)) }, {
                     open = false
-                    store.change("saveMedia", "id" to store.id)
+                    store.change(CoreCommand.saveMedia(store.id))
                 })
             }
             if (online) {

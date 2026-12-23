@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
@@ -62,7 +63,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     DisposableEffect(web) {
         session.attach(density,
             onIcon = { link, icon -> store.launch { cacheSiteIcon(store.app, link, icon) } },
-            onVisit = { link, title -> store.change("visit", "url" to link, "title" to title) },
+            onVisit = { link, title -> store.change(CoreCommand.History.visit(link, title)) },
         )
         val setup = store.launch { session.restore(store.userScriptSource()) }
         onDispose { session.dispose(setup) }
@@ -160,7 +161,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             expand = state::expand, back = ::goBack, forward = web::goForward,
             bookmark = {
                 if (!saved && folders.isNotEmpty()) saving = obj("url" to state.url, "title" to state.title)
-                else store.change("bookmark", "url" to state.url, "title" to state.title)
+                else store.change(CoreCommand.Bookmarks.toggle(state.url, state.title))
             },
             refresh = {
                 if (state.progress in 1..99) {
@@ -232,7 +233,7 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
     )
     saving?.let { entry ->
         BookmarkDestinationPicker(folders, null, { saving = null }) { folder ->
-            store.change("saveBookmark", "url" to entry.s("url"), "title" to entry.s("title"), "folder" to folder)
+            store.change(CoreCommand.Bookmarks.save(entry.s("url"), entry.s("title"), folder))
             saving = null
         }
     }

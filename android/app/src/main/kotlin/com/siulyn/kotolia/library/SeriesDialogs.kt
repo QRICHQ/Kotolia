@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.app.LibraryStore
+import com.siulyn.kotolia.core.CoreCommand
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,7 +20,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.shared.FullDialog
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.shared.SoftAlert
@@ -65,7 +66,7 @@ internal fun SeriesNameDialog(
         confirmButton = {
             TextButton({
                 close()
-                if (editing != null) store.change("series", "id" to editing.s("id"), "title" to name.trim())
+                if (editing != null) store.change(CoreCommand.Series.rename(editing.s("id"), name.trim()))
                 else store.newSeries(name.trim(), folder, first?.s("id"), number.toInt(), created)
             }, enabled = !duplicate && name.isNotBlank() && name.trim().toByteArray().size <= 180 &&
                 (number.toIntOrNull() ?: 0) > 0) { Text(stringResource(R.string.save)) }

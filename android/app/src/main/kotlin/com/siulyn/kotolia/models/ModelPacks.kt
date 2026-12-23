@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.set
 import com.siulyn.kotolia.core.remove
@@ -7,7 +8,6 @@ import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.app.LibraryTask
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.diagnostics.Diagnostics
@@ -22,7 +22,7 @@ internal data class PackDownload(
     val fraction get() = (bytes.toDouble() / total.coerceAtLeast(1)).coerceIn(0.0, 1.0)
 }
 
-internal fun LibraryStore.acquireModels(plan: ModelPlan) {
+internal fun ModelHost.acquireModels(plan: ModelPlan) {
     if (taskRunning || !plan.available) return
     perform(LibraryTask.Models, message(R.string.preparing_model)) {
         downloadModels(plan)
@@ -30,11 +30,11 @@ internal fun LibraryStore.acquireModels(plan: ModelPlan) {
     }
 }
 
-internal suspend fun LibraryStore.installMissingModels(missing: List<ModelRecord>) {
+internal suspend fun ModelHost.installMissingModels(missing: List<ModelRecord>) {
     if (missing.isNotEmpty()) downloadModels(ModelPlan.prepare(missing))
 }
 
-private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
+private suspend fun ModelHost.downloadModels(plan: ModelPlan) {
     checkForUser(plan.available) { message(R.string.requires_64_bit) }
     val setup = plan.key
     val remaining = plan.remaining
@@ -51,7 +51,7 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
         currentCoroutineContext().ensureActive()
         if (plan.activate) {
             if (plan.members.any { it.category == "translation" && it.id != modelId("translation") })
-                request("releaseTranslation")
+                request(CoreCommand.Models.releaseTranslation)
             currentCoroutineContext().ensureActive()
             prefs.edit {
                 if (setup.startsWith("select:")) remove(Settings.modelPack) else this[Settings.modelPack] = setup
@@ -67,7 +67,7 @@ private suspend fun LibraryStore.downloadModels(plan: ModelPlan) {
     }
 }
 
-internal suspend fun LibraryStore.install(m: ModelRecord, packOffset: Long? = null) {
+internal suspend fun ModelHost.install(m: ModelRecord, packOffset: Long? = null) {
     var offset = packOffset
     checkForUser(!m.unavailable) { message(R.string.requires_64_bit) }
     for (artifact in m.artifacts) {
@@ -83,7 +83,12 @@ internal suspend fun LibraryStore.install(m: ModelRecord, packOffset: Long? = nu
         val mirrors = artifact.mirrors
         for ((index, mirror) in mirrors.withIndex()) {
             try {
-                transfer(mirror, file, size, packOffset = start)
+                transfer(mirror, file, size, report = start?.let { base ->
+                    { count ->
+                        modelManager.received(base + count)
+                        progress = packDownload?.fraction?.toFloat() ?: 0f
+                    }
+                })
                 if (offset != null) modelManager.received(offset)
                 break
             } catch (e: CancellationException) {
@@ -98,7 +103,7 @@ internal suspend fun LibraryStore.install(m: ModelRecord, packOffset: Long? = nu
     if (packOffset != null) modelManager.verifying(true)
     taskLabel = message(R.string.verifying_model)
     try {
-        request("install", "id" to m.id)
+        request(CoreCommand.Models.install(m.id))
     } catch (e: IllegalStateException) {
         if (e is CoreFailure && e.code == "model_verification_failed")
             m.artifacts.forEach {

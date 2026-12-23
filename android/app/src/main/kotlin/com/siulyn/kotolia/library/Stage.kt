@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.MediaRecord
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -52,7 +53,7 @@ private fun rememberLastLine(store: LibraryStore, video: RowData): Pair<String, 
         value = null
         if (MediaRecord(video).subtitleVersionCount == 0 || at <= 0) return@produceState
         value = try {
-            val view = store.request("studio", "id" to id, "target" to store.target)
+            val view = store.request(CoreCommand.Subtitles.studio(id, store.target))
             val time = at - view.optLong("offset")
             view.list("rows").lastOrNull { it.optLong("start") <= time }
                 ?.let { it.s("translation") to it.s("text") }?.takeIf { it.first.isNotBlank() || it.second.isNotBlank() }

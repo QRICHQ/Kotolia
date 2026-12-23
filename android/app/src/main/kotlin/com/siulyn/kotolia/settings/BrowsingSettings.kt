@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.CoreCommand
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -44,7 +45,7 @@ internal fun BrowsingSettings(store: LibraryStore, userscripts: () -> Unit, adap
     }
     if (confirming) {
         Confirm(stringResource(R.string.confirm_clear_history), stringResource(R.string.your_bookmarks_will_be_kept), stringResource(R.string.clear), { confirming = false }) {
-            store.change("clearHistory")
+            store.change(CoreCommand.History.clearVisits)
             store.note = store.message(R.string.browsing_history_cleared)
         }
     }

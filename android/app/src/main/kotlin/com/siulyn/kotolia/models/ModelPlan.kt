@@ -1,7 +1,6 @@
 package com.siulyn.kotolia.models
 
 import com.siulyn.kotolia.core.ModelRecord
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
@@ -34,5 +33,5 @@ internal class ModelPlan private constructor(
     }
 }
 
-internal fun LibraryStore.modelPlan(key: String): ModelPlan? =
+internal fun ModelHost.modelPlan(key: String): ModelPlan? =
     ModelPlan.resolve(key, models, state.modelPacks)

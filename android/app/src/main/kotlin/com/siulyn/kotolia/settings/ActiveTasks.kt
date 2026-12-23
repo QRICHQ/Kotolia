@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.app.LibraryStore
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -8,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.subtitles.rememberStopCaptions
 import com.siulyn.kotolia.shared.SoftProgress

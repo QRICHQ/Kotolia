@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.models.ModelHost
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -13,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import com.siulyn.kotolia.models.*
 import com.siulyn.kotolia.shared.Confirm
@@ -21,14 +22,14 @@ import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.sizeText
 
 @Composable
-internal fun AdvancedModels(store: LibraryStore) {
+internal fun AdvancedModels(store: ModelHost) {
     SettingsColumn {
         TranslationPerformance(store)
     }
 }
 
 @Composable
-internal fun InstalledModels(store: LibraryStore) {
+internal fun InstalledModels(store: ModelHost) {
     SettingsColumn {
         store.packDownload?.let { pending ->
             store.modelPlan(pending.id)?.let { plan ->
@@ -42,10 +43,10 @@ internal fun InstalledModels(store: LibraryStore) {
 }
 
 @Composable
-private fun TranslationPerformance(store: LibraryStore) {
+private fun TranslationPerformance(store: ModelHost) {
     Group {
         Preference(store, stringResource(R.string.translation_hardware), Settings.translationBackend, store.translationDevices) {
-            store.launch { store.request("releaseTranslation") }
+            store.launch { store.request(CoreCommand.Models.releaseTranslation) }
         }
         SettingsFootnote(stringResource(
             if (store.translationDevices.size == 1) R.string.translation_runs_on_the_cpu else R.string.translation_hardware_hint
@@ -53,19 +54,19 @@ private fun TranslationPerformance(store: LibraryStore) {
         val budgets = linkedMapOf("0" to stringResource(R.string.off))
         for (mib in listOf(16, 32, 64, 128, 256)) budgets[mib.toString()] = "$mib MiB"
         Preference(store, stringResource(R.string.prompt_cache_limit), Settings.prefixCacheMiB, budgets) {
-            store.launch { store.request("releaseTranslation") }
+            store.launch { store.request(CoreCommand.Models.releaseTranslation) }
         }
         SettingsFootnote(stringResource(R.string.prompt_cache_hint))
         Preference(store, stringResource(R.string.unload_idle_model), Settings.translationIdleMinutes, mapOf(
             "0" to stringResource(R.string.unload_immediately), "1" to stringResource(R.string.idle_one_minute),
             "5" to stringResource(R.string.idle_five_minutes), "10" to stringResource(R.string.idle_ten_minutes),
             "30" to stringResource(R.string.idle_thirty_minutes), "60" to stringResource(R.string.idle_sixty_minutes),
-        )) { store.launch { store.request("translationIdle") } }
+        )) { store.launch { store.request(CoreCommand.Models.translationIdle) } }
     }
 }
 
 @Composable
-private fun ModelList(store: LibraryStore) {
+private fun ModelList(store: ModelHost) {
     val categories = linkedMapOf(
         "asr" to R.string.speech_recognition, "translation" to R.string.translation_category,
         "diarization" to R.string.speaker_category, "separation" to R.string.voice_separation,
@@ -108,7 +109,7 @@ private fun ModelList(store: LibraryStore) {
 }
 
 @Composable
-private fun ModelDetail(store: LibraryStore, model: ModelRecord, close: () -> Unit) {
+private fun ModelDetail(store: ModelHost, model: ModelRecord, close: () -> Unit) {
     val active = model.id == store.modelId(model.category)
     Confirm(
         stringResource(R.string.remove_model_title, model.name),
@@ -116,6 +117,6 @@ private fun ModelDetail(store: LibraryStore, model: ModelRecord, close: () -> Un
         stringResource(R.string.remove), close,
     ) {
         if (listOf(model).splitsOverlap) store.setSplitOverlap(false)
-        store.change("removeModel", "id" to model.id)
+        store.change(CoreCommand.Models.remove(model.id))
     }
 }

@@ -1,16 +1,14 @@
 package com.siulyn.kotolia.downloads
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
 import com.siulyn.kotolia.core.remove
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.library.remoteTransfer
-import com.siulyn.kotolia.library.serverError
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.core.MediaRecord
@@ -19,7 +17,7 @@ import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.*
 
-internal suspend fun LibraryStore.cleanAbandonedPreviews() {
+internal suspend fun DownloadHost.cleanAbandonedPreviews() {
     prefs[Settings.transientPreview]?.let { key ->
         discardStreamFiles(key)
         if (prefs[Settings.transientPreview] == key)
@@ -34,7 +32,7 @@ internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     }
 }
 
-internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
+internal fun DownloadHost.prepareStream(next: MediaRecord): MediaRecord {
     val source = next.url
     if (streamCache?.source != source || !next.supportsPreview) downloads.discardPreview()
     if (!next.supportsPreview) return next
@@ -57,12 +55,12 @@ internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
     return next.waitingFor(session.token)
 }
 
-private suspend fun LibraryStore.discardFailedPreview(session: PlaybackDownload, error: Exception) {
+private suspend fun DownloadHost.discardFailedPreview(session: PlaybackDownload, error: Exception) {
     val source = session.source
     val key = session.key
     if (source.startsWith("nas://") && streamCache === session && error !is CancellationException) {
         if (selectedMedia?.url == source) close()
-        note = message(serverError(error))
+        note = remoteFailure(error)
     }
     if (streamCache === session) downloads.preview = null
     discardStreamFiles(key)
@@ -70,7 +68,7 @@ private suspend fun LibraryStore.discardFailedPreview(session: PlaybackDownload,
         prefs.edit { remove(Settings.transientPreview) }
 }
 
-private suspend fun LibraryStore.discardStreamFiles(key: String) = withContext(Dispatchers.IO) {
+private suspend fun DownloadHost.discardStreamFiles(key: String) = withContext(Dispatchers.IO) {
     if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key) {
         val dir = File(root, "incoming")
         for (suffix in listOf("", ".block", ".ranges", ".resume", ".m3u8", ".m3u8.resume"))
@@ -80,7 +78,7 @@ private suspend fun LibraryStore.discardStreamFiles(key: String) = withContext(D
     }
 }
 
-internal fun LibraryStore.releasePlaybackDownload(completed: PlaybackDownload? = saving) {
+internal fun DownloadHost.releasePlaybackDownload(completed: PlaybackDownload? = saving) {
     val session = completed ?: return
     if (!session.completed || !downloads.queue.remove(session)) return
     launch {
@@ -100,7 +98,7 @@ internal fun downloadableExtension(source: String): String? =
         it in setOf("m3u8", "mp4", "m4v", "mov", "mkv", "webm")
     }
 
-internal fun LibraryStore.downloadVideo(
+internal fun DownloadHost.downloadVideo(
     source: String, title: String, position: Long = 0, key: String = UUID.randomUUID().toString(), play: Boolean = false,
     streamId: String = "",
 ) {
@@ -148,7 +146,7 @@ internal fun LibraryStore.downloadVideo(
     runTransfer(session, ext)
 }
 
-private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
+private fun DownloadHost.runTransfer(session: PlaybackDownload, ext: String) {
     val source = session.source
     val title = session.title
     session.worker = launch {
@@ -188,8 +186,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             session.beginFinalization()
             withContext(NonCancellable) {
                 checkForUser(file.renameTo(File(root,path))) { message(R.string.unable_to_save_video) }
-                val saved = request("add","url" to source,"path" to path,"title" to title,"preview" to true,
-                    "streamId" to session.mediaId)
+                val saved = request(CoreCommand.addDownload(source, title, path, session.mediaId))
                 status("completed")
                 Diagnostics.event("download.completed")
                 session.complete()

@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.Messenger
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.s
@@ -11,9 +13,8 @@ internal val videoPattern =
 internal fun LibraryStore.watch(link: String, name: String, start: Long = 0L, page: String = "", videoKey: String = "", tracks: org.json.JSONArray? = null) {
     launch {
         val url = address(link)
-        val id = request("add", "title" to name, "url" to url, "playOnly" to true,
-            "page" to page, "videoKey" to videoKey).s("id")
-        if (start > 0) request("position", "id" to id, "position" to start, "duration" to 0)
+        val id = request(CoreCommand.addPlayable(url, name, page, videoKey)).s("id")
+        if (start > 0) request(CoreCommand.History.position(id, start, 0))
         reload()
         val item = playableMedia.first { it.s("id") == id }
         select(if (tracks == null) item else org.json.JSONObject(item.toString()).put("webTracks", tracks))
@@ -23,15 +24,13 @@ internal fun LibraryStore.watch(link: String, name: String, start: Long = 0L, pa
 internal suspend fun LibraryStore.saveInlineVideo(
     source: String, title: String, page: String, save: InlineVideoAction.Save,
 ): String {
-    val id = request("add", "url" to source, "title" to title, "page" to page,
-        "videoKey" to save.videoKey, "playOnly" to true).s("id")
-    request("saveMedia", "id" to id)
+    val id = request(CoreCommand.addPlayable(source, title, page, save.videoKey)).s("id")
+    request(CoreCommand.saveMedia(id))
     webCover(id, save.cover, save.coverTime)
-    if (save.position > 0) request("position", "id" to id,
-        "position" to save.position, "duration" to save.duration)
+    if (save.position > 0) request(CoreCommand.History.position(id, save.position, save.duration))
     reload()
     return id
 }
 
-internal fun LibraryStore.address(text: String) =
+internal fun Messenger.address(text: String) =
     com.siulyn.kotolia.core.address(text) { message(R.string.enter_a_valid_url) }

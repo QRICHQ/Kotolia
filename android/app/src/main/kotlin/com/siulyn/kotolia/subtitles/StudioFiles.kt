@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,10 +47,7 @@ internal fun rememberStudioFiles(store: LibraryStore, media: MediaRecord, mode: 
     var track by rememberSaveable { mutableStateOf("") }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) store.launch {
-            val result = store.request(
-                "export", "id" to id, "format" to format, "mode" to track, "target" to store.target,
-                "run" to run, "translation" to translation,
-            )
+            val result = store.request(CoreCommand.Subtitles.export(id, format, track, store.target, run, translation))
             withContext(Dispatchers.IO) {
                 resolver.openOutputStream(uri, "wt")?.use {
                     it.write(result.s("content").toByteArray())

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.models.ModelHost
 import com.siulyn.kotolia.core.ModelRecord
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.models.*
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.sizeText
@@ -22,7 +22,7 @@ import com.siulyn.kotolia.shared.SoftAlert
 import com.siulyn.kotolia.shared.SoftProgress
 
 @Composable
-internal fun resourcesSummary(store: LibraryStore): String {
+internal fun resourcesSummary(store: ModelHost): String {
     ObserveSettings(store)
     val missing = store.selectedModels(store.localResources()).downloadBytes
     val status = when {
@@ -37,7 +37,7 @@ internal fun resourcesSummary(store: LibraryStore): String {
 }
 
 @Composable
-internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
+internal fun ModelSettings(store: ModelHost, open: (SettingsPage) -> Unit) {
     ObserveSettings(store)
     val resources = store.localResources()
     val current = ModelPlan.prepare(store.selectedModels(resources))
@@ -106,7 +106,7 @@ internal fun ModelSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
 }
 
 @Composable
-internal fun ModelProgress(store: LibraryStore, download: PackDownload, plan: ModelPlan) {
+internal fun ModelProgress(store: ModelHost, download: PackDownload, plan: ModelPlan) {
     val status = when {
         download.verifying -> stringResource(R.string.verifying_model)
         download.paused -> stringResource(R.string.download_paused)
@@ -130,7 +130,7 @@ internal fun ModelProgress(store: LibraryStore, download: PackDownload, plan: Mo
 }
 
 @Composable
-internal fun TranslationModels(store: LibraryStore, edit: (String?) -> Unit) {
+internal fun TranslationModels(store: ModelHost, edit: (String?) -> Unit) {
     ObserveSettings(store)
     SettingsColumn {
         store.packDownload?.let { pending ->
@@ -144,7 +144,7 @@ internal fun TranslationModels(store: LibraryStore, edit: (String?) -> Unit) {
 }
 
 @Composable
-private fun CloudModels(store: LibraryStore, edit: (String?) -> Unit) {
+private fun CloudModels(store: ModelHost, edit: (String?) -> Unit) {
     Text(stringResource(R.string.cloud_models), style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary)
     Group {
@@ -176,7 +176,7 @@ private fun InUse() {
 }
 
 @Composable
-private fun LocalTranslators(store: LibraryStore) {
+private fun LocalTranslators(store: ModelHost) {
     var pending by remember { mutableStateOf<ModelRecord?>(null) }
     val canSelect = !store.taskRunning && store.packDownload == null
     Text(stringResource(R.string.local_translation), style = MaterialTheme.typography.titleSmall,

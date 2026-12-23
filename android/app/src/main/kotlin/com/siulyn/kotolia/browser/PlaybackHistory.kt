@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CoreCommand
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,7 +46,7 @@ internal fun PlaybackHistory(store: LibraryStore, close: () -> Unit) {
                 periods.forEach { (days, title) ->
                     PopMenuItem({ Text(stringResource(title)) }, {
                         duration = false
-                        store.change("historyPolicy", "days" to days)
+                        store.change(CoreCommand.History.keepPlayback(days))
                     })
                 }
             }
@@ -65,11 +66,11 @@ internal fun PlaybackHistory(store: LibraryStore, close: () -> Unit) {
                             PopMenu(menu, { menu = false }) {
                                 if (media.hidden) PopMenuItem({ Text(stringResource(R.string.save_media)) }, {
                                     menu = false
-                                    store.change("saveMedia", "id" to id)
+                                    store.change(CoreCommand.saveMedia(id))
                                 })
                                 PopMenuItem({ Text(stringResource(R.string.forget_play)) }, {
                                     menu = false
-                                    store.change("forgetPlayback", "id" to id)
+                                    store.change(CoreCommand.History.forgetPlayback(id))
                                 })
                             }
                         }
@@ -78,5 +79,5 @@ internal fun PlaybackHistory(store: LibraryStore, close: () -> Unit) {
         }
     }
     if (clear) Confirm(stringResource(R.string.clear_plays), stringResource(R.string.keep_captions),
-        stringResource(R.string.clear), { clear = false }) { store.change("clearPlayback") }
+        stringResource(R.string.clear), { clear = false }) { store.change(CoreCommand.History.clearPlayback) }
 }

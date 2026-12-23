@@ -4,7 +4,6 @@ import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
 import java.io.File
@@ -12,7 +11,7 @@ import java.net.URL
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 
-internal suspend fun LibraryStore.downloadHls(link: String, target: File, preview: PlaybackDownload) =
+internal suspend fun DownloadHost.downloadHls(link: String, target: File, preview: PlaybackDownload) =
     withContext(Dispatchers.IO) {
         val runtime = this@downloadHls.downloadRuntime
         var base = URL(link)

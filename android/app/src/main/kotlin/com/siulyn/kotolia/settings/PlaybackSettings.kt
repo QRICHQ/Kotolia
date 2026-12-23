@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.set
 import androidx.annotation.StringRes
@@ -15,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.downloads.VideoRequests
 import com.siulyn.kotolia.playback.ScreenDirection
 import com.siulyn.kotolia.shared.Group

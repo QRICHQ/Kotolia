@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CoreCommand
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -73,7 +74,7 @@ internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: M
         if (filter != null) filter = parent?.s("id") else close()
     }
     fun save(entry: RowData, folder: String) {
-        store.change("saveBookmark", "url" to entry.s("url"), "title" to entry.s("title"), "folder" to folder)
+        store.change(CoreCommand.Bookmarks.save(entry.s("url"), entry.s("title"), folder))
     }
     BackHandler { back() }
     Column(Modifier.widthIn(max = 740.dp).fillMaxSize().padding(horizontal = 16.dp)) {
@@ -147,7 +148,7 @@ internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: M
     }
     if (clearing) Confirm(stringResource(R.string.confirm_clear_history), stringResource(R.string.your_bookmarks_will_be_kept),
         stringResource(R.string.clear), { clearing = false }) {
-        store.change("clearHistory")
+        store.change(CoreCommand.History.clearVisits)
     }
     saving?.let { row ->
         BookmarkDestinationPicker(destinations, null, { saving = null }) { id ->
@@ -158,14 +159,14 @@ internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: M
     editing?.let { id ->
         val row = if (id.isEmpty()) RowData() else tree.folder(id)
         if (row != null) EditFolder(row, stringResource(R.string.new_bookmark_folder), { editing = null }) {
-            if (id.isEmpty()) store.change("bookmarkFolder", "title" to it, "parent" to filter.orEmpty())
-            else store.change("bookmarkFolder", "id" to id, "title" to it)
+            if (id.isEmpty()) store.change(CoreCommand.Bookmarks.createFolder(it, filter.orEmpty()))
+            else store.change(CoreCommand.Bookmarks.renameFolder(id, it))
         }
     }
     if (movingFolder && selected != null) {
         BookmarkDestinationPicker(moveTargets, selected.s("parent"), { movingFolder = false }) { id ->
             movingFolder = false
-            store.change("moveBookmarkFolder", "id" to selected.s("id"), "parent" to id)
+            store.change(CoreCommand.Bookmarks.moveFolder(selected.s("id"), id))
         }
     }
     if (deleting && selected != null) {
@@ -173,7 +174,7 @@ internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: M
             stringResource(R.string.delete), { deleting = false }) {
             val id = selected.s("id")
             store.launch {
-                store.request("removeBookmarkFolder", "id" to id)
+                store.request(CoreCommand.Bookmarks.removeFolder(id))
                 store.reload()
                 if (filter == id) filter = parent?.s("id")
             }
@@ -182,7 +183,7 @@ internal fun ExploreCollection(store: LibraryStore, page: ExplorePage, folder: M
     moving?.let { key ->
         entries.find { it.s("id") == key }?.let { entry ->
             BookmarkDestinationPicker(destinations, entry.s("folder"), { moving = null }) { id ->
-                store.change("moveBookmark", "id" to key, "folder" to id)
+                store.change(CoreCommand.Bookmarks.move(key, id))
                 moving = null
             }
         }
@@ -231,7 +232,7 @@ private fun SiteRow(store: LibraryStore, row: RowData, saved: RowData?, canMove:
                         { menu = false; move() })
                     PopMenuItem({ Text(stringResource(R.string.remove_bookmark)) }, {
                         menu = false
-                        store.change("removeBookmark", "id" to saved.s("id"))
+                        store.change(CoreCommand.Bookmarks.remove(saved.s("id")))
                     })
                 }
             }

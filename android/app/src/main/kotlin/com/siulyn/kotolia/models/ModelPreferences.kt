@@ -6,10 +6,9 @@ import com.siulyn.kotolia.core.set
 import com.siulyn.kotolia.core.remove
 import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.s
 
-internal fun LibraryStore.reconcileModels() {
+internal fun ModelHost.reconcileModels() {
     val catalog = models
     if (catalog.isEmpty()) return
     val packs = state.modelPacks
@@ -33,7 +32,7 @@ internal fun LibraryStore.reconcileModels() {
     }
 }
 
-internal fun LibraryStore.modelId(category: String): String {
+internal fun ModelHost.modelId(category: String): String {
     val defaults = state.defaults
     val key =
         when (category) {
@@ -47,13 +46,13 @@ internal fun LibraryStore.modelId(category: String): String {
     return prefs[Settings.model(category)] ?: fallback
 }
 
-internal val LibraryStore.splitOverlap: Boolean
+internal val ModelHost.splitOverlap: Boolean
     get() = prefs[Settings.splitOverlap]
 
 internal val List<ModelRecord>.splitsOverlap: Boolean
     get() = any { it.category in setOf("diarization", "separation") }
 
-internal fun LibraryStore.setSplitOverlap(enabled: Boolean) = prefs.edit {
+internal fun ModelHost.setSplitOverlap(enabled: Boolean) = prefs.edit {
     remove(Settings.splitOverlapPending)
     this[Settings.splitOverlap] = enabled
 }
@@ -62,12 +61,12 @@ internal fun LibraryStore.setSplitOverlap(enabled: Boolean) = prefs.edit {
  * Splitting voices turns on once its models are verified, so a paused or failed download leaves it off.
  * The wish outlives the app, as such a download may be resumed later and from another page.
  */
-internal fun LibraryStore.splitOverlapWhenReady(plan: ModelPlan) {
+internal fun ModelHost.splitOverlapWhenReady(plan: ModelPlan) {
     prefs.edit { this[Settings.splitOverlapPending] = true }
     acquireModels(plan)
 }
 
-internal fun LibraryStore.finishSplitOverlap(installed: List<ModelRecord>) {
+internal fun ModelHost.finishSplitOverlap(installed: List<ModelRecord>) {
     if (prefs[Settings.splitOverlapPending] && installed.splitsOverlap) setSplitOverlap(true)
 }
 
@@ -75,25 +74,25 @@ internal fun LibraryStore.finishSplitOverlap(installed: List<ModelRecord>) {
  * Unfinished subtitles keep the choice they began with, as another one would start a new version
  * without the lines already heard. The setting applies to the next video or a new version.
  */
-internal fun LibraryStore.captionSplit(resuming: Boolean = true): Boolean =
+internal fun ModelHost.captionSplit(resuming: Boolean = true): Boolean =
     (if (resuming) subtitleVersion.resumedSplit else null) ?: splitOverlap
 
-internal fun LibraryStore.playbackRequirements(split: Boolean = captionSplit()): List<ModelRecord> {
+internal fun ModelHost.playbackRequirements(split: Boolean = captionSplit()): List<ModelRecord> {
     val mode = overlapMode(split, playbackDuration > 0)
     return requirements(false, mode > 0, mode == 2)
 }
 
-internal fun LibraryStore.requirements(translate: Boolean, people: Boolean, separate: Boolean = false): List<ModelRecord> {
+internal fun ModelHost.requirements(translate: Boolean, people: Boolean, separate: Boolean = false): List<ModelRecord> {
     if (translate && cloud.enabled) return emptyList()
     val mode = if (!people) 0 else if (separate) 2 else 1
     return selectedModels(SubtitleResources(!translate, translate, mode)).missing
 }
 
-internal val LibraryStore.translationContext: Int
+internal val ModelHost.translationContext: Int
     get() = preferences.contextLines
 
 /** Migrate the active provider once. Never silently send a formerly local-only prompt. */
-internal fun LibraryStore.shareTranslationSettings() {
+internal fun ModelHost.shareTranslationSettings() {
     if (prefs[Settings.sharedTranslation]) return
     val legacy = cloud.profile?.takeIf { cloud.enabled }
     prefs.edit {

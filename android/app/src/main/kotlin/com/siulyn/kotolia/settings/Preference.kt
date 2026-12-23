@@ -2,6 +2,7 @@
 
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.SettingsAccess
 import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import androidx.compose.foundation.*
@@ -18,7 +19,6 @@ import androidx.compose.ui.semantics.selected as optionSelected
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.Setting
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
@@ -29,7 +29,7 @@ import com.siulyn.kotolia.shared.PopMenuItem
 /** A second pane or a completed model download can update the same preference. */
 @Composable
 @NonRestartableComposable
-internal fun ObserveSettings(store: LibraryStore) {
+internal fun ObserveSettings(store: SettingsAccess) {
     val scope = currentRecomposeScope
     DisposableEffect(store.prefs, scope) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> scope.invalidate() }
@@ -39,7 +39,7 @@ internal fun ObserveSettings(store: LibraryStore) {
 }
 
 @Composable
-internal fun BooleanPreference(store: LibraryStore, setting: Setting<Boolean>, @StringRes label: Int) {
+internal fun BooleanPreference(store: SettingsAccess, setting: Setting<Boolean>, @StringRes label: Int) {
     var value by remember(setting.key) { mutableStateOf(store.prefs[setting]) }
     SwitchRow(stringResource(label), value) {
         value = it
@@ -49,7 +49,7 @@ internal fun BooleanPreference(store: LibraryStore, setting: Setting<Boolean>, @
 
 @Composable
 internal fun Preference(
-    store: LibraryStore,
+    store: SettingsAccess,
     label: String,
     setting: Setting<String>,
     options: Map<String, String>,

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.playback
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.MediaRecord
@@ -74,7 +75,7 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: MediaRecord): P
             val duration = player.duration.coerceAtLeast(0)
             val now = player.currentPosition.coerceAtLeast(0)
             val pos = if (duration - now < 1000 || player.isCurrentMediaItemLive) 0L else now
-            store.change("position", "id" to id, "duration" to duration, "position" to pos)
+            store.change(CoreCommand.History.position(id, pos, duration))
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {

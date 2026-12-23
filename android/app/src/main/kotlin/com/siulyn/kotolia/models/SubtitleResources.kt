@@ -1,7 +1,6 @@
 package com.siulyn.kotolia.models
 
 import com.siulyn.kotolia.core.ModelRecord
-import com.siulyn.kotolia.app.LibraryStore
 
 /** The same capability selection drives the first-play prompt and offline resources. */
 internal data class SubtitleResources(
@@ -24,28 +23,28 @@ internal data class SubtitleResources(
 // Only seekable playback windows support detecting overlapping voices.
 internal fun overlapMode(enabled: Boolean, seekable: Boolean = true) = if (enabled && seekable) 2 else 0
 
-internal val LibraryStore.supportsLocalTranslation: Boolean
+internal val ModelHost.supportsLocalTranslation: Boolean
     get() = models.any { it.category == "translation" && !it.unavailable }
 
-internal val LibraryStore.supportsTranslation: Boolean
+internal val ModelHost.supportsTranslation: Boolean
     get() = cloud.enabled || supportsLocalTranslation
 
-internal val LibraryStore.translateOnOpen: Boolean
+internal val ModelHost.translateOnOpen: Boolean
     get() = preferences.translateOnOpen && supportsTranslation
 
-internal val LibraryStore.autoTranslateCurrent: Boolean
+internal val ModelHost.autoTranslateCurrent: Boolean
     get() = translateOnOpen && !subtitleVersion.translationPaused && cloud.paused(subtitleSnapshot, target) == null
 
-internal val LibraryStore.preferredStyle: String
+internal val ModelHost.preferredStyle: String
     get() = preferences.style
 
-internal fun LibraryStore.automaticResources(watch: Boolean) =
+internal fun ModelHost.automaticResources(watch: Boolean) =
     SubtitleResources(watch, !cloud.enabled && autoTranslateCurrent, overlapMode(captionSplit(watch), watch && playbackDuration > 0))
 
-internal fun LibraryStore.localResources() =
+internal fun ModelHost.localResources() =
     SubtitleResources(true, !cloud.enabled && translateOnOpen, overlapMode(splitOverlap))
 
-internal fun LibraryStore.selectedModels(resources: SubtitleResources): List<ModelRecord> {
+internal fun ModelHost.selectedModels(resources: SubtitleResources): List<ModelRecord> {
     val catalog = models.associateBy { it.id }
     return resources.categories.mapNotNull { catalog[modelId(it)] }
 }

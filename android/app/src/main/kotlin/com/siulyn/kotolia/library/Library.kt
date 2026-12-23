@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.core.CoreCommand
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -156,20 +157,20 @@ internal fun Library(store: LibraryStore, open: () -> Unit) {
     editId?.let { key ->
         val folderItem = if (key.isEmpty()) RowData() else folders.find { it.s("id") == key }
         if (folderItem != null) EditFolder(folderItem, stringResource(R.string.new_folder), { editId = null }) {
-            store.change("folder", "id" to key, "title" to it)
+            store.change(CoreCommand.saveFolder(key, it))
         }
     }
     if (deleteFolder && current != null) {
         Confirm(stringResource(R.string.confirm_delete_folder), stringResource(R.string.keep_folder_videos),
             stringResource(R.string.delete), { deleteFolder = false }) {
-            store.change("removeFolder", "id" to current.s("id"))
+            store.change(CoreCommand.removeFolder(current.s("id")))
             store.libraryFolder = "all"
         }
     }
     moveId?.let { key ->
         media.find { it.s("id") == key }?.let { video ->
             FolderPicker(folders, video.s("folder"), { moveId = null }) { id ->
-                store.change("moveMedia", "id" to key, "folder" to id)
+                store.change(CoreCommand.moveMedia(key, id))
                 moveId = null
             }
         }

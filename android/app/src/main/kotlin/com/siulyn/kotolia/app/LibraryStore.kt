@@ -1,5 +1,12 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.library.ServerHost
+import com.siulyn.kotolia.library.serverError
+import com.siulyn.kotolia.library.RemoteMedia
+import com.siulyn.kotolia.downloads.PlayerHandoff
+import com.siulyn.kotolia.models.ModelHost
+import android.content.SharedPreferences
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.subtitles.SubtitleSnapshot
@@ -25,7 +32,6 @@ import com.siulyn.kotolia.core.TranslationBackend
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.DownloadManager
-import com.siulyn.kotolia.downloads.DownloadRuntime
 import com.siulyn.kotolia.downloads.PlaybackDownload
 import com.siulyn.kotolia.downloads.prepareStream
 import com.siulyn.kotolia.downloads.cleanAbandonedPreviews
@@ -49,49 +55,40 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 
-internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
+internal class LibraryStore(override val app: Application) : AndroidViewModel(app), ModelHost, ServerHost {
     // On Android 12 and earlier the application context doesn't inherit the activity locale.
-    val localizedContext get() = ContextCompat.getContextForLanguage(app)
-    fun message(@androidx.annotation.StringRes id: Int) = localizedContext.getString(id)
+    override val localizedContext get() = ContextCompat.getContextForLanguage(app)
+    override fun message(@androidx.annotation.StringRes id: Int) = localizedContext.getString(id)
     fun coreLabel(raw: String) = localizedCoreMessage(raw, ::message)
-    val root = app.filesDir
-    val prefs = app.getSharedPreferences("options", 0)
-    val preferences = AppPreferences(prefs)
-    val cloud = CloudService(app.getSharedPreferences("translation_service", 0), cloudTransport(app.packageName))
-    val modelManager = ModelManager(prefs.pausedModelPack())
-    val packDownload get() = modelManager.download
-    val downloadingPack get() = packDownload?.paused == false
-    val translationDevices = TranslationBackend.options(app)
+    override val root: File = app.filesDir
+    override val prefs: SharedPreferences = app.getSharedPreferences("options", 0)
+    override val preferences = AppPreferences(prefs)
+    override val cloud = CloudService(app.getSharedPreferences("translation_service", 0), cloudTransport(app.packageName))
+    override val modelManager = ModelManager(prefs.pausedModelPack())
+    override val translationDevices = TranslationBackend.options(app)
     val translationBackend: String
         get() = prefs[Settings.translationBackend].takeIf { it in translationDevices }
             ?: translationDevices.keys.first()
-    var state by mutableStateOf(LibrarySnapshot())
+    override var state by mutableStateOf(LibrarySnapshot())
         private set
     var webAudio: com.siulyn.kotolia.browser.WebCapture? = null
     val webLive get() = selectedMedia?.live == true
     var previousWebRun by mutableStateOf<String?>(null)
     val webCaptionSource get() = selectedMedia?.webCaptionSource.orEmpty()
     var openingCover by mutableStateOf<com.siulyn.kotolia.library.CoverOrigin?>(null)
-    var selectedMedia by mutableStateOf<MediaRecord?>(null)
+    override var selectedMedia by mutableStateOf<MediaRecord?>(null)
         private set
     var copyOffer by mutableStateOf<Uri?>(null)
     val subtitles = SubtitleSession()
-    val subtitleSnapshot get() = subtitles.snapshot
+    override val subtitleSnapshot get() = subtitles.snapshot
     val timeline get() = subtitles.snapshot.timeline
-    var note by mutableStateOf("")
+    override var note by mutableStateOf("")
     val tasks = TaskCoordinator()
-    val taskRunning get() = tasks.busy
-    val stopping get() = tasks.stopping
-    var taskLabel: String by tasks::label
-    val downloads = DownloadManager(prefs)
-    val downloadRuntime = DownloadRuntime(this)
-    val playbackTraffic get() = downloads.traffic
-    val streamCache get() = downloads.preview
-    val transfers get() = downloads.queue.transfers
-    var pendingPlayback: String? by downloads::pendingPlayback
-    val saving get() = downloads.queue.matching(selectedMedia?.url, id)
-    val downloadPercent get() = saving?.percent ?: 0
-    val canDownload get() = downloads.queue.hasRoom(downloads.videoLimit)
+    override val taskRunning get() = tasks.busy
+    override val stopping get() = tasks.stopping
+    override var taskLabel: String by tasks::label
+    override val downloads = DownloadManager(prefs)
+    override val downloadRuntime = PlayerHandoff(this)
     val captionTask = CaptionTask()
     val captions get() = captionTask.progress
     val captionActive get() = id.isNotEmpty() && captionTask.media == id && tasks.ownsSelection(id, studioRevision)
@@ -104,13 +101,11 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val playbackCaptions = PlaybackCaptions()
     val autoOffer: List<ModelRecord> get() = playbackCaptions.offer
     val holdSpeed get() = preferences.holdSpeed
-    val playableMedia get() = media + state.streams
     val playbackHistory get() = MediaRecord.history(playableMedia)
-    val subtitleVersion get() = subtitles.snapshot.version
     private val playback = PlaybackClock()
     fun recordPlayback(key: String) {
         if (key != id || !playback.recordOnce()) return
-        change("played", "id" to key)
+        change(CoreCommand.History.played(key))
     }
     val generating get() = captionTask.generating
 
@@ -127,8 +122,8 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         playbackCaptions.afterRecognition(operation.allowsAutoTranslation && autoTranslateCurrent, webLive)
     }
 
-    val playbackMs get() = playback.position
-    val playbackDuration get() = playback.duration
+    override val playbackMs get() = playback.position
+    override val playbackDuration get() = playback.duration
     val captionPosition get() = playback.captionPosition(subtitleSnapshot.offsetMs)
 
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
@@ -137,7 +132,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         if (captionActive) playback.syncCaptions(seek, captionPosition, captionTask.attempt, core, ::launch)
     }
     val listening get() = captionTask.listening
-    var progress: Float by tasks::progress
+    override var progress: Float by tasks::progress
     var appearance by mutableStateOf(preferences.appearance(message(R.string.legacy_dark), message(R.string.legacy_light)))
     var tab by mutableIntStateOf(1)
     var libraryFolder by mutableStateOf("all")
@@ -147,16 +142,9 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     internal var checkedSeriesArtwork = false
     var coverRevision by mutableIntStateOf(0)
     val tabs = com.siulyn.kotolia.browser.BrowserTabs(prefs)
-    val target get() = preferences.target
     val translationPrompt get() = preferences.prompt(state.faithfulPrompt)
-    val language get() = preferences.language
 
-    val models: List<ModelRecord> get() = state.models
-
-    val media
-        get() = state.media
-
-    val id
+    override val id
         get() = selectedMedia?.id.orEmpty()
 
     private val core = CoreClient(
@@ -172,18 +160,19 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
             cleanAbandonedPreviews()
             reload()
             reconcileModels()
-            request("migrate")
+            request(CoreCommand.migrate)
             reload()
         }
     }
 
-    suspend fun request(op: String, vararg args: Pair<String, Any>) = core.request(op, *args)
+    override suspend fun request(op: String, vararg args: Pair<String, Any>) = core.request(op, *args)
+    override suspend fun request(command: CoreCommand) = core.request(command.op, *command.args)
 
     fun prepareTranslation(mediaId: String, session: String = UUID.randomUUID().toString()): Pair<String, Long> {
         return playback.follow(session, if (mediaId == id) captionPosition else 0L)
     }
 
-    fun launch(work: suspend () -> Unit) =
+    override fun launch(work: suspend () -> Unit) =
         viewModelScope.launch {
             try {
                 work()
@@ -192,40 +181,35 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 note = when (e) {
                     is CloudFailure -> cloudMessage(e)
-                    is com.siulyn.kotolia.library.ServerFailure -> message(com.siulyn.kotolia.library.serverError(e))
+                    is com.siulyn.kotolia.library.ServerFailure -> remoteFailure(e)
                     else -> failureMessage(e, ::message)
                 }
             }
         }
 
-    suspend fun reload() {
+    override suspend fun reload() {
         val region = android.content.res.Resources.getSystem().configuration.locales[0].country
-        state = LibrarySnapshot(request("state", "preferCN" to (region == "CN")))
+        state = LibrarySnapshot(request(CoreCommand.state(region == "CN")))
         reconcileSeriesArtwork()
     }
 
-    fun change(op: String, vararg args: Pair<String, Any>) = launch {
-        request(op, *args)
-        reload()
-    }
-
-    fun attachPreview(session: PlaybackDownload) {
+    override fun attachPreview(session: PlaybackDownload) {
         val media = selectedMedia ?: return
         if (media.cacheToken == session.token) selectedMedia = media.withPreview(session.endpoint, session.live)
     }
 
-    fun finishCacheWait(token: String) {
+    override fun finishCacheWait(token: String) {
         selectedMedia?.finishingWait(token)?.let { selectedMedia = it }
     }
 
     // A failed transfer can outlive its selection. Each resource has its own owner.
-    fun detachPreview(session: PlaybackDownload) {
+    override fun detachPreview(session: PlaybackDownload) {
         if (pendingPlayback == session.token) pendingPlayback = null
         finishCacheWait(session.token)
         selectedMedia?.detachingPreview(session.endpoint, playbackMs)?.let { selectedMedia = it }
     }
 
-    fun select(source: RowData) {
+    override fun select(source: RowData) {
         pendingPlayback = null
         val next = MediaRecord(source)
         if (next.continuesTimeline(selectedMedia, captionActive)) {
@@ -247,7 +231,12 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         loadSubtitleSnapshot()
     }
 
-    fun close() {
+    override suspend fun remoteTransfer(session: PlaybackDownload, file: File, ext: String) =
+        RemoteMedia.transfer(this, session, file, ext)
+
+    override fun remoteFailure(error: Exception) = message(serverError(error))
+
+    override fun close() {
         pendingPlayback = null
         webAudio?.end()
         webAudio = null
@@ -276,10 +265,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         return subtitles.refresh(this, core, mediaId, confirmed)
     }
 
-    fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
+    override fun perform(kind: LibraryTask, label: String, translating: Boolean, work: suspend () -> Unit) =
         runLibraryTask(kind, label, translating, work)
 
-    fun cancel() {
+    override fun cancel() {
         playbackCaptions.stop()
         stopLibraryTask()
     }

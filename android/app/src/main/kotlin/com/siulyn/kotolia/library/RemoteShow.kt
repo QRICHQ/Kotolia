@@ -1,12 +1,12 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.core.SettingsAccess
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.set
 import com.siulyn.kotolia.core.get
 import androidx.core.content.edit
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.*
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.s
@@ -34,7 +34,7 @@ internal fun episodeParts(count: Int): List<IntRange> {
 }
 
 /** A show on a media server. Only the season on screen is read. */
-internal class RemoteShow(private val store: LibraryStore, val server: MediaServer, val row: RowData) {
+internal class RemoteShow(private val store: SettingsAccess, val server: MediaServer, val row: RowData) {
     var seasons by mutableStateOf<List<RemoteSeason>?>(null)
         private set
     var chosen by mutableIntStateOf(0)

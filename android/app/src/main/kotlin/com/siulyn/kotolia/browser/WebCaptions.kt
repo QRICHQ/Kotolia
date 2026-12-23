@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import android.webkit.WebView
@@ -42,8 +43,7 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
     val page = web.url.orEmpty()
     val title = web.title ?: store.message(R.string.web_video)
     store.launch {
-        val id = store.request("add", "title" to title, "url" to source, "playOnly" to true,
-            "page" to page, "videoKey" to info.s("videoKey")).s("id")
+        val id = store.request(CoreCommand.addPlayable(source, title, page, info.s("videoKey"))).s("id")
         store.reload()
         if (epoch != generation || blocked || source != info.s("source") || store.selectedMedia != null ||
             !store.prefs[Settings.inlinePlayer]) return@launch

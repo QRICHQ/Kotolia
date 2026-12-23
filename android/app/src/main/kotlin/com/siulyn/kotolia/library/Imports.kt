@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.core.CoreCommand
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -23,7 +24,7 @@ private fun LibraryStore.releaseUnused(reference: String) {
 }
 
 internal fun LibraryStore.removeMedia(item: RowData) = launch {
-    request("delete", "id" to item.s("id"))
+    request(CoreCommand.deleteMedia(item.s("id")))
     reload()
     releaseUnused(item.s("reference"))
 }
@@ -37,7 +38,7 @@ internal fun LibraryStore.openMedia(item: RowData, origin: CoverOrigin? = null) 
     val previous = id
     launch {
         try {
-            request("checkReference", "id" to item.s("id"))
+            request(CoreCommand.checkOriginal(item.s("id")))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -66,7 +67,7 @@ internal fun LibraryStore.importVideo(uri: Uri) = perform(LibraryTask.Import, me
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 check(resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission })
             }
-            request("linkMedia", "title" to videoName(uri), "reference" to ref)
+            request(CoreCommand.linkOriginal(videoName(uri), ref))
         }
     } catch (e: CancellationException) {
         throw e
@@ -114,7 +115,7 @@ internal fun LibraryStore.copyVideo(uri: Uri) =
         val result =
             withContext(NonCancellable) {
                 try {
-                    request("add", "title" to info.first, "path" to info.second)
+                    request(CoreCommand.addFile(info.first, info.second))
                 } catch (e: Exception) {
                     File(root, info.second).delete()
                     throw e

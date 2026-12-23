@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.models.ModelHost
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
@@ -13,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.models.translationContext
 import androidx.compose.ui.platform.testTag
 import com.siulyn.kotolia.shared.Group
@@ -21,7 +21,7 @@ import com.siulyn.kotolia.shared.SwitchRow
 import com.siulyn.kotolia.shared.SoftField
 
 @Composable
-private fun TranslationPrompt(store: LibraryStore) {
+private fun TranslationPrompt(store: ModelHost) {
     val prefs = store.prefs
     val preset = store.state.faithfulPrompt
     var enabled by remember { mutableStateOf(prefs[Settings.promptEnabled]) }
@@ -60,7 +60,7 @@ private fun TranslationPrompt(store: LibraryStore) {
 }
 
 @Composable
-internal fun TranslationSettings(store: LibraryStore) {
+internal fun TranslationSettings(store: ModelHost) {
     SettingsColumn {
         Group {
             Preference(

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.core.LibraryAccess
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -28,7 +29,6 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.shared.FullDialog
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.siteScripts
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
@@ -49,7 +49,7 @@ private enum class Source(@param:androidx.annotation.StringRes val title: Int) {
 }
 
 @Composable
-internal fun WebAdapters(store: LibraryStore) {
+internal fun WebAdapters(store: LibraryAccess) {
     val prefs = store.prefs
     val context = LocalContext.current
     fun hosts() = siteScripts.installed(prefs)

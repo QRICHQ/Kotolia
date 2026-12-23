@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.LibraryAccess
 import com.siulyn.kotolia.core.BookmarkRecord
 import android.net.Uri
 import androidx.compose.foundation.*
@@ -27,13 +28,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.shared.FullDialog
 import com.siulyn.kotolia.shared.SoftField
 
 /** Bookmarks and visited pages stay on the device and are matched there. */
 @Composable
-internal fun rememberSuggestions(store: LibraryStore, query: String, limit: Int = 8): List<BookmarkRecord> = remember(store.state, query) {
+internal fun rememberSuggestions(store: LibraryAccess, query: String, limit: Int = 8): List<BookmarkRecord> = remember(store.state, query) {
     val term = query.trim()
     (store.state.bookmarks + store.state.history).distinctBy { it.url }
         .filter { term.isEmpty() || it.title.contains(term, true) || it.url.contains(term, true) }.take(limit)
@@ -56,7 +56,7 @@ internal fun SuggestionRow(row: BookmarkRecord, open: () -> Unit) {
 
 /** The address opens where the bar was, with matching pages stacked above the keyboard. */
 @Composable
-internal fun AddressEditor(store: LibraryStore, url: String, initial: SearchEngine, close: () -> Unit, navigate: (String, SearchEngine) -> Boolean) {
+internal fun AddressEditor(store: LibraryAccess, url: String, initial: SearchEngine, close: () -> Unit, navigate: (String, SearchEngine) -> Boolean) {
     var engine by remember { mutableStateOf(initial) }
     var value by remember { mutableStateOf(TextFieldValue(url, selection = TextRange(0, url.length))) }
     var invalid by remember { mutableStateOf(false) }

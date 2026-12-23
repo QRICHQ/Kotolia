@@ -1,5 +1,7 @@
 package com.siulyn.kotolia.settings
 
+import com.siulyn.kotolia.models.ModelHost
+import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import com.siulyn.kotolia.core.set
@@ -17,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import com.siulyn.kotolia.R
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.models.*
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Group
@@ -41,7 +42,7 @@ private fun displayModes() = linkedMapOf(
 )
 
 @Composable
-internal fun subtitleSummary(store: LibraryStore): String {
+internal fun subtitleSummary(store: ModelHost): String {
     ObserveSettings(store)
     val creation = stringResource(R.string.manual_generation)
     return if (store.translateOnOpen)
@@ -50,7 +51,7 @@ internal fun subtitleSummary(store: LibraryStore): String {
 }
 
 @Composable
-internal fun SubtitleSettings(store: LibraryStore, open: (SettingsPage) -> Unit) {
+internal fun SubtitleSettings(store: ModelHost, open: (SettingsPage) -> Unit) {
     SettingsColumn {
         Group {
             if (store.supportsTranslation) {
@@ -91,14 +92,14 @@ private fun voiceSize(bytes: Long): String = when {
 }
 
 @Composable
-private fun VoiceprintStorage(store: LibraryStore) {
+private fun VoiceprintStorage(store: ModelHost) {
     var clearVoices by remember { mutableStateOf(false) }
     var usage by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     LaunchedEffect(store, refresh, !store.taskRunning) {
         if (!store.taskRunning) {
             try {
-                val result = store.request("voiceprintUsage")
+                val result = store.request(CoreCommand.Models.voiceprintUsage)
                 usage = result.getLong("vectorBytes") to result.getLong("allocatedBytes")
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
@@ -128,7 +129,7 @@ private fun VoiceprintStorage(store: LibraryStore) {
     ) {
         store.launch {
             if (store.taskRunning) return@launch
-            store.request("clearVoiceprints")
+            store.request(CoreCommand.Models.clearVoiceprints)
             refresh++
             store.note = store.message(R.string.voiceprints_removed)
         }
@@ -136,7 +137,7 @@ private fun VoiceprintStorage(store: LibraryStore) {
 }
 
 @Composable
-private fun OverlapPreference(store: LibraryStore) {
+private fun OverlapPreference(store: ModelHost) {
     ObserveSettings(store)
     var offer by remember { mutableStateOf<ModelPlan?>(null) }
     SwitchRow(stringResource(R.string.default_overlap), store.splitOverlap) { enabled ->
@@ -164,7 +165,7 @@ private fun OverlapPreference(store: LibraryStore) {
 }
 
 @Composable
-internal fun DisplaySettings(store: LibraryStore) {
+internal fun DisplaySettings(store: ModelHost) {
     var mode by remember { mutableStateOf(store.prefs[Settings.subtitleMode]) }
     var font by remember { mutableIntStateOf(store.prefs[Settings.font].toIntOrNull() ?: 16) }
     SettingsColumn {
