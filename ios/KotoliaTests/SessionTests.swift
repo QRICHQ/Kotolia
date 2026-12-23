@@ -2,6 +2,17 @@ import XCTest
 @testable import Kotolia
 
 final class SessionTests: XCTestCase {
+  func testZeroIndexAndNetworkLanguageResolveDifferentSavedRuns() {
+    let tracks = [SubtitleTrack(["index": 0]), SubtitleTrack(["index": 1, "picture": 1]), SubtitleTrack(["language": "ja"])]
+    let runs = ["0", "ja"].map { ["id": $0, "track": $0, "name": "Video subtitles"] }
+    let snapshot = SubtitleSnapshot(["runs": runs, "run": "ja"])
+    let sources = SubtitleSource.all(snapshot: snapshot, tracks: tracks, picture: nil)
+    XCTAssertEqual(sources.map(\.run), ["0", nil, "ja"])
+    XCTAssertEqual(sources.map(\.selected), [false, false, true])
+    let picture = SubtitleSource.all(snapshot: snapshot, tracks: tracks, picture: "1")
+    XCTAssertEqual(picture.map(\.selected), [false, true, false])
+  }
+
   @MainActor func testLateTextTrackCannotUseAReselectedVideo() async throws {
     let url = try XCTUnwrap(URL(string: "https://example.org/track.m3u8"))
     let manifest = "#EXTM3U\n#EXTINF:5,\none.vtt\n#EXTINF:5,\ntwo.vtt\n#EXT-X-ENDLIST\n"

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleTrack
 import com.siulyn.kotolia.core.obj
 import com.siulyn.kotolia.playback.PlaybackClock
 import kotlinx.coroutines.CompletableDeferred
@@ -11,14 +12,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SessionTest {
+    @Test fun zeroIndexAndNetworkLanguageResolveDifferentSavedRuns() {
+        val tracks = listOf(obj("index" to 0), obj("index" to 1, "picture" to 1), obj("language" to "ja")).map(::SubtitleTrack)
+        val runs = JSONArray(listOf("0", "ja").map { obj("id" to it, "track" to it, "name" to "Video subtitles") })
+        val snapshot = SubtitleSnapshot(obj("runs" to runs, "run" to "ja"))
+        val sources = subtitleSources(snapshot, tracks, null) { kind, detail -> "$kind $detail" }
+        assertEquals(listOf("0", null, "ja"), sources.map { it.run })
+        assertEquals(listOf(false, false, true), sources.map { it.selected })
+        assertEquals(listOf(false, true, false), subtitleSources(snapshot, tracks, "1") { _, d -> d }.map { it.selected })
+    }
+
     @Test fun automaticFallbackStopsWhenTheOriginalSelectionReturns() = runBlocking {
         val session = SubtitleSession()
         val waiting = CompletableDeferred<Unit>()
-        val tracks = listOf(obj("picture" to 1), obj("forced" to 1), obj("index" to 3), obj("index" to 4))
+        val tracks = listOf(obj("picture" to 1), obj("forced" to 1), obj("index" to 3), obj("index" to 4)).map(::SubtitleTrack)
         val attempts = mutableListOf<Int>()
         val pending = launch(start = CoroutineStart.UNDISPATCHED) {
             session.trySuggestedTracks(session.revision, tracks) {
-                attempts.add(it.getInt("index"))
+                attempts.add(requireNotNull(it.index))
                 waiting.await()
                 false
             }
@@ -31,8 +42,8 @@ class SessionTest {
         assertEquals(listOf(3), attempts)
         attempts.clear()
         session.trySuggestedTracks(session.revision, tracks) {
-            attempts.add(it.getInt("index"))
-            if (it.getInt("index") == 3) throw java.io.IOException()
+            attempts.add(requireNotNull(it.index))
+            if (requireNotNull(it.index) == 3) throw java.io.IOException()
             true
         }
         assertEquals(listOf(3, 4), attempts)

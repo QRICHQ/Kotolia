@@ -73,7 +73,7 @@ internal fun StudioMenu(
                     add(R.string.import_srt)
                     add(R.string.add_a_line)
                     if (written) add(R.string.create_subtitles)
-                    if (written || store.sourceTracks.isNotEmpty() || snapshot.hasRuns) add(R.string.switch_version)
+                    if (written || store.sourceTracks.isNotEmpty() || snapshot.runs.isNotEmpty()) add(R.string.switch_version)
                     if (written) add(R.string.adjust_timing)
                 },
                 buildList { if (written) add(R.string.export_subtitles) },

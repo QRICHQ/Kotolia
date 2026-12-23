@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.*
 import kotlinx.coroutines.*
@@ -44,12 +43,12 @@ private class CaptionReader {
     }
 }
 
-internal suspend fun LibraryStore.discoverTracks(item: RowData): List<RowData> {
-    val id = item.s("id")
-    if (item.s("kind") != "online_stream")
-        return request("embeddedTracks", "id" to id, "target" to target).list("tracks")
-    val base = URL(item.s("url"))
-    val tracks = item.list("webTracks").filter { it.optInt("associated") == 1 }.toMutableList()
+internal suspend fun LibraryStore.discoverTracks(item: MediaRecord): List<SubtitleTrack> {
+    val id = item.id
+    if (!item.stream)
+        return request("embeddedTracks", "id" to id, "target" to target).list("tracks").map(::SubtitleTrack)
+    val base = URL(item.url)
+    val tracks = item.row.list("webTracks").filter { it.optInt("associated") == 1 }.toMutableList()
     if (base.path.endsWith(".m3u8", true)) {
         try {
             val transfer = listOfNotNull(streamCache, saving).firstOrNull { it.source == base.toString() }
@@ -66,7 +65,7 @@ internal suspend fun LibraryStore.discoverTracks(item: RowData): List<RowData> {
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { /* No usable rendition. */ }
     }
-    return request("captionPlan", "target" to target, "tracks" to JSONArray(tracks)).list("tracks")
+    return request("captionPlan", "target" to target, "tracks" to JSONArray(tracks)).list("tracks").map(::SubtitleTrack)
 }
 
 /** A zero generation is a manual choice on a fresh video. Only discovery has no selection. */
@@ -75,23 +74,24 @@ internal fun trackSelection(generation: Long?): Array<Pair<String, Any>> =
     else arrayOf("manualTrack" to true, "selectionGeneration" to generation)
 
 internal suspend fun LibraryStore.useTrack(
-    item: RowData, track: RowData, revision: Long, generation: Long? = null,
+    item: MediaRecord, track: SubtitleTrack, revision: Long, generation: Long? = null,
 ): Boolean {
-    val key = item.s("id")
+    val key = item.id
     if (key != id || revision != studioRevision) return false
     val selection = trackSelection(generation)
-    if (track.has("index")) {
-        val result = request("embeddedTracks", "id" to key, "index" to track.getInt("index"), *selection)
+    val index = track.index
+    if (index != null) {
+        val result = request("embeddedTracks", "id" to key, "index" to index, *selection)
         if (key != id || revision != studioRevision) return false
-        if (track.optInt("picture") == 1) {
+        if (track.picture) {
             val rows = result.list("pictures")
             if (rows.isEmpty()) return false
-            subtitles.showPictures(track.trackKey, rows)
+            subtitles.showPictures(track.key, rows)
             return true
         }
         return result.optBoolean("saved")
     }
-    val link = URL(track.s("url"))
+    val link = URL(track.url)
     val reader = CaptionReader()
     val text = reader.read(link)
     if (key != id || revision != studioRevision) return false
@@ -107,7 +107,7 @@ internal suspend fun LibraryStore.useTrack(
         }
     } else segments.put(obj("content" to text))
     if (key != id || revision != studioRevision) return false
-    return request("reuseText", "id" to key, "language" to track.s("language"),
+    return request("reuseText", "id" to key, "language" to track.language,
         *selection, "segments" to segments).optBoolean("saved")
 }
 

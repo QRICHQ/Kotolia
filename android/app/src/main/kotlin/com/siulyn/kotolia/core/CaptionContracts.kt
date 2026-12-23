@@ -4,6 +4,22 @@ import org.json.JSONArray
 
 internal enum class SuggestedAction { Watch, Translate, None, Unknown }
 
+internal class SubtitleTrack(private val row: RowData) {
+    val index get() = if (row.has("index")) row.getInt("index") else null
+    val language = row.s("language")
+    val url = row.s("url")
+    val picture = row.optInt("picture") == 1
+    val forced = row.optInt("forced") == 1
+    val key = if (row.has("index")) row.optInt("index").toString() else language
+}
+
+internal class SubtitleRun(row: RowData) {
+    val id = row.s("id")
+    val name = row.s("name")
+    val trackKey = row.s("track")
+    val fromTrack get() = name == "Video subtitles"
+}
+
 internal class SubtitleVersion(private val view: RowData) {
     val run = view.s("run")
     val translation = view.s("translation")

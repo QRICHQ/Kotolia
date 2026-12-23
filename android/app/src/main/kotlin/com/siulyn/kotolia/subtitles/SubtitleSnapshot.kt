@@ -2,6 +2,7 @@ package com.siulyn.kotolia.subtitles
 
 import com.siulyn.kotolia.core.CoreClient
 import com.siulyn.kotolia.core.RowData
+import com.siulyn.kotolia.core.SubtitleRun
 import com.siulyn.kotolia.core.SubtitleVersion
 import com.siulyn.kotolia.core.list
 
@@ -18,7 +19,7 @@ internal class SubtitleSnapshot(
     val requiredCount get() = view.optLong("required")
     val recognizedMs get() = view.optLong("recognizedMs")
     val plannedMs get() = view.optLong("plannedMs")
-    val hasRuns get() = view.optJSONArray("runs")?.length()?.let { it > 0 } == true
+    val runs by lazy { view.list("runs").map(::SubtitleRun) }
     val translations get() = view.list("versions")
     val version = SubtitleVersion(view)
     val timeline = CueTimeline(view.list("rows"), previous)

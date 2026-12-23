@@ -15,6 +15,7 @@ struct SubtitleSnapshot {
   var requiredCount: Int { studio.n("required") }
   var recognizedMs: Int { studio.n("recognizedMs") }
   var plannedMs: Int { studio.n("plannedMs") }
+  var runs: [SubtitleRun] { studio.list("runs").map(SubtitleRun.init) }
   var translations: [Record] { studio.list("versions") }
   let version: SubtitleVersion
   let studio: Record

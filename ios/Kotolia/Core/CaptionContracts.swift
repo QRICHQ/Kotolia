@@ -2,6 +2,37 @@ import Foundation
 
 enum SuggestedAction: String { case watch, translate, none, unknown }
 
+struct SubtitleTrack {
+  let index: Int?
+  let language: String
+  let url: String
+  let picture: Bool
+  let forced: Bool
+
+  init(_ row: Record) {
+    index = row["index"] == nil ? nil : row.n("index")
+    language = row.s("language")
+    url = row.s("url")
+    picture = row.n("picture") == 1
+    forced = row.n("forced") == 1
+  }
+
+  var key: String { index.map(String.init) ?? language }
+}
+
+struct SubtitleRun {
+  let id: String
+  let name: String
+  let trackKey: String
+  var fromTrack: Bool { name == "Video subtitles" }
+
+  init(_ row: Record) {
+    id = row.identifier
+    name = row.s("name")
+    trackKey = row.s("track")
+  }
+}
+
 struct SubtitleVersion {
   private let view: Record
   let run: String

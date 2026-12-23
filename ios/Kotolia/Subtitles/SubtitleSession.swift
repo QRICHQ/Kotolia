@@ -25,7 +25,7 @@ final class SubtitleReads {
 struct SubtitleSession {
   let reads = SubtitleReads()
   fileprivate(set) var snapshot = SubtitleSnapshot()
-  fileprivate(set) var sourceTracks = [Record]()
+  fileprivate(set) var sourceTracks = [SubtitleTrack]()
   private(set) var pictureTrack = ""
   private(set) var pictureCues = [Record]()
   fileprivate(set) var choosingTrack = false
@@ -47,7 +47,7 @@ struct SubtitleSession {
 }
 
 extension LibraryStore {
-  func chooseTrack(_ track: Record) {
+  func chooseTrack(_ track: SubtitleTrack) {
     guard let item = selectedMedia, !hasActiveTask else { return }
     let revision = subtitles.reads.invalidate()
     let generation = subtitleVersion.selectionGeneration
@@ -56,7 +56,7 @@ extension LibraryStore {
       defer { if revision == subtitleRevision { subtitles.choosingTrack = false } }
       let result: Record?
       do {
-        result = try await SourceTracks.load(item.row, track: track, generation: generation) {
+        result = try await SourceTracks.load(item, track: track, generation: generation) {
           revision == self.subtitleRevision
         }
       } catch let error as CoreFailure where error.code == "invalid_version" {
@@ -67,7 +67,7 @@ extension LibraryStore {
       } catch { result = nil }
       guard revision == subtitleRevision else { return }
       if let rows = result?.list("pictures"), !rows.isEmpty {
-        subtitles.showPictures(SubtitleSource.key(track), rows)
+        subtitles.showPictures(track.key, rows)
       } else if result?.n("saved") == 1 {
         subtitles.clearPictures()
         loadSubtitleSnapshot(trackChanged: true)
@@ -102,14 +102,14 @@ extension LibraryStore {
     launch {
       guard revision == self.subtitleRevision else { return }
       if command.intent == .load, !self.subtitleSnapshot.isLoaded, let item = self.selectedMedia,
-         let tracks = try? await SourceTracks.discover(item.row, target: self.translationTarget,
+         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
            transfer: self.streamCache ?? self.saving) {
         guard revision == self.subtitleRevision else { return }
         self.subtitles.sourceTracks = tracks
         if !item.hasSubtitleVersions {
-          for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
+          for track in tracks.prefix(8) where !track.picture && !track.forced {
             guard revision == self.subtitleRevision else { return }
-            if let result = try? await SourceTracks.load(item.row, track: track, current: { revision == self.subtitleRevision }),
+            if let result = try? await SourceTracks.load(item, track: track, current: { revision == self.subtitleRevision }),
                result.n("saved") == 1 { break }
           }
         }

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleTrack
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
@@ -38,7 +39,7 @@ internal class SubtitleSession {
     val revision get() = reads.revision
     var snapshot by mutableStateOf(SubtitleSnapshot())
         private set
-    var sourceTracks by mutableStateOf(emptyList<RowData>())
+    var sourceTracks by mutableStateOf(emptyList<SubtitleTrack>())
         private set
     var pictureTrack = ""
         private set
@@ -62,10 +63,10 @@ internal class SubtitleSession {
 
     fun clearPictures() = showPictures("", emptyList())
 
-    suspend fun trySuggestedTracks(expected: Long, tracks: List<RowData>, load: suspend (RowData) -> Boolean) {
+    suspend fun trySuggestedTracks(expected: Long, tracks: List<SubtitleTrack>, load: suspend (SubtitleTrack) -> Boolean) {
         for (track in tracks.take(8)) {
             if (expected != revision) return
-            if (track.optInt("forced") == 1 || track.optInt("picture") == 1) continue
+            if (track.forced || track.picture) continue
             try {
                 if (load(track)) return
             } catch (e: CancellationException) { throw e }
@@ -73,7 +74,7 @@ internal class SubtitleSession {
         }
     }
 
-    fun chooseTrack(store: LibraryStore, track: RowData): Unit = with(store) {
+    fun chooseTrack(store: LibraryStore, track: SubtitleTrack): Unit = with(store) {
         val item = selectedMedia ?: return
         if (!canEditStudio) return
         val edit = reads.invalidate()
@@ -82,10 +83,10 @@ internal class SubtitleSession {
         launch {
             var refresh = false
             try {
-                val ok = withTimeout(30000) { useTrack(item.row, track, edit, generation) }
+                val ok = withTimeout(30000) { useTrack(item, track, edit, generation) }
                 if (edit != studioRevision) return@launch
                 if (!ok) note = message(R.string.track_unavailable)
-                else if (track.optInt("picture") == 0) {
+                else if (!track.picture) {
                     clearPictures()
                     refresh = true
                 }
@@ -121,11 +122,11 @@ internal class SubtitleSession {
                     val item = selectedMedia ?: return@launch
                     try {
                         withTimeoutOrNull(18000) {
-                            val tracks = discoverTracks(item.row)
+                            val tracks = discoverTracks(item)
                             if (revision != studioRevision) return@withTimeoutOrNull
                             this@SubtitleSession.sourceTracks = tracks
                             if (!item.hasSubtitleVersions) {
-                                trySuggestedTracks(revision, tracks) { useTrack(item.row, it, revision) }
+                                trySuggestedTracks(revision, tracks) { useTrack(item, it, revision) }
                             }
                         }
                     } catch (e: CancellationException) { throw e }

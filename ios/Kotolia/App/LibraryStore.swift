@@ -14,7 +14,7 @@ final class LibraryStore: ObservableObject {
   @Published private(set) var selectedMedia: MediaRecord?
   @Published var subtitles = SubtitleSession()
   var subtitleRevision: Int { subtitles.reads.revision }
-  var sourceTracks: [Record] { subtitles.sourceTracks }
+  var sourceTracks: [SubtitleTrack] { subtitles.sourceTracks }
   var pictureTrack: String { subtitles.pictureTrack }
   var pictureCues: [Record] { subtitles.pictureCues }
   var subtitleSnapshot: SubtitleSnapshot { subtitles.snapshot }

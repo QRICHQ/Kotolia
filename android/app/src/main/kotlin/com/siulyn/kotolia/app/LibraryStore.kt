@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.core.SubtitleTrack
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
@@ -269,7 +270,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         launch { reload() }
     }
 
-    fun chooseTrack(track: RowData) = subtitles.chooseTrack(this, track)
+    fun chooseTrack(track: SubtitleTrack) = subtitles.chooseTrack(this, track)
 
     fun loadSubtitleSnapshot() = applySubtitle(SubtitleCommand.Load)
 

@@ -25,13 +25,13 @@ private struct CaptionReader {
 
 enum SourceTracks {
   @MainActor
-  static func discover(_ item: Record, target: String, transfer: PlaybackDownload? = nil) async throws -> [Record] {
-    if item.s("kind") != "online_stream" {
-      return try await Core.call("embeddedTracks", ["id":item.identifier,"target":target],
-                                 original: item["original"] as? OriginalVideo).list("tracks")
+  static func discover(_ item: MediaRecord, target: String, transfer: PlaybackDownload? = nil) async throws -> [SubtitleTrack] {
+    if !item.stream {
+      return try await Core.call("embeddedTracks", ["id":item.id,"target":target],
+                                 original: item.original).list("tracks").map(SubtitleTrack.init)
     }
-    let base = try webURL(item.s("url"))
-    var tracks = item.list("webTracks").filter { $0.n("associated") == 1 }
+    let base = try webURL(item.url)
+    var tracks = item.row.list("webTracks").filter { $0.n("associated") == 1 }
     var reader = CaptionReader()
     var master: String?
     if base.pathExtension.lowercased() == "m3u8" {
@@ -51,7 +51,7 @@ enum SourceTracks {
         tracks.append(t)
       }
     }
-    return try await Core.call("captionPlan", ["tracks":tracks, "target":target]).list("tracks")
+    return try await Core.call("captionPlan", ["tracks":tracks, "target":target]).list("tracks").map(SubtitleTrack.init)
   }
 
   /// A manual selection on a new video can have generation zero.
@@ -66,20 +66,20 @@ enum SourceTracks {
   }
 
   @MainActor
-  static func load(_ item: Record, track: Record, generation: Int? = nil,
+  static func load(_ item: MediaRecord, track: SubtitleTrack, generation: Int? = nil,
                    current: () -> Bool) async throws -> Record {
     try checkSelection(current)
     var request = trackSelection(generation)
-    request["id"] = item.identifier
-    if let index = track["index"] {
+    request["id"] = item.id
+    if let index = track.index {
       request["index"] = index
-      return try await Core.call("embeddedTracks", request, original: item["original"] as? OriginalVideo)
+      return try await Core.call("embeddedTracks", request, original: item.original)
     }
-    let url = try webURL(track.s("url"))
+    let url = try webURL(track.url)
     var reader = CaptionReader()
     request["segments"] = try await textSegments(url, current: current) { try await reader.read($0) }
     try checkSelection(current)
-    request["language"] = track.s("language")
+    request["language"] = track.language
     return try await Core.call("reuseText", request)
   }
 
