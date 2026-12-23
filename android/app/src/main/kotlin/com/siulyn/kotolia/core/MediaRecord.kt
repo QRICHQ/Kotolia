@@ -14,6 +14,7 @@ internal class MediaRecord(val row: RowData) {
     val downloaded get() = row.s("kind") == "downloaded"
     val id get() = row.s("id")
     val url get() = row.s("url")
+    val trackCount get() = row.optInt("tracks")
     val cacheToken get() = row.s("waitingForCache")
     val preview get() = row.s("preview")
     val stream get() = row.s("kind") == "online_stream"

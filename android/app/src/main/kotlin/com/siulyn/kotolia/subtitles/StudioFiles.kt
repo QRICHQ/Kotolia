@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
@@ -35,7 +36,7 @@ internal fun rememberStudioFiles(store: LibraryStore, media: RowData, mode: Stri
                     result.toString()
                 } ?: throw UserFailure(store.message(R.string.unable_to_read_subtitles))
             }
-            if (store.id == id) store.studioAction("import", "content" to text)
+            if (store.id == id) store.applySubtitle(SubtitleCommand.Import(text))
         }
     }
     // Freeze the displayed version and track before leaving for the system picker.

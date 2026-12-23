@@ -15,6 +15,7 @@ struct SubtitleVersion {
     resumable = view.n("watch") == 1
   }
 
+  var selectionGeneration: Int { view.n("selectionGeneration") }
   var watchLanguage: String { view.s("watchLanguage") }
   var playbackAction: String { view.s("playbackAction") }
   var translationPaused: Bool { view.n("translationPaused") != 0 }

@@ -16,6 +16,7 @@ struct MediaRecord {
   var downloaded: Bool { row.s("kind") == "downloaded" }
   var id: String { row.identifier }
   var url: String { row.s("url") }
+  var trackCount: Int { row.n("tracks") }
   var cacheToken: String { row.s("waitingForCache") }
   func usesPreview(_ endpoint: String) -> Bool { !endpoint.isEmpty && preview == endpoint }
   var preview: String { row.s("preview") }

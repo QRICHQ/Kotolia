@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.CoreClient
+import com.siulyn.kotolia.core.MediaRecord
+import com.siulyn.kotolia.core.SubtitleCommand
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
@@ -77,7 +79,7 @@ internal class SubtitleSession {
         val item = selected ?: return
         if (!canEditStudio) return
         val edit = reads.invalidate()
-        val generation = studio.optLong("selectionGeneration")
+        val generation = subtitleVersion.selectionGeneration
         updating = true
         launch {
             var refresh = false
@@ -92,27 +94,27 @@ internal class SubtitleSession {
             } catch (e: Exception) {
                 if (edit != studioRevision) return@launch
                 if (e is CoreFailure && e.code == "invalid_version") {
-                    studioAction("studio")
+                    loadSubtitleSnapshot()
                     throw e
                 }
                 note = message(R.string.track_unavailable)
             } finally { if (edit == studioRevision) updating = false }
             if (refresh) {
                 playbackCaptions.sourceReady(true)
-                studioAction("studio")
+                loadSubtitleSnapshot()
             }
         }
     }
 
-    fun update(store: LibraryStore, core: CoreClient, op: String, vararg args: Pair<String, Any>): Unit = with(store) {
-        val initial = op == "studio" && args.isEmpty()
+    fun update(store: LibraryStore, core: CoreClient, command: SubtitleCommand): Unit = with(store) {
+        val initial = command == SubtitleCommand.Load
         if (!initial && !canEditStudio) {
             note = message(R.string.wait_for_the_current_task_to_finish)
             return
         }
         val mediaId = id
         val revision = reads.invalidate()
-        val selection = if (op == "studio") emptyArray() else studio.editSelection()
+        val selection = if (initial || command is SubtitleCommand.Select) emptyArray() else studio.editSelection()
         updating = true
         launch {
             try {
@@ -124,7 +126,7 @@ internal class SubtitleSession {
                             val tracks = discoverTracks(item)
                             if (revision != studioRevision) return@withTimeoutOrNull
                             this@SubtitleSession.sourceTracks = tracks
-                            if (item.optInt("tracks") == 0) {
+                            if (MediaRecord(item).trackCount == 0) {
                                 trySuggestedTracks(revision, tracks) { useTrack(item, it, revision) }
                             }
                         }
@@ -132,20 +134,21 @@ internal class SubtitleSession {
                     catch (_: Exception) { /* Keep manual transcription available. */ }
                     if (revision != studioRevision) return@launch
                 }
-                val updated = snapshot.read(core, op, "id" to mediaId, "target" to target, *selection, *args)
+                val updated = snapshot.read(core, command.op, "id" to mediaId, "target" to target, *selection, *command.args)
                 if (id != mediaId || revision != studioRevision) return@launch
-                if (op in setOf("clearTranslation", "clearCueTranslation", "deleteTranslation", "deleteRun"))
+                if (command == SubtitleCommand.ClearTranslation || command is SubtitleCommand.ClearCue ||
+                    command == SubtitleCommand.DeleteTranslation || command == SubtitleCommand.DeleteRun)
                     cloud.pause(studio.s("run"), null)
                 snapshot = updated
                 if (!initial) clearPictures()
                 if (!initial) playbackCaptions.stop()
-                if (op == "import") {
+                if (command is SubtitleCommand.Import) {
                     playbackCaptions.sourceReady(autoTranslateCurrent)
                 }
             } finally {
                 if (revision == studioRevision) updating = false
             }
-            if (op == "import") followPlayback(mediaId, false)
+            if (command is SubtitleCommand.Import) followPlayback(mediaId, false)
         }
     }
 

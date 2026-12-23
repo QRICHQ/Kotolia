@@ -56,7 +56,7 @@ internal class PlaybackCaptions {
 
     // Playback can start before the player, models and selected timeline are all ready.
     fun follow(store: LibraryStore, mediaId: String, playing: Boolean): Unit = with(store) {
-        if (selected?.s("waitingForCache")?.isNotEmpty() == true || mediaId != id || (playbackDuration <= 0 && !webLive)) return
+        if (selectedMedia?.cacheToken?.isNotEmpty() == true || mediaId != id || (playbackDuration <= 0 && !webLive)) return
         if (!consume(playing, canEditStudio && models.isNotEmpty())) return
         val action = playbackTask() ?: return
         if (afterSource && action != PlaybackAction.Translate) return

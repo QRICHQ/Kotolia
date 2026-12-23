@@ -65,7 +65,7 @@ extension LibraryStore {
 
   func choose(_ source: SubtitleSource) {
     guard !source.selected else { return }
-    if let run = source.run { update("studio", ["run": run]) }
+    if let run = source.run { selectSubtitleVersion(run: run) }
     else if let track = source.track { chooseTrack(track) }
   }
 }

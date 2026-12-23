@@ -231,7 +231,7 @@ final class LibraryStore: ObservableObject {
     previousWebRun = nil
     selected = item
     subtitles.reset()
-    update("studio")
+    loadSubtitleSnapshot()
   }
   func close() {
     pendingPlayback = nil

@@ -7,6 +7,7 @@ internal class SubtitleVersion(private val view: RowData) {
     val translation = view.s("translation")
     val edition = view.s("edition")
     val resumable = view.optBoolean("watch")
+    val selectionGeneration = view.optLong("selectionGeneration")
     val watchLanguage = view.s("watchLanguage")
     val playbackAction = view.s("playbackAction")
     val translationPaused = view.optBoolean("translationPaused")

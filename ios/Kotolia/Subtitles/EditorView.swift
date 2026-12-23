@@ -47,7 +47,7 @@ struct EditorView: View {
       }
       rows.append(item.editedRow(text: text, translation: translation, speaker: speaker, start: a, end: b))
     }
-    store.update("save", ["rows": rows, "offset": store.studio.n("offset")])
+    store.applySubtitle(.save(rows: rows, offset: store.studio.n("offset")))
     dismiss()
   }
   var body: some View {

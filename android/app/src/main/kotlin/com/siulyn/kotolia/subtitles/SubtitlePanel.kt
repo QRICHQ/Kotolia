@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -206,9 +207,9 @@ internal fun SubtitlePanel(
         R.string.clear_line -> if (row != null) Confirm(
             stringResource(R.string.clear_line_title), stringResource(R.string.clear_line_hint),
             stringResource(R.string.clear), close,
-        ) { store.studioAction("clearCueTranslation", "cue" to row.getLong("id")) }
+        ) { store.applySubtitle(SubtitleCommand.ClearCue(row.getLong("id"))) }
         R.string.undo_translation -> LaunchedEffect(row) {
-            if (row != null) store.studioAction("undoCueTranslation", "cue" to row.getLong("id"))
+            if (row != null) store.applySubtitle(SubtitleCommand.UndoCue(row.getLong("id")))
             close()
         }
     }

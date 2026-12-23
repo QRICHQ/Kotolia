@@ -13,6 +13,7 @@ import com.siulyn.kotolia.core.failureMessage
 import com.siulyn.kotolia.cloud.CloudService
 import com.siulyn.kotolia.cloud.cloudTransport
 import com.siulyn.kotolia.core.CoreClient
+import com.siulyn.kotolia.core.SubtitleCommand
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.TranslationBackend
 import com.siulyn.kotolia.core.list
@@ -256,7 +257,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         previousWebRun = null
         selected = item
         subtitles.reset()
-        studioAction("studio")
+        loadSubtitleSnapshot()
     }
 
     fun close() {
@@ -276,7 +277,12 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun chooseTrack(track: RowData) = subtitles.chooseTrack(this, track)
 
-    fun studioAction(op: String, vararg args: Pair<String, Any>) = subtitles.update(this, core, op, *args)
+    fun loadSubtitleSnapshot() = applySubtitle(SubtitleCommand.Load)
+
+    fun selectSubtitleVersion(run: String, translation: String? = null) =
+        applySubtitle(SubtitleCommand.Select(run, translation))
+
+    fun applySubtitle(command: SubtitleCommand) = subtitles.update(this, core, command)
 
     suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? {
         if (!tasks.ownsSelection(mediaId, studioRevision)) return null

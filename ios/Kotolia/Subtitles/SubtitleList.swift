@@ -146,7 +146,7 @@ struct SubtitleList: View {
       get: { clearCue != nil }, set: { if !$0 { clearCue = nil } }
     ), presenting: clearCue) { item in
       Button("Clear", role: .destructive) {
-        store.update("clearCueTranslation", ["cue": item.row.cueID])
+        store.applySubtitle(.clearCue(item.row.cueID))
       }.disabled(store.hasActiveTask)
       Button("Cancel", role: .cancel) {}
     } message: { item in Text(item.row.s("translation")) }
@@ -247,7 +247,7 @@ struct SubtitleList: View {
           .accessibilityIdentifier("subtitles.retranslateLine")
         if row.n("canUndo") == 1 {
           Button {
-            store.update("undoCueTranslation", ["cue": row.cueID])
+            store.applySubtitle(.undoCue(row.cueID))
           } label: { Label("Undo translation change", systemImage: "arrow.uturn.backward") }
             .accessibilityIdentifier("subtitles.undoCue")
         }

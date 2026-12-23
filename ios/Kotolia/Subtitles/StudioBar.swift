@@ -268,7 +268,7 @@ struct StudioBar: View {
       .alert("Clear current translation?", isPresented: Binding(
         get: { clearSelection != nil }, set: { if !$0 { clearSelection = nil } }
       ), presenting: clearSelection) { _ in
-        Button("Clear", role: .destructive) { store.update("clearTranslation") }
+        Button("Clear", role: .destructive) { store.applySubtitle(.clearTranslation) }
           .disabled(store.hasActiveTask)
         Button("Cancel", role: .cancel) {}
       } message: { selection in
@@ -293,17 +293,17 @@ struct StudioBar: View {
       }
       .alert("Delete current translation?", isPresented: $removeTranslation) {
         Button("Delete", role: .destructive) {
-          store.update("deleteTranslation", ["translation": studio.s("translation")])
+          store.applySubtitle(.deleteTranslation(studio.s("translation")))
         }
         Button("Cancel", role: .cancel) {}
       }
       .alert("Delete this version and its translations?", isPresented: $removing) {
-        Button("Delete", role: .destructive) { store.update("deleteRun", ["run": studio.s("run")]) }
+        Button("Delete", role: .destructive) { store.applySubtitle(.deleteRun(studio.s("run"))) }
         Button("Cancel", role: .cancel) {}
       }
       .actionDialog(isPresented: $adjusting, title: AppLanguage.text("Subtitle timing"),
                     confirm: AppLanguage.text("Apply"), action: {
-        store.update("offset", ["run": studio.s("run"), "offset": offset])
+        store.applySubtitle(.offset(run: studio.s("run"), milliseconds: offset))
       }) {
         Stepper(
           String(format: AppLanguage.text("%+.1f s"), Double(offset) / 1000), value: $offset,
@@ -331,7 +331,7 @@ extension View {
             }
             return try String(contentsOf: url, encoding: .utf8)
           }.value
-          if store.id == mediaID { store.update("import", ["content": content]) }
+          if store.id == mediaID { store.applySubtitle(.importText(content)) }
         }
       }
   }

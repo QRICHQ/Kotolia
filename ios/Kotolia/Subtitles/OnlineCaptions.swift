@@ -36,7 +36,7 @@ extension LibraryStore {
     let backend = TranslationBackend.current
     perform(.watch, AppLanguage.text("Preparing subtitles…"), translating: useLocalMT) { [self] in
       guard key == id else { return }
-      while !local && selected?.s("waitingForCache").isEmpty == false {
+      while !local && selectedMedia?.cacheToken.isEmpty == false {
         try await Task.sleep(for: .milliseconds(60))
       }
       let source = try CaptionSource(access: self, media: media, local: local, position: start.position, capture: capture)

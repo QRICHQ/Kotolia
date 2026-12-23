@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -64,11 +65,8 @@ internal fun EditCue(
                     }
                 if (index < rows.size && rows.size > 1)
                     TextButton({
-                        store.studioAction(
-                            "save",
-                            "offset" to store.studio.optInt("offset"),
-                            "rows" to JSONArray(rows.filterIndexed { i, _ -> i != index }.map { it.savedCue() }),
-                        )
+                        val remaining = JSONArray(rows.filterIndexed { i, _ -> i != index }.map { it.savedCue() })
+                        store.applySubtitle(SubtitleCommand.Save(remaining, store.studio.optInt("offset")))
                         dismiss()
                     }) {
                         Text(stringResource(R.string.remove_line), color = MaterialTheme.colorScheme.error)
@@ -100,11 +98,7 @@ internal fun EditCue(
                             }
                         )
                     updated.put(index, row.editedCue(text, translation, speaker, lo, hi))
-                    store.studioAction(
-                        "save",
-                        "offset" to store.studio.optInt("offset"),
-                        "rows" to updated,
-                    )
+                    store.applySubtitle(SubtitleCommand.Save(updated, store.studio.optInt("offset")))
                     dismiss()
                 },
                 enabled = store.canEditStudio && text.isNotBlank() && lo >= 0 && hi > lo,

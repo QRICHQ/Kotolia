@@ -60,7 +60,7 @@ struct SubtitleVersions: View {
           ForEach(versions.indices, id: \.self) { i in
             let label = name(versions[i], number: versions.count - i)
             Button {
-              store.update("studio", ["run": studio.s("run"), "translation": versions[i].identifier])
+              store.selectSubtitleVersion(run: studio.s("run"), translation: versions[i].identifier)
             } label: {
               if versions[i].identifier == studio.s("translation") { Label(label, systemImage: "checkmark") } else { Text(label) }
             }

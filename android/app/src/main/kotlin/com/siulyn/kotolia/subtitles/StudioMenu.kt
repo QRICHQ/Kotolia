@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -112,7 +113,7 @@ internal fun StudioMenu(
                 stringResource(R.string.clear_translation_detail, versionName(store, version, versions.size - index),
                     translated.size, translated.count { it.optInt("edited", 1) == 1 }),
                 stringResource(R.string.clear), close,
-            ) { store.studioAction("clearTranslation") }
+            ) { store.applySubtitle(SubtitleCommand.ClearTranslation) }
         }
         else -> SoftAlert(
             onDismissRequest = close,
@@ -135,7 +136,7 @@ internal fun StudioMenu(
                                 }
                             }
                             TextButton({ offset = 0 }) { Text(stringResource(R.string.reset)) }
-                            Button({ store.studioAction("offset", "offset" to offset); close() }) {
+                            Button({ store.applySubtitle(SubtitleCommand.Offset(offset)); close() }) {
                                 Text(stringResource(R.string.apply))
                             }
                         }

@@ -16,6 +16,17 @@ final class CaptionContractsTests: XCTestCase {
     XCTAssertEqual(SubtitleVersion(view).selectedStyle, "")
   }
 
+  func testLoadingNeverSelectsAndSelectionPreservesAnOmittedTranslation() {
+    XCTAssertTrue(SubtitleCommand.load.request.args.isEmpty)
+    let source = SubtitleCommand.select(run: "run").request
+    XCTAssertEqual(source.op, "studio")
+    XCTAssertEqual(source.args.s("run"), "run")
+    XCTAssertNil(source.args["translation"])
+    XCTAssertEqual(SubtitleCommand.select(run: "run", translation: "").request.args["translation"] as? String, "")
+    XCTAssertEqual(SubtitleVersion([:]).selectionGeneration, 0)
+    XCTAssertEqual(SubtitleVersion(["selectionGeneration": 4294967297]).selectionGeneration, 4294967297)
+  }
+
   func testBoundaryValidationAndSparseReplies() throws {
     XCTAssertNil(CaptionWindow(["end": 10]))
     XCTAssertNil(CaptionWindow(["anchor": 10, "end": 10]))

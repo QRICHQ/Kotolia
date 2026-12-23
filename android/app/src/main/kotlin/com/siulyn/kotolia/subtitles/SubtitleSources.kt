@@ -70,6 +70,6 @@ internal fun subtitleSources(store: LibraryStore): List<SubtitleSource> {
 
 internal fun LibraryStore.choose(source: SubtitleSource) {
     if (source.selected) return
-    if (source.run != null) studioAction("studio", "run" to source.run)
+    if (source.run != null) selectSubtitleVersion(source.run)
     else if (source.track != null) chooseTrack(source.track)
 }

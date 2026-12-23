@@ -50,7 +50,7 @@ extension LibraryStore {
   func chooseTrack(_ track: Record) {
     guard let item = selected, !hasActiveTask else { return }
     let revision = subtitles.reads.invalidate()
-    let generation = studio.n("selectionGeneration")
+    let generation = subtitleVersion.selectionGeneration
     subtitles.choosingTrack = true
     Task {
       defer { if revision == subtitleRevision { subtitles.choosingTrack = false } }
@@ -62,7 +62,7 @@ extension LibraryStore {
       } catch let error as CoreFailure where error.code == "invalid_version" {
         guard revision == subtitleRevision else { return }
         note = failureMessage(error)
-        update("studio")
+        loadSubtitleSnapshot()
         return
       } catch { result = nil }
       guard revision == subtitleRevision else { return }
@@ -70,14 +70,23 @@ extension LibraryStore {
         subtitles.showPictures(SubtitleSource.key(track), rows)
       } else if result?.n("saved") == 1 {
         subtitles.clearPictures()
-        update("studio", trackChanged: true)
+        loadSubtitleSnapshot(trackChanged: true)
       } else { note = AppLanguage.text("This subtitle track is unavailable.") }
     }
   }
-  func update(_ op: String, _ args: Record = [:], trackChanged: Bool = false) {
-    if op != "studio" || !args.isEmpty {
+  func loadSubtitleSnapshot(trackChanged: Bool = false) {
+    applySubtitle(.load, trackChanged: trackChanged)
+  }
+
+  func selectSubtitleVersion(run: String, translation: String? = nil) {
+    applySubtitle(.select(run: run, translation: translation))
+  }
+
+  func applySubtitle(_ command: SubtitleCommand, trackChanged: Bool = false) {
+    let (op, args) = command.request
+    if command.intent != .load {
       forgetPlaybackPreparation()
-      if cloudSession != nil || (op == "studio" && following) { cancel() }
+      if cloudSession != nil || (command.intent == .select && following) { cancel() }
     }
     let key = id
     let revision = subtitles.reads.invalidate()
@@ -85,19 +94,19 @@ extension LibraryStore {
     var request = args
     request["id"] = key
     request["target"] = translationTarget
-    if op != "studio" && op != "import" {
-      let selection = SubtitleVersion(studio)
+    if command.intent == .edit {
+      let selection = subtitleVersion
       request["run"] = request["run"] ?? selection.run
       request["translation"] = request["translation"] ?? selection.translation
     }
     launch {
       guard revision == self.subtitleRevision else { return }
-      if op == "studio", args.isEmpty, self.studio["rows"] == nil, let item = self.selected,
+      if command.intent == .load, self.studio["rows"] == nil, let item = self.selected,
          let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
            transfer: self.streamCache ?? self.saving) {
         guard revision == self.subtitleRevision else { return }
         self.subtitles.sourceTracks = tracks
-        if item.n("tracks") == 0 {
+        if MediaRecord(row: item).trackCount == 0 {
           for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
             guard revision == self.subtitleRevision else { return }
             if let result = try? await SourceTracks.load(item, track: track, current: { revision == self.subtitleRevision }),
@@ -108,12 +117,14 @@ extension LibraryStore {
       guard revision == self.subtitleRevision else { return }
       let view = try await SubtitleSnapshot.perform(op, request)
       if self.id == key && revision == self.subtitleRevision {
-        if !args.isEmpty || op != "studio" { self.subtitles.clearPictures() }
+        if command.intent != .load { self.subtitles.clearPictures() }
         self.subtitles.snapshot = view
-        if ["clearTranslation", "deleteRun", "deleteTranslation"].contains(op) {
+        switch command {
+        case .clearTranslation, .deleteRun, .deleteTranslation:
           self.cloudFailures.mark(0, run: request.s("run"), target: self.translationTarget)
+        default: break
         }
-        if op == "import" || trackChanged {
+        if command.intent == .importText || trackChanged {
           self.playbackCaptions.sourceReady(translate: self.autoTranslate)
           self.followPlayback(key, playing: false)
         }

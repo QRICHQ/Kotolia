@@ -15,6 +15,15 @@ class CaptionContractsTest {
         assertNull(SubtitleVersion(view.put("translation", "a")).selectedStyle)
     }
 
+    @Test fun loadingNeverSelectsAndSelectionPreservesAnOmittedTranslation() {
+        assertTrue(SubtitleCommand.Load.args.isEmpty())
+        assertEquals("studio", SubtitleCommand.Select("run").op)
+        assertEquals(mapOf("run" to "run"), SubtitleCommand.Select("run").args.toMap())
+        assertEquals("", SubtitleCommand.Select("run", "").args.toMap()["translation"])
+        assertEquals(0L, SubtitleVersion(obj()).selectionGeneration)
+        assertEquals(4294967297L, SubtitleVersion(obj("selectionGeneration" to 4294967297L)).selectionGeneration)
+    }
+
     @Test fun boundaryValidationAndSparseReplies() {
         assertNull(CaptionWindow.decode(obj("end" to 10)))
         assertNull(CaptionWindow.decode(obj("anchor" to 10, "end" to 10)))

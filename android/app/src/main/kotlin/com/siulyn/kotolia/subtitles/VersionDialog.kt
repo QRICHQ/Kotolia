@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -55,7 +56,7 @@ internal fun VersionDialog(store: LibraryStore, close: () -> Unit) {
         Confirm(
             stringResource(if (translated) R.string.confirm_delete_translation else R.string.confirm_delete_version),
             stringResource(R.string.other_versions_will_be_kept), stringResource(R.string.delete), close,
-        ) { store.studioAction(if (translated) "deleteTranslation" else "deleteRun") }
+        ) { store.applySubtitle(if (translated) SubtitleCommand.DeleteTranslation else SubtitleCommand.DeleteRun) }
         return
     }
     SoftAlert(
@@ -70,7 +71,7 @@ internal fun VersionDialog(store: LibraryStore, close: () -> Unit) {
                 if (versions.isNotEmpty()) VersionHeading(R.string.translation)
                 versions.forEachIndexed { index, version ->
                     VersionRow(versionName(store, version, versions.size - index), version.s("id") == view.s("translation")) {
-                        store.studioAction("studio", "run" to view.s("run"), "translation" to version.s("id"))
+                        store.selectSubtitleVersion(view.s("run"), version.s("id"))
                         close()
                     }
                 }
