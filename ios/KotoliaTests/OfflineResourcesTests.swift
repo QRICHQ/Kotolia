@@ -152,10 +152,10 @@ final class OfflineResourcesTests: XCTestCase {
     let pending = PlaybackPreparation(media: "one", run: "run", translation: "v",
                                       plan: "prepare:voice", automatic: true) { _ in }
     let studio: Record = ["run": "run", "translation": "v"]
-    XCTAssertTrue(pending.matches(media: "one", studio: studio))
-    XCTAssertFalse(pending.matches(media: "two", studio: studio))
-    XCTAssertFalse(pending.matches(media: "one", studio: ["run": "run", "translation": "other"]))
-    XCTAssertFalse(pending.matches(media: "one", studio: ["run": "other", "translation": "v"]))
+    XCTAssertTrue(pending.matches(media: "one", version: SubtitleVersion(studio)))
+    XCTAssertFalse(pending.matches(media: "two", version: SubtitleVersion(studio)))
+    XCTAssertFalse(pending.matches(media: "one", version: SubtitleVersion(["run": "run", "translation": "other"])))
+    XCTAssertFalse(pending.matches(media: "one", version: SubtitleVersion(["run": "other", "translation": "v"])))
   }
 
   func testReopeningOriginalOnlyModePreservesAutomaticTranslationPreference() throws {

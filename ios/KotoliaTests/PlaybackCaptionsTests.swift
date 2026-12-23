@@ -45,7 +45,7 @@ final class PlaybackCaptionsTests: XCTestCase {
     for sample in cases.list("progress") {
       let heard = try XCTUnwrap(sample["completed"] as? [Int])
       let coverage = plan.coverage(Set(heard))
-      XCTAssertEqual(coverage.heard(in: sample.list("rows")), sample.n("heard"))
+      XCTAssertEqual(coverage.heard(in: sample.list("rows").map(SubtitleCue.init)), sample.n("heard"))
     }
   }
 

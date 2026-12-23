@@ -24,13 +24,29 @@ struct SubtitleRun {
   let id: String
   let name: String
   let trackKey: String
+  let completedWatch: Bool
   var fromTrack: Bool { name == "Video subtitles" }
 
   init(_ row: Record) {
     id = row.identifier
     name = row.s("name")
     trackKey = row.s("track")
+    completedWatch = row.n("watch") == 1 && row.s("status") == "done"
   }
+}
+
+struct TranslationVersion {
+  let row: Record
+  var identifier: String { row.identifier }
+  var name: String { row.s("name") }
+  var target: String { row.s("target_lang") }
+  var style: String { row.s("prompt_style") }
+  var contextLines: Int { row.n("contextLines") }
+  var cloud: Bool { row.n("cloud") == 1 }
+  var cpuFallback: Bool { row.n("cpuFallback") == 1 }
+  var metal: Bool { row.n("metal") == 1 }
+  var customPrompt: Bool { row.n("customPrompt") == 1 }
+  var partial: Bool { row.s("status") == "partial" }
 }
 
 struct SubtitleVersion {
@@ -57,9 +73,8 @@ struct SubtitleVersion {
     view.n("watch") == 0 && !translationPaused && view.n("needsTranslation") == 1
   }
   var recognizedWindows: [Record] { view.list("recognizedWindows") }
-  var selectedStyle: String? {
-    view.list("versions").first { $0.identifier == translation }?.s("prompt_style")
-  }
+  var translations: [TranslationVersion] { view.list("versions").map(TranslationVersion.init) }
+  var selectedStyle: String? { translations.first { $0.identifier == translation }?.style }
 
   func resumeRun(fresh: Bool) -> String { resumable && !fresh ? run : "" }
 }

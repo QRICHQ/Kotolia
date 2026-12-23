@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import com.siulyn.kotolia.core.obj
 import java.io.IOException
 import java.util.concurrent.CancellationException
@@ -77,7 +78,7 @@ class CaptionRecoveryTest {
         assertEquals(setOf(0L), original.recognized(listOf(window, obj("anchor" to 30, "end" to 58))))
         val seen = original.coverage(setOf(0L))
         assertEquals(30L, seen.completedMs)
-        assertEquals(55L, seen.heardMs(listOf(obj("start" to 35, "end" to 55), obj("start" to 12, "end" to 29))))
+        assertEquals(55L, seen.heardMs(listOf(obj("start" to 35, "end" to 55), obj("start" to 12, "end" to 29)).map(::SubtitleCue)))
     }
 
     @Test fun repeatedSeekInvalidatesOnlyTheCurrentReader() {

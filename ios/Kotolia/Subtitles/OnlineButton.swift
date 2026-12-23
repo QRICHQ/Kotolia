@@ -33,7 +33,7 @@ struct PlayerCaptionPrompt: ViewModifier {
   }
 
   private var message: String {
-    var lines = [store.studio.heardNothing
+    var lines = [store.subtitleSnapshot.heardNothing
       ? AppLanguage.text("No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.")
       : AppLanguage.text("This video has no subtitles. Create them from the audio?")]
     if online {

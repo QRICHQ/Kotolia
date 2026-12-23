@@ -240,7 +240,7 @@ struct PlayerSurface: View {
     let cached = store.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
     let local = store.selectedMedia?.stream != true
     let buffered = player.currentItem?.loadedTimeRanges.map { $0.timeRangeValue } ?? []
-    let captions = store.studio.list("captionRanges")
+    let captions = store.subtitleSnapshot.captionRanges
     // The system slider owns the thumb and played fill above this track.
     return Canvas { context, size in
       func span(_ start: Double, _ end: Double, in path: inout Path) {

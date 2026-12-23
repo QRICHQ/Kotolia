@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.cloud
 
+import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.app.LibraryTask
@@ -20,7 +21,7 @@ internal suspend fun LibraryStore.translateRegenerated(media: String, style: Str
     cloud.whileEnabled { config ->
         for (entry in result.list("regenerated")) {
             val view = refreshSubtitles(media, confirmed = true) ?: break
-            if (view.s("run") != result.s("run")) break
+            if (view.version.run != result.s("run")) break
             val intent = TranslationIntent(TranslationMode.Line, entry.getLong("id"))
             if (!CloudTranslation(this, config, media, style, false, intent).process(view)) break
         }
@@ -29,7 +30,7 @@ internal suspend fun LibraryStore.translateRegenerated(media: String, style: Str
 
 internal fun LibraryStore.translateCloud(style: String, automatic: Boolean, intent: TranslationIntent) {
     val media = id
-    val source = studio
+    val source = subtitleSnapshot
     beginCaptions(CaptionOperation.Translate, follow = true)
     perform(LibraryTask.Cloud, message(R.string.translating)) {
         captionTask.infer()
@@ -62,7 +63,7 @@ internal suspend fun LibraryStore.followCloud(
                     if (id != media) break
                     val plannedRevision = revision
                     val view = refreshSubtitles(media, confirmed = true) ?: continue
-                    if (captions.sequential && view.s("run") == originalRun) continue
+                    if (captions.sequential && view.version.run == originalRun) continue
                     if (!translation.process(view) { revision != plannedRevision }) break
                 }
             }
@@ -70,8 +71,8 @@ internal suspend fun LibraryStore.followCloud(
         var previousCount = 0
         val initialCount = timeline.rows.size
         captions.onTimeline = { view ->
-            val count = view.optJSONArray("rows")?.length() ?: 0
-            if (count > previousCount && (view.s("run") != originalRun || (!captions.sequential && count > initialCount))) {
+            val count = view.timeline.rows.size
+            if (count > previousCount && (view.version.run != originalRun || (!captions.sequential && count > initialCount))) {
                 previousCount = count
                 publish()
             }
@@ -112,7 +113,7 @@ private class CloudTranslation(
     }
 
     /** Returns false after a terminal failure. New ASR windows can continue without billing failed text again. */
-    suspend fun process(view: RowData, refreshRequested: () -> Boolean = { false }): Boolean {
+    suspend fun process(view: SubtitleSnapshot, refreshRequested: () -> Boolean = { false }): Boolean {
         var latest = view
         var retries = 0
         while (true) {
@@ -122,33 +123,33 @@ private class CloudTranslation(
                 verify()
                 if (intent.mode != TranslationMode.Continue) return false
                 latest = store.refreshSubtitles(media, confirmed = true) ?: return false
-                if (latest.s("run") != sourceRun || latest.optLong("selectionGeneration") != sourceGeneration ||
-                    latest.optBoolean("translationPaused") || latest.s("translation") != stale.version) return false
+                if (latest.version.run != sourceRun || latest.version.selectionGeneration != sourceGeneration ||
+                    latest.version.translationPaused || latest.version.translation != stale.version) return false
                 if (retries >= 2) {
                     store.note = store.cloudMessage(CloudFailure(CloudIssue.Interrupted))
                     return false
                 }
                 // Clear only our provisional marker after confirming the same selection.
-                store.cloud.pause(latest.s("run"), null)
+                store.cloud.pause(latest.version.run, null)
                 delay(150L * ++retries)
             }
         }
     }
 
-    private suspend fun execute(view: RowData, refreshRequested: () -> Boolean): Boolean {
+    private suspend fun execute(view: SubtitleSnapshot, refreshRequested: () -> Boolean): Boolean {
         verify()
-        val run = view.s("run")
-        if (run.isEmpty() || view.optJSONArray("rows")?.length() == 0) return true
-        if (sourceRun != null && (sourceRun != run || sourceGeneration != view.optLong("selectionGeneration"))) return false
+        val run = view.version.run
+        if (run.isEmpty() || (view.isLoaded && view.timeline.rows.isEmpty())) return true
+        if (sourceRun != null && (sourceRun != run || sourceGeneration != view.version.selectionGeneration)) return false
         val previousFailure = store.cloud.paused(view, language)
-        if (automatic && (view.optBoolean("translationPaused") || previousFailure != null)) return false
+        if (automatic && (view.version.translationPaused || previousFailure != null)) return false
         sourceRun = run
-        sourceGeneration = view.optLong("selectionGeneration")
-        val selected = view.s("translation")
-        val generation = view.optLong("selectionGeneration")
+        sourceGeneration = view.version.selectionGeneration
+        val selected = view.version.translation
+        val generation = view.version.selectionGeneration
         var version = selected
         val replacing = intent.cue?.let { cue ->
-            view.list("rows").any { it.optLong("id") == cue && it.s("translation").isNotBlank() }
+            view.timeline.rows.any { it.id == cue && it.translation.isNotBlank() }
         } ?: false
         var outstanding = 0
         var session: Array<Pair<String, String>>? = null

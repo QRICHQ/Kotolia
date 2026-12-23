@@ -16,9 +16,12 @@ struct SubtitleSnapshot {
   var recognizedMs: Int { studio.n("recognizedMs") }
   var plannedMs: Int { studio.n("plannedMs") }
   var runs: [SubtitleRun] { studio.list("runs").map(SubtitleRun.init) }
-  var translations: [Record] { studio.list("versions") }
+  var captionRanges: [Record] { studio.list("captionRanges") }
+  var heardNothing: Bool {
+    timeline.rows.isEmpty && runs.first { $0.id == version.run }?.completedWatch == true
+  }
   let version: SubtitleVersion
-  let studio: Record
+  private let studio: Record
   let timeline: SubtitleTimeline
   let reference: Reference
 

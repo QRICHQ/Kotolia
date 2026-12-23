@@ -25,7 +25,6 @@ struct StudioBar: View {
   @State private var estimating = false
   @State private var clearSelection: TranslationSelection?
   @State private var share: ShareFile?
-  var studio: Record { store.studio }
   var empty: Bool { store.timeline.rows.isEmpty }
   var online: Bool { media.stream }
   private var missing: [ModelRecord] {
@@ -165,14 +164,14 @@ struct StudioBar: View {
     if empty && store.subtitleSnapshot.isLoaded && !store.subtitleVersion.resumable && !store.captionActive && store.playbackDownload == nil {
       let hint = !store.pictureCues.isEmpty
         ? AppLanguage.text("These subtitles are pictures and appear on the film itself. Create subtitles to read and translate them line by line.")
-        : studio.heardNothing ? AppLanguage.text("No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.")
+        : store.subtitleSnapshot.heardNothing ? AppLanguage.text("No one was heard speaking in this video. If someone does, choose the video language in Settings and try again.")
         : online ? AppLanguage.text("Start transcription or import subtitles")
         : AppLanguage.text("Create or import subtitles, then tap a line to jump to it.")
       ScrollView {
         EmptyScript(hint: hint, enabled: !store.hasActiveTask, load: { importing = true }) {
           if online { OnlineButton(time: time).buttonStyle(RoomButton()) }
           else {
-            Button { start(false) } label: { Label(studio.heardNothing ? "Try again" : "Create subtitles", systemImage: "sparkles") }
+            Button { start(false) } label: { Label(store.subtitleSnapshot.heardNothing ? "Try again" : "Create subtitles", systemImage: "sparkles") }
               .buttonStyle(RoomButton()).disabled(store.hasActiveTask).accessibilityIdentifier("subtitles.generate")
           }
         }
@@ -186,7 +185,7 @@ struct StudioBar: View {
     return [mode, "\(empty)", "\(estimating)", "\(store.hasActiveTask)", "\(store.canAutoTranslate)", "\(store.cloudRetryCount)",
             store.subtitleVersion.run, store.subtitleVersion.translation, "\(store.subtitleVersion.resumable ? 1 : 0)", "\(store.subtitleSnapshot.offsetMs)",
             session.map { "\($0.completed) \(store.downloadPercent)" } ?? "", media.id, "\(store.media.count)"]
-      + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + store.subtitleSnapshot.translations.map(\.identifier)
+      + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + store.subtitleVersion.translations.map(\.identifier)
   }
 
   private var options: some View { Steady(shown) { menu } }

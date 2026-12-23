@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.app
 
+import com.siulyn.kotolia.subtitles.SubtitleSnapshot
 import com.siulyn.kotolia.core.ModelRecord
 import com.siulyn.kotolia.core.LibrarySnapshot
 import com.siulyn.kotolia.core.SubtitleTrack
@@ -72,7 +73,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     var copyOffer by mutableStateOf<Uri?>(null)
     val subtitles = SubtitleSession()
     val subtitleSnapshot get() = subtitles.snapshot
-    val studio get() = subtitleSnapshot.view
     val timeline get() = subtitles.snapshot.timeline
     var note by mutableStateOf("")
     val tasks = TaskCoordinator()
@@ -279,7 +279,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun applySubtitle(command: SubtitleCommand) = subtitles.update(this, core, command)
 
-    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): RowData? {
+    suspend fun refreshSubtitles(mediaId: String, confirmed: Boolean = false): SubtitleSnapshot? {
         if (!tasks.ownsSelection(mediaId, studioRevision)) return null
         return subtitles.refresh(this, core, mediaId, confirmed)
     }

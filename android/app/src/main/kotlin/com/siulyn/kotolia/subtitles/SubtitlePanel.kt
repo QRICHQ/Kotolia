@@ -66,7 +66,7 @@ internal fun SubtitlePanel(
     val files = rememberStudioFiles(store, media, mode)
     // The offer to translate stands where the languages are switched afterwards.
     val offer = rows.isNotEmpty() && !timeline.bilingual && !store.captionActive && !store.subtitleVersion.resumable &&
-        store.subtitleVersion.needsTranslation && store.supportsTranslation && store.cloud.paused(store.studio, store.target) == null
+        store.subtitleVersion.needsTranslation && store.supportsTranslation && store.cloud.paused(store.subtitleSnapshot, store.target) == null
     val filtered = remember(timeline, query, searching) { if (searching) timeline.search(query) else rows }
     val highlighted = cursor.active.map { rows[it] }
     val first = cursor.active.firstOrNull()
@@ -155,12 +155,12 @@ internal fun SubtitlePanel(
                 if (rows.isEmpty()) item {
                     val hint = stringResource(when {
                         store.pictureCues.isNotEmpty() -> R.string.picture_subtitle_hint
-                        store.studio.heardNothing -> R.string.silent_video_hint
+                        store.subtitleSnapshot.heardNothing -> R.string.silent_video_hint
                         online -> R.string.online_subtitle_hint
                         else -> R.string.subtitle_import_hint
                     })
                     if (store.subtitleSnapshot.isLoaded && !store.captionActive && !store.subtitleVersion.resumable)
-                        EmptyScript(hint, store.studio.heardNothing, store.canEditStudio, { showAction(R.string.create_subtitles) }, files.load)
+                        EmptyScript(hint, store.subtitleSnapshot.heardNothing, store.canEditStudio, { showAction(R.string.create_subtitles) }, files.load)
                 } else if (filtered.isEmpty()) item {
                     Text(stringResource(R.string.no_subtitle_matches), Modifier.padding(10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -218,7 +218,7 @@ internal fun SubtitlePanel(
 @Composable
 private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Boolean, show: (Int, SubtitleCue?) -> Unit) {
     val status = captionStatus(store)
-    val failure = store.cloud.paused(store.studio, store.target)
+    val failure = store.cloud.paused(store.subtitleSnapshot, store.target)
     val partial = store.subtitleVersion.resumable
     val unfinished = translate && store.subtitleVersion.needsTranslation && store.supportsTranslation
     // A finished script needs no caption about itself.

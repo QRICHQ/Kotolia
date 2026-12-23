@@ -3,7 +3,6 @@ package com.siulyn.kotolia.models
 import com.siulyn.kotolia.core.ModelRecord
 import androidx.core.content.edit
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 
 internal fun LibraryStore.reconcileModels() {
@@ -77,10 +76,7 @@ internal fun LibraryStore.finishSplitOverlap(installed: List<ModelRecord>) {
  * without the lines already heard. The setting applies to the next video or a new version.
  */
 internal fun LibraryStore.captionSplit(resuming: Boolean = true): Boolean =
-    (if (resuming) studio.resumedSplit else null) ?: splitOverlap
-
-internal val RowData.resumedSplit: Boolean?
-    get() = if (optBoolean("watch")) optBoolean("watchSplit") else null
+    (if (resuming) subtitleVersion.resumedSplit else null) ?: splitOverlap
 
 internal fun LibraryStore.playbackRequirements(split: Boolean = captionSplit()): List<ModelRecord> {
     val mode = overlapMode(split, playbackDuration > 0)

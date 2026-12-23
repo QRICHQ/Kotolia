@@ -426,12 +426,12 @@ final class CloudTranslationTests: XCTestCase {
     XCTAssertEqual(reopened.count(run: "run", target: "en"), 0)
     XCTAssertEqual(reopened.count(run: "other", target: "ja"), 0)
     var studio: Record = ["run": "run", "translation": "a", "required": 23, "translated": 22]
-    XCTAssertEqual(reopened.visibleCount(studio: studio, target: "ja"), 1)
+    XCTAssertEqual(reopened.visibleCount(studio: SubtitleSnapshot(studio), target: "ja"), 1)
     studio["translation"] = "b"
-    XCTAssertEqual(reopened.visibleCount(studio: studio, target: "ja"), 0)
+    XCTAssertEqual(reopened.visibleCount(studio: SubtitleSnapshot(studio), target: "ja"), 0)
     studio["translation"] = "a"
     studio["translated"] = 23
-    XCTAssertEqual(reopened.visibleCount(studio: studio, target: "ja"), 0)
+    XCTAssertEqual(reopened.visibleCount(studio: SubtitleSnapshot(studio), target: "ja"), 0)
     reopened.mark(0, run: "run", target: "ja")
     XCTAssertEqual(CloudFailures(defaults: defaults).count(run: "run", target: "ja"), 0)
   }

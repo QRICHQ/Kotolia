@@ -79,7 +79,7 @@ final class CaptionRecoveryTests: XCTestCase {
     XCTAssertEqual(original.recognized([window, ["anchor": 30, "end": 58]]), [0])
     let seen = original.coverage([0])
     XCTAssertEqual(seen.covered, 30)
-    XCTAssertEqual(seen.heard(in: [["start": 35, "end": 55], ["start": 12, "end": 29]]), 55)
+    XCTAssertEqual(seen.heard(in: [["start": 35, "end": 55], ["start": 12, "end": 29]].map(SubtitleCue.init)), 55)
   }
 
   @MainActor func testRepeatedSeekInvalidatesOnlyTheCurrentReader() throws {

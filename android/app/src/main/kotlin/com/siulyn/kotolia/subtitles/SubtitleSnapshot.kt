@@ -8,7 +8,7 @@ import com.siulyn.kotolia.core.list
 
 /** Publish view and timing index together; parsing and index creation stay on the core client dispatcher. */
 internal class SubtitleSnapshot(
-    val view: RowData = RowData(),
+    private val view: RowData = RowData(),
     private val digest: ByteArray? = null,
     previous: CueTimeline? = null,
 ) {
@@ -20,7 +20,9 @@ internal class SubtitleSnapshot(
     val recognizedMs get() = view.optLong("recognizedMs")
     val plannedMs get() = view.optLong("plannedMs")
     val runs by lazy { view.list("runs").map(::SubtitleRun) }
-    val translations get() = view.list("versions")
+    val heardNothing get() = timeline.rows.isEmpty() && runs.firstOrNull { it.id == version.run }?.completedWatch == true
+    val captionRanges get() = view.list("captionRanges")
+    val webRanges get() = view.optJSONArray("captionRanges")
     val version = SubtitleVersion(view)
     val timeline = CueTimeline(view.list("rows"), previous)
 

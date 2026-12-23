@@ -12,8 +12,8 @@ struct PlaybackPreparation {
   let start: @MainActor (LibraryStore) -> Void
   var verified = false
 
-  func matches(media: String, studio: Record) -> Bool {
-    self.media == media && run == studio.s("run") && translation == studio.s("translation")
+  func matches(media: String, version: SubtitleVersion) -> Bool {
+    self.media == media && run == version.run && translation == version.translation
   }
 }
 
@@ -32,7 +32,7 @@ extension LibraryStore {
   }
 
   var playbackDownload: PackDownload? {
-    guard let pending = modelManager.preparation, pending.matches(media: id, studio: studio),
+    guard let pending = modelManager.preparation, pending.matches(media: id, version: subtitleVersion),
           let download = packDownload, download.id == pending.plan else { return nil }
     return download
   }
@@ -61,7 +61,7 @@ extension LibraryStore {
 
   func resumePlaybackResources() {
     guard !hasActiveTask, let pending = modelManager.preparation,
-          pending.matches(media: id, studio: studio),
+          pending.matches(media: id, version: subtitleVersion),
           let plan = setup(pending.plan) else { return }
     let token = pending.token
     useSetup(plan, automatic: pending.automatic) { [weak self] in
@@ -74,7 +74,7 @@ extension LibraryStore {
   func startPreparedPlayback() {
     guard let pending = modelManager.preparation, pending.verified else { return }
     forgetPlaybackPreparation()
-    guard pending.matches(media: id, studio: studio) else { return }
+    guard pending.matches(media: id, version: subtitleVersion) else { return }
     guard setup(pending.plan)?.resources.missing.isEmpty == true else {
       note = AppLanguage.text("Check installed models and try again.")
       return

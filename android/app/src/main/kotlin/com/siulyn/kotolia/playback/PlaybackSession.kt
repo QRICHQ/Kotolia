@@ -15,7 +15,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultLoadControl
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.diagnostics.Diagnostics
 import com.siulyn.kotolia.library.adjacentEpisode
 import com.siulyn.kotolia.library.openMedia
@@ -65,7 +64,7 @@ internal fun rememberPlaybackSession(store: LibraryStore, media: MediaRecord): P
         PlaybackSession(ExoPlayer.Builder(context).setLoadControl(playbackBuffer()).build(), position, online)
     }
     session.loopback = online && uri.host == "127.0.0.1" && media.preview.isNotEmpty()
-    session.captionRanges = remember(store.studio) { store.studio.list("captionRanges") }
+    session.captionRanges = remember(store.subtitleSnapshot) { store.subtitleSnapshot.captionRanges }
     session.downloaded = store.saving?.takeIf { it.source == media.url }?.downloaded.orEmpty()
     val player = session.player
     DisposableEffect(player, lifecycle) {

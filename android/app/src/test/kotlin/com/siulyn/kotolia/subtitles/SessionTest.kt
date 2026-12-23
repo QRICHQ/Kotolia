@@ -62,15 +62,15 @@ class SessionTest {
 
     @Test fun snapshotsDistinguishLoadingFromEmptyAndPreserveEditedRows() {
         val loading = SubtitleSnapshot(obj("run" to "old"))
-        assertFalse(loading.view.has("rows"))
+        assertFalse(loading.isLoaded)
         val empty = SubtitleSnapshot(obj("rows" to JSONArray()), previous = loading.timeline)
-        assertTrue(empty.view.has("rows"))
+        assertTrue(empty.isLoaded)
         assertNull(empty.timeline.at(100, 0).nearest)
         val row = obj("id" to 7, "start" to 50, "end" to 150, "text" to "Manual", "edited" to 1)
         val edited = SubtitleSnapshot(obj("run" to "new", "rows" to JSONArray().put(row)), previous = empty.timeline)
         assertEquals(listOf(0), edited.timeline.at(100, 0).active)
         assertEquals(1, edited.timeline.search("Manual").single().record.getInt("edited"))
-        assertFalse(loading.view.has("rows"))
+        assertFalse(loading.isLoaded)
     }
 
     @Test fun clearingPicturesAndChangingMediaDropEphemeralCues() {
@@ -85,7 +85,7 @@ class SessionTest {
         session.reset()
         assertTrue(session.revision > revision)
         assertTrue(session.pictureTrack.isEmpty() && session.pictureCues.isEmpty())
-        assertFalse(session.snapshot.view.has("rows"))
+        assertFalse(session.snapshot.isLoaded)
     }
 
     @Test fun confirmedReadWinsAndReselectionInvalidatesBoth() = runBlocking {

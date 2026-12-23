@@ -90,7 +90,7 @@ internal class WebMedia(private val store: LibraryStore) {
         if (action.isEmpty() && store.prefs.getBoolean("inlinePlayer", true)) {
             val source = info.s("source")
             val captions = if (source.isNotEmpty() && store.webCaptionSource == source)
-                store.studio.optJSONArray("captionRanges") else null
+                store.subtitleSnapshot.webRanges else null
             val cached = store.transfers.find { it.source == source }?.downloaded.orEmpty()
             input.put("ui", obj("captionRanges" to (captions ?: org.json.JSONArray()),
                 "downloaded" to org.json.JSONArray(cached), "ticket" to ticket, "controlKey" to controlKey, "hold" to store.holdSpeed,

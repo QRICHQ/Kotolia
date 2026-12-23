@@ -83,7 +83,7 @@ extension LibraryStore {
         try await worker.generate(recognized: recognized)
       }
       try await refreshSubtitles(key, confirmed: true)
-      if captionActive, studio.heardNothing { note = CoreFailure.label("No speech detected") }
+      if captionActive, subtitleSnapshot.heardNothing { note = CoreFailure.label("No speech detected") }
     }
   }
 }

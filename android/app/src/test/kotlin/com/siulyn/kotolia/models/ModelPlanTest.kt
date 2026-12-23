@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.models
 
+import com.siulyn.kotolia.core.SubtitleVersion
 import com.siulyn.kotolia.core.ModelRecord
 import com.siulyn.kotolia.core.obj
 import org.json.JSONArray
@@ -24,10 +25,10 @@ class ModelPlanTest {
     }
 
     @Test fun unfinishedSubtitlesKeepTheirOverlapChoice() {
-        assertEquals(true, obj("watch" to true, "watchSplit" to true).resumedSplit)
-        assertEquals(false, obj("watch" to true, "watchSplit" to false).resumedSplit)
-        assertNull(obj("watch" to false, "watchSplit" to false).resumedSplit)
-        assertNull(obj().resumedSplit)
+        assertEquals(true, SubtitleVersion(obj("watch" to true, "watchSplit" to true)).resumedSplit)
+        assertEquals(false, SubtitleVersion(obj("watch" to true, "watchSplit" to false)).resumedSplit)
+        assertNull(SubtitleVersion(obj("watch" to false, "watchSplit" to false)).resumedSplit)
+        assertNull(SubtitleVersion(obj()).resumedSplit)
     }
 
     @Test fun knownOriginalOnlyNeedsTranslation() {

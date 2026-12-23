@@ -6,9 +6,9 @@ struct TranslationSelection {
   let edited: Int
 
   init(snapshot: SubtitleSnapshot) {
-    let versions = snapshot.translations
+    let versions = snapshot.version.translations
     let selected = versions.firstIndex { $0.identifier == snapshot.version.translation }
-    name = selected.map { "\(versions.count - $0) · " + CoreFailure.label(versions[$0].s("name")) } ?? ""
+    name = selected.map { "\(versions.count - $0) · " + CoreFailure.label(versions[$0].name) } ?? ""
     let rows = snapshot.timeline.rows.filter { !$0.translation.isEmpty }
     affected = rows.count
     edited = rows.filter { $0.edited }.count
@@ -24,8 +24,8 @@ struct CloudRebuildEstimate {
   init(snapshot: SubtitleSnapshot, target: String, profile: CloudProfile) {
     provider = profile.title + " · " + profile.modelID
     let rows = snapshot.timeline.rows
-    let version = snapshot.translations.first { $0.identifier == snapshot.version.translation }
-    let protected = version?.s("target_lang") == target
+    let version = snapshot.version.translations.first { $0.identifier == snapshot.version.translation }
+    let protected = version?.target == target
       ? rows.filter { $0.edited && !$0.translation.isEmpty }.count : 0
     keepingEdits = rows.count - protected
     includingEdits = rows.count
@@ -54,7 +54,7 @@ struct SubtitleVersions: View {
           }
         }
       }
-      let versions = snapshot.translations
+      let versions = snapshot.version.translations
       if !versions.isEmpty {
         Section("translation") {
           ForEach(versions.indices, id: \.self) { i in
@@ -74,15 +74,15 @@ struct SubtitleVersions: View {
     }.accessibilityIdentifier("subtitles.versions")
   }
 
-  private func name(_ entry: Record, number: Int) -> String {
-    let lines = entry.n("contextLines")
-    var label = "\(number) · " + CoreFailure.label(entry.s("name")) + " · " + SubtitleLanguage.title(entry.s("target_lang"))
+  private func name(_ entry: TranslationVersion, number: Int) -> String {
+    let lines = entry.contextLines
+    var label = "\(number) · " + CoreFailure.label(entry.name) + " · " + SubtitleLanguage.title(entry.target)
     if lines > 0 { label += String(format: AppLanguage.text(" · Context %@"), String(lines)) }
-    if entry.n("cloud") == 1 { label += " · " + AppLanguage.text("Cloud") }
-    else if entry.n("cpuFallback") == 1 { label += AppLanguage.text(" · CPU fallback") }
-    else { label += entry.n("metal") == 1 ? " · Metal GPU" : " · CPU" }
-    if entry.n("customPrompt") == 1 { label += AppLanguage.text(" · Custom prompt") }
-    if entry.s("status") == "partial" { label += AppLanguage.text(" (partial)") }
+    if entry.cloud { label += " · " + AppLanguage.text("Cloud") }
+    else if entry.cpuFallback { label += AppLanguage.text(" · CPU fallback") }
+    else { label += entry.metal ? " · Metal GPU" : " · CPU" }
+    if entry.customPrompt { label += AppLanguage.text(" · Custom prompt") }
+    if entry.partial { label += AppLanguage.text(" (partial)") }
     return label
   }
 }

@@ -34,7 +34,7 @@ internal val LibraryStore.translateOnOpen: Boolean
     get() = preferences.translateOnOpen && supportsTranslation
 
 internal val LibraryStore.autoTranslateCurrent: Boolean
-    get() = translateOnOpen && !subtitleVersion.translationPaused && cloud.paused(studio, target) == null
+    get() = translateOnOpen && !subtitleVersion.translationPaused && cloud.paused(subtitleSnapshot, target) == null
 
 internal val LibraryStore.preferredStyle: String
     get() = preferences.style

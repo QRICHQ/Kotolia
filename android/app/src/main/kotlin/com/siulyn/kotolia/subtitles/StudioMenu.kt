@@ -104,8 +104,8 @@ internal fun StudioMenu(
         R.string.retranslate_all -> TranslationDialog(store, TranslationMode.All, close = close)
         R.string.switch_version -> VersionDialog(store, close)
         R.string.clear_translation -> {
-            val versions = snapshot.translations
-            val index = versions.indexOfFirst { it.s("id") == snapshot.version.translation }
+            val versions = snapshot.version.translations
+            val index = versions.indexOfFirst { it.id == snapshot.version.translation }
             val version = versions.getOrNull(index) ?: return
             val translated = rows.filter { it.translation.isNotBlank() }
             Confirm(

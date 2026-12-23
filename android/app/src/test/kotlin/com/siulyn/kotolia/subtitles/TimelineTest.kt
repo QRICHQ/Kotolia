@@ -83,8 +83,8 @@ class TimelineTest {
         fun line(a: Long, b: Long) = obj("start" to a, "end" to b)
         val coverage = WindowCoverage.measure(listOf(0L until 100L, 100L until 200L), 200, setOf(0L))
         assertEquals(100L, coverage.heardMs(emptyList()))
-        assertEquals(150L, coverage.heardMs(listOf(line(10, 90), line(110, 150))))
-        assertEquals(200L, coverage.heardMs(listOf(line(110, 150), line(190, 230))))
+        assertEquals(150L, coverage.heardMs(listOf(line(10, 90), line(110, 150)).map(::SubtitleCue)))
+        assertEquals(200L, coverage.heardMs(listOf(line(110, 150), line(190, 230)).map(::SubtitleCue)))
         assertEquals(.75f, CaptionLayers(150, 200).translatedShare)
         assertEquals(.375f, CaptionLayers(150, 200, 1, 2).translatedShare)
     }

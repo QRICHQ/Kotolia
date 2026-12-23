@@ -142,6 +142,6 @@ extension LibraryStore {
     if !confirmed { try Task.checkCancellation() }
     guard subtitles.reads.accepts(token), key == id else { return }
     if let next { subtitles.snapshot = next }
-    if next != nil || confirmed { cloudSession?.observe(studio, confirmed: confirmed) }
+    if next != nil || confirmed { cloudSession?.observe(subtitleSnapshot, confirmed: confirmed) }
   }
 }

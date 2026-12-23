@@ -17,7 +17,21 @@ internal class SubtitleRun(row: RowData) {
     val id = row.s("id")
     val name = row.s("name")
     val trackKey = row.s("track")
+    val completedWatch = row.optInt("watch") == 1 && row.s("status") == "done"
     val fromTrack get() = name == "Video subtitles"
+}
+
+@JvmInline
+internal value class TranslationVersion(private val row: RowData) {
+    val id get() = row.s("id")
+    val name get() = row.s("name")
+    val target get() = row.s("target_lang")
+    val style get() = row.s("prompt_style")
+    val cloud get() = row.optInt("cloud") == 1
+    val cpuFallback get() = row.optInt("cpuFallback") == 1
+    val requestedBackend get() = row.s("requestedBackend")
+    val contextLines get() = row.optInt("contextLines")
+    val customPrompt get() = row.optInt("customPrompt") == 1
 }
 
 internal class SubtitleVersion(private val view: RowData) {
@@ -26,6 +40,7 @@ internal class SubtitleVersion(private val view: RowData) {
     val edition = view.s("edition")
     val resumable = view.optBoolean("watch")
     val selectionGeneration = view.optLong("selectionGeneration")
+    val resumedSplit = if (resumable) view.optBoolean("watchSplit") else null
     val watchLanguage = view.s("watchLanguage")
     val playbackAction = when (view.s("playbackAction")) {
         "watch" -> SuggestedAction.Watch
@@ -37,8 +52,9 @@ internal class SubtitleVersion(private val view: RowData) {
     val needsTranslation = view.optBoolean("needsTranslation")
     val pendingTranslation = !resumable && !translationPaused && needsTranslation
     val recognizedWindows get() = view.list("recognizedWindows")
-    val selectedStyle get() = view.list("versions").firstOrNull { it.s("id") == translation }
-        ?.s("prompt_style")?.ifEmpty { null }
+    val translations by lazy { view.list("versions").map(::TranslationVersion) }
+    val selectedTranslation get() = translations.firstOrNull { it.id == translation }
+    val selectedStyle get() = selectedTranslation?.style?.ifEmpty { null }
 
     fun resumeRun(fresh: Boolean) = if (resumable && !fresh) run else ""
     fun selection() = arrayOf("run" to run, "translation" to translation)

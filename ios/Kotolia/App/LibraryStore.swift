@@ -18,7 +18,6 @@ final class LibraryStore: ObservableObject {
   var pictureTrack: String { subtitles.pictureTrack }
   var pictureCues: [Record] { subtitles.pictureCues }
   var subtitleSnapshot: SubtitleSnapshot { subtitles.snapshot }
-  var studio: Record { subtitleSnapshot.studio }
   var timeline: SubtitleTimeline { subtitles.snapshot.timeline }
 
   @Published var captionTask = CaptionTask()

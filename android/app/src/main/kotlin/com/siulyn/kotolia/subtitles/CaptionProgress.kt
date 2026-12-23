@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.SubtitleCue
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.cloud.CloudProgress
 import com.siulyn.kotolia.core.RowData
@@ -9,18 +10,18 @@ internal data class WindowCoverage(
     val completedMs: Long, val durationMs: Long, val open: List<LongRange> = emptyList(),
 ) {
     /** Finished windows count whole. An open one counts up to the last line written in it. */
-    fun heardMs(rows: List<RowData>): Long {
+    fun heardMs(rows: List<SubtitleCue>): Long {
         if (open.isEmpty() || rows.isEmpty()) return completedMs
         val partial = LongArray(open.size)
         var index = 0
         for (row in rows) {
-            val start = row.getLong("start")
+            val start = row.startMs
             // Core rows are ordered. A caller supplying an earlier row can still update its maximum.
             if (index > 0 && start <= open[index - 1].last) index = 0
             while (index < open.size && open[index].last < start) index++
             val window = open.getOrNull(index) ?: continue
             if (start in window)
-                partial[index] = maxOf(partial[index], minOf(window.last + 1, row.getLong("end")) - window.first)
+                partial[index] = maxOf(partial[index], minOf(window.last + 1, row.endMs) - window.first)
         }
         return (completedMs + partial.sum()).coerceAtMost(durationMs)
     }
@@ -63,7 +64,7 @@ internal class CaptionProgress {
     var sequential by mutableStateOf(false)
     var sourceComplete by mutableStateOf(false)
     var cloud by mutableStateOf<CloudProgress?>(null)
-    var onTimeline: ((RowData) -> Unit)? = null
+    var onTimeline: ((SubtitleSnapshot) -> Unit)? = null
 
     fun reset() {
         status = null

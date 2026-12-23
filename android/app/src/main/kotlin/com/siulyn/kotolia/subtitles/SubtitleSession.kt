@@ -151,7 +151,7 @@ internal class SubtitleSession {
         }
     }
 
-    suspend fun refresh(store: LibraryStore, core: CoreClient, mediaId: String, confirmed: Boolean): RowData? {
+    suspend fun refresh(store: LibraryStore, core: CoreClient, mediaId: String, confirmed: Boolean): SubtitleSnapshot? {
         if (mediaId != store.id || mediaId.isEmpty() || updating) return null
         val read = reads.begin(confirmed) ?: return null
         try {
@@ -163,9 +163,9 @@ internal class SubtitleSession {
             if (!reads.accepts(read) || store.id != mediaId) return null
             if (updated !== snapshot) {
                 snapshot = updated
-                if (!confirmed) store.captions.onTimeline?.invoke(updated.view)
+                if (!confirmed) store.captions.onTimeline?.invoke(updated)
             }
-            return updated.view
+            return updated
         } finally {
             reads.finish(read)
         }

@@ -39,7 +39,7 @@ final class SubtitleInteractionTests: XCTestCase {
   }
 
   func testPollingReusesSourceTimesButRefreshesSearchAndNewRuns() {
-    XCTAssertNil(SubtitleSnapshot().studio["rows"])
+    XCTAssertFalse(SubtitleSnapshot().isLoaded)
     let source = SubtitleSnapshot(["run": "a", "rows": rows])
     XCTAssertTrue(source.timeline.filtered(by: "edited").isEmpty)
     var translated = rows
@@ -101,18 +101,18 @@ final class SubtitleInteractionTests: XCTestCase {
     let coverage = WindowCoverage(ranges: [0..<100, 100..<200], completed: [0])
     let rows: [Record] = [["start": 10, "end": 90], ["start": 110, "end": 150], ["start": 190, "end": 230]]
     XCTAssertEqual(coverage.heard(in: []), 100)
-    XCTAssertEqual(coverage.heard(in: Array(rows.prefix(2))), 150)
-    XCTAssertEqual(coverage.heard(in: rows), 200)
+    XCTAssertEqual(coverage.heard(in: Array(rows.prefix(2)).map(SubtitleCue.init)), 150)
+    XCTAssertEqual(coverage.heard(in: rows.map(SubtitleCue.init)), 200)
     let progress = CaptionProgress(phase: "recognize", coverage: coverage, streaming: true)
-    let source = progress.layers(studio: ["rows": Array(rows.prefix(2)), "required": 2])
+    let source = progress.layers(studio: SubtitleSnapshot(["rows": Array(rows.prefix(2)), "required": 2]))
     XCTAssertEqual(source, CaptionLayers(heard: 150, duration: 200))
     XCTAssertEqual(source?.translatedShare, 0.75)
-    let both = progress.layers(studio: ["rows": Array(rows.prefix(2)), "translation": "a", "translated": 1, "required": 2])
+    let both = progress.layers(studio: SubtitleSnapshot(["rows": Array(rows.prefix(2)), "translation": "a", "translated": 1, "required": 2]))
     XCTAssertEqual(both?.translating, true)
     XCTAssertEqual(both?.heardShare, 0.75)
     XCTAssertEqual(both?.translatedShare, 0.375)
     let fresh = CaptionProgress(phase: "recognize", coverage: coverage, streaming: true, before: "old")
-    XCTAssertEqual(fresh.layers(studio: ["run": "old", "rows": rows, "translation": "a", "required": 3]),
+    XCTAssertEqual(fresh.layers(studio: SubtitleSnapshot(["run": "old", "rows": rows, "translation": "a", "required": 3])),
                    CaptionLayers(heard: 100, duration: 200))
   }
 

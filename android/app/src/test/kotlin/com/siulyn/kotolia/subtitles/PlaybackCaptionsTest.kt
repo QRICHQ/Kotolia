@@ -44,7 +44,7 @@ class PlaybackCaptionsTest {
             val anchors = sample.getJSONArray("completed")
             val heard = (0 until anchors.length()).map { anchors.getLong(it) }
             val coverage = plan.coverage(heard.toSet())
-            assertEquals(sample.getLong("heard"), coverage.heardMs(sample.list("rows")))
+            assertEquals(sample.getLong("heard"), coverage.heardMs(sample.list("rows").map(::SubtitleCue)))
         }
     }
 

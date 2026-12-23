@@ -12,9 +12,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.list
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.captionSplit
 import com.siulyn.kotolia.models.preferredStyle
 import com.siulyn.kotolia.models.missing
@@ -26,9 +23,6 @@ import java.util.Locale
 import com.siulyn.kotolia.shared.SoftAlert
 import com.siulyn.kotolia.shared.SoftField
 
-internal val RowData.currentVersion: RowData?
-    get() = list("versions").firstOrNull { it.s("id") == s("translation") }
-
 @Composable
 internal fun TranslationDialog(
     store: LibraryStore,
@@ -36,8 +30,8 @@ internal fun TranslationDialog(
     row: SubtitleCue? = null,
     close: () -> Unit,
 ) {
-    val current = store.studio.currentVersion
-    val resume = store.cloud.paused(store.studio, store.target)
+    val current = store.subtitleVersion.selectedTranslation
+    val resume = store.cloud.paused(store.subtitleSnapshot, store.target)
     var preserveEdits by remember { mutableStateOf(true) }
     var instructions by remember { mutableStateOf("") }
     val intent = TranslationIntent(
@@ -47,13 +41,13 @@ internal fun TranslationDialog(
     val split = store.captionSplit(intent.foreignOnly)
     val resources = store.translationResources(intent, split)
     val missing = store.selectedModels(resources).missing
-    val count = remember(store.studio, store.target, preserveEdits) {
+    val count = remember(store.subtitleSnapshot, store.target, preserveEdits) {
         if (mode == TranslationMode.All)
-            fullTranslationCount(store.timeline.rows, current?.s("target_lang") == store.target, preserveEdits)
+            fullTranslationCount(store.timeline.rows, current?.target == store.target, preserveEdits)
         else 0
     }
     var style by remember { mutableStateOf(
-        if (mode == TranslationMode.Continue) current?.s("prompt_style")?.ifBlank { null } ?: store.preferredStyle
+        if (mode == TranslationMode.Continue) current?.style?.ifBlank { null } ?: store.preferredStyle
         else store.preferredStyle
     ) }
     if (mode == TranslationMode.Continue && missing.isEmpty()) {

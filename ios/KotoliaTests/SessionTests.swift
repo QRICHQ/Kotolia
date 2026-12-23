@@ -53,15 +53,15 @@ final class SessionTests: XCTestCase {
 
   func testSnapshotsDistinguishLoadingFromEmptyAndPreserveEditedRows() {
     let loading = SubtitleSnapshot(["run": "old"])
-    XCTAssertNil(loading.studio["rows"])
+    XCTAssertFalse(loading.isLoaded)
     let empty = SubtitleSnapshot(["rows": [Record]()], previous: loading.reference)
-    XCTAssertNotNil(empty.studio["rows"])
+    XCTAssertTrue(empty.isLoaded)
     XCTAssertNil(empty.timeline.selection(at: 100).location)
     let row: Record = ["id": 7, "start": 50, "end": 150, "text": "Manual", "edited": 1]
     let edited = SubtitleSnapshot(["run": "new", "rows": [row]], previous: empty.reference)
     XCTAssertEqual(edited.timeline.selection(at: 100).active, [0])
     XCTAssertEqual(edited.timeline.filtered(by: "Manual").first?.record.n("edited"), 1)
-    XCTAssertNil(loading.studio["rows"])
+    XCTAssertFalse(loading.isLoaded)
   }
 
   func testClearingPicturesAndChangingMediaDropEphemeralCues() throws {
@@ -76,7 +76,7 @@ final class SessionTests: XCTestCase {
     session.reset()
     XCTAssertFalse(session.reads.accepts(token))
     XCTAssertTrue(session.pictureTrack.isEmpty && session.pictureCues.isEmpty)
-    XCTAssertNil(session.snapshot.studio["rows"])
+    XCTAssertFalse(session.snapshot.isLoaded)
   }
 
   func testConfirmedReadWinsAndReselectionInvalidatesBoth() throws {

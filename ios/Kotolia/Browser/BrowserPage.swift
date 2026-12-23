@@ -225,7 +225,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           (addedSource == activeVideo && $0.identifier == addedID)
       } ?? false
       let source = info.s("source")
-      let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.studio.list("captionRanges") : nil } ?? []
+      let ranges = store.flatMap { !source.isEmpty && $0.webCaptionSource == source ? $0.subtitleSnapshot.captionRanges : nil } ?? []
       let cached = store?.transfers.first(where: { $0.source.absoluteString == source })?.downloaded ?? []
       args["ui"] = ["captionRanges": ranges, "downloaded": cached, "ticket": ticket, "controlKey": controlKey, "hold": args["holdSpeed"] ?? 3,
         "apple": true, "nativePinch": true, "rotationAvailable": rotationAvailable,

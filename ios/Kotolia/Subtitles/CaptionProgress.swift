@@ -25,17 +25,17 @@ struct WindowCoverage: Equatable {
   }
 
   /// A partial window counts only through its last committed line, even after a seek.
-  func heard(in rows: [Record]) -> Int {
+  func heard(in rows: [SubtitleCue]) -> Int {
     guard !open.isEmpty, !rows.isEmpty else { return covered }
     var partial = Array(repeating: 0, count: open.count)
     var index = 0
     for row in rows {
-      let start = row.n("start")
+      let start = row.startMs
       if index > 0, start < open[index - 1].upperBound { index = 0 }
       while index < open.count, open[index].upperBound <= start { index += 1 }
       guard index < open.count, open[index].contains(start) else { continue }
       let range = open[index]
-      partial[index] = max(partial[index], min(range.upperBound, row.n("end")) - range.lowerBound)
+      partial[index] = max(partial[index], min(range.upperBound, row.endMs) - range.lowerBound)
     }
     return min(duration, covered + partial.reduce(0, +))
   }
@@ -92,17 +92,17 @@ struct CaptionProgress: Equatable {
     return nil
   }
 
-  func layers(studio: Record) -> CaptionLayers? {
+  func layers(studio: SubtitleSnapshot) -> CaptionLayers? {
     guard let coverage, coverage.duration > 0 else { return nil }
-    if !before.isEmpty && studio.s("run") == before { return CaptionLayers(heard: coverage.covered, duration: coverage.duration) }
+    if !before.isEmpty && studio.version.run == before { return CaptionLayers(heard: coverage.covered, duration: coverage.duration) }
     let own = required > 0
-    let counts = own || !studio.s("translation").isEmpty
-    return CaptionLayers(heard: coverage.heard(in: studio.list("rows")), duration: coverage.duration,
-      translated: counts ? (own ? translated : studio.n("translated")) : 0,
-      required: counts ? (own ? required : studio.n("required")) : 0)
+    let counts = own || !studio.version.translation.isEmpty
+    return CaptionLayers(heard: coverage.heard(in: studio.timeline.rows), duration: coverage.duration,
+      translated: counts ? (own ? translated : studio.translatedCount) : 0,
+      required: counts ? (own ? required : studio.requiredCount) : 0)
   }
 
-  func summary(studio: Record, fallback: String) -> String {
+  func summary(studio: SubtitleSnapshot, fallback: String) -> String {
     if let layers = layers(studio: studio), phase == "recognize" || phase == "translate" {
       if !layers.listening && layers.translated < layers.required { return AppLanguage.text("Translating…") }
       return AppLanguage.text(layers.translating ? "Listening and translating" : "Transcribing…") + " "
@@ -116,8 +116,8 @@ struct CaptionProgress: Equatable {
     case "recognize": label = AppLanguage.text("Transcribing…")
     default: label = fallback
     }
-    let count = required > 0 ? required : studio.n("required")
-    let done = required > 0 ? translated : studio.n("translated")
+    let count = required > 0 ? required : studio.requiredCount
+    let done = required > 0 ? translated : studio.translatedCount
     if !streaming && count > 0 && phase == "translate" {
       return label + " " + Self.lineCount(done, count)
     }
@@ -127,8 +127,8 @@ struct CaptionProgress: Equatable {
     if !streaming && duration > 0 {
       return label + " " + timeLabel(processed) + " / " + timeLabel(duration)
     }
-    if streaming && !studio.list("rows").isEmpty {
-      return label + " " + String(format: AppLanguage.text("%@ lines"), String(studio.list("rows").count))
+    if streaming && !studio.timeline.rows.isEmpty {
+      return label + " " + String(format: AppLanguage.text("%@ lines"), String(studio.timeline.rows.count))
     }
     return label
   }
