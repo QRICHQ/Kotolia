@@ -39,6 +39,7 @@ import com.siulyn.kotolia.models.autoTranslateCurrent
 import com.siulyn.kotolia.playback.PlaybackClock
 import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.subtitles.PlaybackCaptions
+import com.siulyn.kotolia.subtitles.syncCaptions
 import com.siulyn.kotolia.subtitles.CaptionOperation
 import com.siulyn.kotolia.subtitles.CaptionTask
 import com.siulyn.kotolia.subtitles.SubtitleSession
@@ -131,20 +132,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     fun playbackPosition(mediaId: String, ms: Long, duration: Long) {
         if (mediaId != id) return
         val seek = playback.sample(ms, duration, android.os.SystemClock.elapsedRealtime())
-        val position = captionPosition
-        if (!captionActive) return
-        val attempt = captionTask.attempt
-        if (seek && attempt != null && attempt.interrupt(position)) {
-            attempt.connection.getAndSet(null)?.let { active ->
-                launch { withContext(Dispatchers.IO) { active.disconnect() } }
-            }
-            launch { request("interruptWindow", "session" to attempt.token) }
-        }
-        val priority = playback.priority(position, seek) ?: return
-        launch {
-            request("translationPosition", "session" to priority.session,
-                "position" to position, "revision" to priority.revision)
-        }
+        if (captionActive) playback.syncCaptions(seek, captionPosition, captionTask.attempt, core, ::launch)
     }
     val listening get() = captionTask.listening
     var progress: Float by tasks::progress

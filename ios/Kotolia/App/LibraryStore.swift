@@ -81,15 +81,9 @@ final class LibraryStore: ObservableObject {
   func playbackPosition(_ mediaID: String, _ ms: Int) {
     guard mediaID == id else { return }
     let seek = playback.sample(ms, now: ProcessInfo.processInfo.systemUptime)
-    let position = captionPosition
     guard captionActive else { return }
-    if seek, let attempt = captionTask.attempt, attempt.interrupt(at: position) {
-      let token = attempt.token
-      Task { _ = try? await Core.call("interruptWindow", ["session": token]) }
-    }
-    guard let priority = playback.priority(position, seek: seek) else { return }
-    let args: Record = ["session": priority.session, "position": position, "revision": priority.revision]
-    launch { _ = try await Core.call("translationPosition", args) }
+    let position = captionPosition
+    playback.syncCaptions(seek: seek, position: position, attempt: captionTask.attempt, launch: launch)
   }
 
   var listening: Bool { captionTask.input == .listening }
@@ -130,28 +124,14 @@ final class LibraryStore: ObservableObject {
   let manager = FileManager.default
   init() {
     do {
-      for path in ["media", "incoming", "models"] {
-        var url = Core.root.appending(path: path)
-        try manager.createDirectory(at: url, withIntermediateDirectories: true)
-        if path != "media" {
-          var values = URLResourceValues()
-          values.isExcludedFromBackup = true
-          try url.setResourceValues(values)
-        }
-      }
+      try LibraryStartup.prepareDirectories(manager)
       cleanAbandonedPreviews()
       launch {
-        if !UserDefaults.standard.bool(forKey: "sharedTranslationV1") {
-          if self.cloudEnabled {
-            if let profile = try? await CloudVault.shared.profile() {
-              SubtitlePreferences().shareTranslationSettings(legacy: profile.options)
-            } else {
-              self.setCloudEnabled(false)
-              self.note = CloudIssue.storage.localizedDescription
-            }
-          } else {
-            SubtitlePreferences().shareTranslationSettings(legacy: nil)
-          }
+        do {
+          try await LibraryStartup.migrateTranslationSettings(cloudEnabled: self.cloudEnabled)
+        } catch {
+          self.setCloudEnabled(false)
+          self.note = CloudIssue.storage.localizedDescription
         }
         try await self.reload()
         SubtitlePreferences().reconcile(catalog: self.models, packs: self.state.modelPacks)
