@@ -47,6 +47,10 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   reads on selection, edits and version changes. A confirmed read supersedes a poll. Preserve
   the difference between a missing `rows` field and an empty array. Keep the same session when
   handing the current web timeline to the native player.
+- Capture the session revision before loading tracks. Recheck it before trying another track
+  or saving a network result. For manual choices in the player, send the snapshot's
+  `selectionGeneration` even when it is zero. Check it inside the core write transaction
+  before selecting a cached version or inserting a new one. Support callers that omit it.
 - Keep wire conversions in `CaptionContracts`. `OnlineCaptions` connects the job to
   `CaptionSource` through `CaptionInput`. `CaptionRecovery` checks retry and resume conditions.
   `CaptionWorker` owns each reader and producer. Give each attempt a fresh session token.
@@ -151,6 +155,8 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
 - When changing track selection, switch from text to a picture track and back to a second
   language. Reopen the original track and check its version and cues. Use playable media to
   verify seeking and highlighting separately if the system player cannot decode a container.
+  Run [text track tests](native/tests/text_tracks.py) against the rebuilt host CLI. Include a
+  delayed choice after switching away and back, for both cached and new tracks.
 - For HLS changes, exercise the [merge tests](native/tests/check.py) and reopen a saved
   stream with the source offline. Compare the first audio and video timestamps, relative
   track delay, player duration and selected subtitle version against the online timeline.
