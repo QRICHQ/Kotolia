@@ -1,6 +1,7 @@
 package com.siulyn.kotolia.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +11,21 @@ class MediaRecordTest {
     private val next = MediaRecord(obj("id" to "a"))
     private fun source(vararg fields: Pair<String, Any>) =
         MediaRecord(obj("id" to "a", "kind" to "online_stream", *fields))
+
+    @Test fun lateTransferCleanupCannotRemoveTheNextWaitOrPreview() {
+        val row = obj("waitingForCache" to "new", "preview" to "active", "position" to 30L)
+        val media = MediaRecord(row)
+        assertNull(media.finishingWait("old"))
+        assertNull(media.detachingPreview("old", 80))
+        assertNull(next.detachingPreview("", 80))
+        val detached = MediaRecord(requireNotNull(media.detachingPreview("active", 80)))
+        assertEquals(80L, detached.position)
+        assertEquals("new", detached.cacheToken)
+        assertFalse(detached.row.has("preview"))
+        assertFalse(requireNotNull(detached.finishingWait("new")).has("waitingForCache"))
+        assertEquals("active", media.preview)
+        assertEquals(30L, media.position)
+    }
 
     @Test fun historyKeepsTheOriginalRowsAndLargeOrderingValues() {
         val recent = obj("id" to "recent", "playedOrder" to 4294967297L, "hidden" to 1)

@@ -3,6 +3,29 @@ import XCTest
 
 @MainActor
 final class DownloadTests: XCTestCase {
+  func testLateTransferCleanupCannotRemoveTheNextWaitOrPreview() throws {
+    let url = try XCTUnwrap(URL(string: "https://example.org/movie.mp4"))
+    let store = LibraryStore()
+    let previous = PlaybackDownload(url, "Test", 0, "old")
+    previous.endpoint = "old"
+    let current = PlaybackDownload(url, "Test", 0, "new")
+    current.endpoint = "active"
+    store.select(["id": "movie", "waitingForCache": current.token, "position": 80])
+    store.pendingPlayback = current.token
+    store.attachPreview(previous)
+    store.detachPreview(previous)
+    XCTAssertEqual(store.selectedMedia?.cacheToken, current.token)
+    XCTAssertEqual(store.pendingPlayback, current.token)
+    store.attachPreview(current)
+    store.detachPreview(previous)
+    XCTAssertEqual(store.selectedMedia?.preview, current.endpoint)
+    XCTAssertNil(store.selected?["waitingForCache"])
+    store.detachPreview(current)
+    XCTAssertNil(store.selected?["preview"])
+    XCTAssertEqual(store.selectedMedia?.position, 80)
+    XCTAssertNil(store.pendingPlayback)
+  }
+
   func testLivePreviewOverridesFinitePageDurationOnlyForInlineCaptions() throws {
     let source = try XCTUnwrap(URL(string: "https://example.org/event.m3u8"))
     let preview = PlaybackDownload(source, "Test", 0, "event")

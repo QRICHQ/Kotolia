@@ -34,7 +34,7 @@ final class PlaybackDownload: ObservableObject {
   var streaming: Bool { onDemand && !promoted }
   func startingPlayback(_ store: LibraryStore) -> Bool {
     streaming || (!plainTransfer && endpoint.isEmpty &&
-      (store.pendingPlayback == token || store.selected?.s("waitingForCache") == token))
+      (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
   }
 
   var registerSave: (() async throws -> Void)?
@@ -100,10 +100,7 @@ final class PlaybackDownload: ObservableObject {
     endpoint = try await Core.call("previewOpen", args).s("url")
     if let plan = options["plan"] as? Record { windows = HLSWindows(endpoint: endpoint, plan: plan, cache: file) }
     try Task.checkCancellation()
-    if let item = store.selected, item.s("waitingForCache") == token {
-      if live { store.relinquishLivePage(source) }
-      store.selected = withPreview(item)
-    }
+    store.attachPreview(self)
     if store.pendingPlayback == token { requestPlay(store, start: requestedStart) }
   }
 
@@ -169,11 +166,9 @@ final class PlaybackDownload: ObservableObject {
 
   func direct(_ store: LibraryStore) async throws {
     func plain() async throws {
-      if onDemand && !promoted { throw CancellationError() }
+      if streaming { throw CancellationError() }
       plainTransfer = true
-      if store.selected?.s("waitingForCache") == token {
-        store.selected?.removeValue(forKey: "waitingForCache")
-      }
+      store.finishCacheWait(token)
       if promoted, let registerSave {
         try await registerSave()
         self.registerSave = nil

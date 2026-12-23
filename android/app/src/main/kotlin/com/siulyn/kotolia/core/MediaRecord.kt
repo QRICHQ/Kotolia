@@ -14,6 +14,7 @@ internal class MediaRecord(val row: RowData) {
     val downloaded get() = row.s("kind") == "downloaded"
     val id get() = row.s("id")
     val url get() = row.s("url")
+    val cacheToken get() = row.s("waitingForCache")
     val preview get() = row.s("preview")
     val stream get() = row.s("kind") == "online_stream"
     val live get() = row.optBoolean("webLive")
@@ -23,6 +24,18 @@ internal class MediaRecord(val row: RowData) {
     companion object {
         fun history(rows: List<RowData>) = rows.map(::MediaRecord)
             .filter { it.playedOrder > 0 }.sortedByDescending { it.playedOrder }
+    }
+
+    fun usesPreview(endpoint: String) = endpoint.isNotEmpty() && preview == endpoint
+
+    fun finishingWait(token: String): RowData? {
+        if (cacheToken != token) return null
+        return RowData(row.toString()).apply { remove("waitingForCache") }
+    }
+
+    fun detachingPreview(endpoint: String, position: Long): RowData? {
+        if (!usesPreview(endpoint)) return null
+        return RowData(row.toString()).put("position", position).apply { remove("preview") }
     }
 
     val supportsPreview get() = stream && !browserMedia && !(live && inlineCaptions)

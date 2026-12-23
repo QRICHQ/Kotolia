@@ -16,6 +16,8 @@ struct MediaRecord {
   var downloaded: Bool { row.s("kind") == "downloaded" }
   var id: String { row.identifier }
   var url: String { row.s("url") }
+  var cacheToken: String { row.s("waitingForCache") }
+  func usesPreview(_ endpoint: String) -> Bool { !endpoint.isEmpty && preview == endpoint }
   var preview: String { row.s("preview") }
   var inlineCaptions: Bool { !row.s("webCaptionSource").isEmpty }
   var stream: Bool { row.s("kind") == "online_stream" }

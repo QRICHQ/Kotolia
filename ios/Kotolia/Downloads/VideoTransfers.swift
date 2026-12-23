@@ -86,6 +86,19 @@ extension LibraryStore {
     runTransfer(session)
   }
 
+  private func discardFailedPreview(_ session: PlaybackDownload) {
+    let source = session.source, key = session.key
+    if source.scheme == "nas", streamCache === session, !Task.isCancelled {
+      if selected?.s("url") == source.absoluteString { close() }
+      note = AppLanguage.text("Could not read this server. Check the address, permissions and network.")
+    }
+    if streamCache === session { downloads.preview = nil }
+    cleanDownload(key)
+    if UserDefaults.standard.string(forKey: "transientPreview") == key {
+      UserDefaults.standard.removeObject(forKey: "transientPreview")
+    }
+  }
+
   private func runTransfer(_ session: PlaybackDownload) {
     let source = session.source, title = session.title, key = session.key
     let ext = source.pathExtension.lowercased()
@@ -140,23 +153,10 @@ extension LibraryStore {
         else if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
         note = AppLanguage.text("Saved to library")
       } catch {
-        if pendingPlayback == session.token { pendingPlayback = nil }
-        if selected?.s("waitingForCache") == session.token { selected?.removeValue(forKey: "waitingForCache") }
-        if selected?.s("preview") == session.endpoint && !session.endpoint.isEmpty {
-          selected?["position"] = playbackMs
-          selected?.removeValue(forKey: "preview")
-        }
+        detachPreview(session)
         _ = try? await Core.call("previewClose", ["token":session.token])
-        if session.onDemand && !session.promoted {
-          if source.scheme == "nas", streamCache === session, !Task.isCancelled {
-            if selected?.s("url") == source.absoluteString { close() }
-            note = AppLanguage.text("Could not read this server. Check the address, permissions and network.")
-          }
-          if streamCache === session { downloads.preview = nil }
-          cleanDownload(key)
-          if UserDefaults.standard.string(forKey: "transientPreview") == key {
-            UserDefaults.standard.removeObject(forKey: "transientPreview")
-          }
+        if session.streaming {
+          discardFailedPreview(session)
           return
         }
         if !hls && !manager.fileExists(atPath: session.file.appendingPathExtension("ranges").path) {

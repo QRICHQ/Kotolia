@@ -5,7 +5,7 @@ import XCTest
 final class TaskCoordinatorTests: XCTestCase {
   @MainActor func testOnlyCurrentSelectionCanPublishAndReaderChangesAreSilent() throws {
     let store = LibraryStore()
-    store.selected = ["id": "A"]
+    store.select(["id": "A"])
     store.beginCaptions(.bilingual, follow: true)
     store.captionTask.input = .listening
     let run = try XCTUnwrap(store.tasks.begin(.watch, media: "A", revision: store.subtitleRevision, label: ""))

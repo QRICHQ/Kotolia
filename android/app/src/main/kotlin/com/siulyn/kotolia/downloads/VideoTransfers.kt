@@ -56,6 +56,19 @@ internal fun LibraryStore.prepareStream(next: MediaRecord): JSONObject {
     return JSONObject(item.toString()).put("waitingForCache", session.token)
 }
 
+private suspend fun LibraryStore.discardFailedPreview(session: PlaybackDownload, error: Exception) {
+    val source = session.source
+    val key = session.key
+    if (source.startsWith("nas://") && streamCache === session && error !is CancellationException) {
+        if (selected?.s("url") == source) close()
+        note = message(serverError(error))
+    }
+    if (streamCache === session) downloads.preview = null
+    discardStreamFiles(key)
+    if (prefs.getString("transientPreview", null) == key)
+        prefs.edit { remove("transientPreview") }
+}
+
 private suspend fun LibraryStore.discardStreamFiles(key: String) = withContext(Dispatchers.IO) {
     if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key) {
         val dir = File(root, "incoming")
@@ -186,22 +199,10 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             }
         } catch (e: Exception) {
             withContext(NonCancellable) {
-                if (pendingPlayback == session.token) pendingPlayback = null
-                if (selected?.s("waitingForCache") == session.token)
-                    selected = JSONObject(selected.toString()).apply { remove("waitingForCache") }
-                if (session.endpoint.isNotEmpty() && selected?.s("preview") == session.endpoint) {
-                    selected = JSONObject(selected.toString()).put("position", playbackMs).apply { remove("preview") }
-                }
+                detachPreview(session)
                 runCatching { request("previewClose","token" to session.token) }
-                if (session.onDemand && !session.promoted) {
-                    if (source.startsWith("nas://") && streamCache === session && e !is CancellationException) {
-                        if (selected?.s("url") == source) close()
-                        note = message(serverError(e))
-                    }
-                    if (streamCache === session) downloads.preview = null
-                    discardStreamFiles(key)
-                    if (prefs.getString("transientPreview", null) == key)
-                        prefs.edit { remove("transientPreview") }
+                if (session.streaming) {
+                    discardFailedPreview(session, e)
                     return@withContext
                 }
                 if (!hls && !File(file.path + ".resume").exists() && !File(file.path + ".ranges").exists()) {
@@ -213,7 +214,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 downloads.queue.remove(session)
                 if (e is CancellationException) note = message(R.string.download_paused)
             }
-            if (!session.onDemand || session.promoted) {
+            if (!session.streaming) {
                 if (e is DownloadThrottle) throw UserFailure(message(R.string.download_failed))
                 throw e
             }
@@ -222,7 +223,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             meter?.cancel()
             downloads.queue.admit(downloads.videoLimit)
             session.worker = null
-            if (!session.onDemand || session.promoted) withContext(NonCancellable) {
+            if (!session.streaming) withContext(NonCancellable) {
                 reload()
                 if (session.completed && pendingPlayback == session.token)
                     media.firstOrNull { it.s("id") == session.mediaId }?.let { select(it) }

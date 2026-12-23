@@ -19,6 +19,7 @@ import com.siulyn.kotolia.core.list
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.DownloadManager
+import com.siulyn.kotolia.downloads.PlaybackDownload
 import com.siulyn.kotolia.downloads.prepareStream
 import com.siulyn.kotolia.downloads.cleanAbandonedPreviews
 import com.siulyn.kotolia.downloads.releasePlaybackDownload
@@ -64,6 +65,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val webCaptionSource get() = selected?.s("webCaptionSource").orEmpty()
     var openingCover by mutableStateOf<com.siulyn.kotolia.library.CoverOrigin?>(null)
     var selected by mutableStateOf<RowData?>(null)
+        private set
     var copyOffer by mutableStateOf<Uri?>(null)
     val subtitles = SubtitleSession()
     val studio get() = subtitles.snapshot.view
@@ -211,6 +213,22 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     fun change(op: String, vararg args: Pair<String, Any>) = launch {
         request(op, *args)
         reload()
+    }
+
+    fun attachPreview(session: PlaybackDownload) {
+        val media = selectedMedia ?: return
+        if (media.cacheToken == session.token) selected = session.withPreview(media.row)
+    }
+
+    fun finishCacheWait(token: String) {
+        selectedMedia?.finishingWait(token)?.let { selected = it }
+    }
+
+    // A failed transfer can outlive its selection. Each resource has its own owner.
+    fun detachPreview(session: PlaybackDownload) {
+        if (pendingPlayback == session.token) pendingPlayback = null
+        finishCacheWait(session.token)
+        selectedMedia?.detachingPreview(session.endpoint, playbackMs)?.let { selected = it }
     }
 
     fun select(source: RowData) {

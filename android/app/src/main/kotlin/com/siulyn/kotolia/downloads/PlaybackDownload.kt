@@ -36,7 +36,7 @@ internal class PlaybackDownload(
     val streaming get() = onDemand && !promoted
     fun startingPlayback(store: LibraryStore) =
         streaming || (!plainTransfer && endpoint.isEmpty() &&
-            (store.pendingPlayback == token || store.selected?.s("waitingForCache") == token))
+            (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
 
     var registerSave: (suspend () -> Unit)? = null
     var endpoint by mutableStateOf("")
@@ -81,8 +81,7 @@ internal class PlaybackDownload(
         val url = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
         withContext(Dispatchers.Main) {
             endpoint = url
-            val row = store.selected
-            if (row?.s("waitingForCache") == token) store.selected = withPreview(row)
+            store.attachPreview(this@PlaybackDownload)
             if (store.pendingPlayback == token) requestPlay(store, requestedStart)
         }
     }
@@ -150,11 +149,10 @@ internal class PlaybackDownload(
             setRequestProperty("Accept-Encoding", "identity")
         }
         suspend fun plain() {
-            if (onDemand && !promoted) throw CancellationException()
+            if (streaming) throw CancellationException()
             withContext(Dispatchers.Main) {
                 plainTransfer = true
-                if (store.selected?.s("waitingForCache") == token)
-                    store.selected = JSONObject(store.selected.toString()).apply { remove("waitingForCache") }
+                store.finishCacheWait(token)
                 if (promoted) {
                     registerSave?.invoke()
                     registerSave = null

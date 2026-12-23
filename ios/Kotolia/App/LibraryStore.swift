@@ -11,7 +11,7 @@ final class LibraryStore: ObservableObject {
   var previousWebRun: String?
   var webCaptionSource: String { selected?.s("webCaptionSource") ?? "" }
   @Published var openingCover: CoverOpening?
-  @Published var selected: Record?
+  @Published private(set) var selected: Record?
   @Published var subtitles = SubtitleSession()
   var subtitleRevision: Int { subtitles.reads.revision }
   var sourceTracks: [Record] { subtitles.sourceTracks }
@@ -182,6 +182,26 @@ final class LibraryStore: ObservableObject {
       try await self.reload()
     }
   }
+  func attachPreview(_ session: PlaybackDownload) {
+    guard let media = selectedMedia, media.cacheToken == session.token else { return }
+    if session.live { relinquishLivePage(session.source) }
+    selected = session.withPreview(media.row)
+  }
+
+  func finishCacheWait(_ token: String) {
+    if selectedMedia?.cacheToken == token { selected?.removeValue(forKey: "waitingForCache") }
+  }
+
+  // A failed transfer can outlive its selection. Each resource has its own owner.
+  func detachPreview(_ session: PlaybackDownload) {
+    if pendingPlayback == session.token { pendingPlayback = nil }
+    finishCacheWait(session.token)
+    if selectedMedia?.usesPreview(session.endpoint) == true {
+      selected?["position"] = playbackMs
+      selected?.removeValue(forKey: "preview")
+    }
+  }
+
   func select(_ source: Record, original: OriginalVideo? = nil) {
     pendingPlayback = nil
     let next = MediaRecord(row: source)
