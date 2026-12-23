@@ -49,8 +49,8 @@ internal class PlaybackInput(private val store: LibraryStore) : CaptionInput, Ca
 
 
     override val root get() = store.root
-    override val preview get() = store.selected?.s("preview")
-    override val waitingForCache get() = store.selectedMedia?.cacheToken?.isNotEmpty() == true
+    override val preview get() = store.selectedMedia?.preview
+    override val waitingForCache get() = store.selectedMedia?.isWaitingForCache == true
     override val webLive get() = store.webLive
     override val playbackDuration get() = store.playbackDuration
     override fun audioURL(source: String) = URL(address(source) { message(R.string.enter_a_valid_url) })

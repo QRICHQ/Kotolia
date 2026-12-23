@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct StudioBar: View {
-  let media: Record
+  let media: MediaRecord
   let time: Int
   @Binding var mode: String
   @Binding var cursor: SubtitleCursor
@@ -27,7 +27,7 @@ struct StudioBar: View {
   @State private var share: ShareFile?
   var studio: Record { store.studio }
   var empty: Bool { store.timeline.rows.isEmpty }
-  var online: Bool { media.s("kind") == "online_stream" }
+  var online: Bool { media.stream }
   private var missing: [Record] {
     resumingOriginal ? store.playbackRequirements(translate: store.canAutoTranslate)
       : store.inferenceRequirements(translation, intent: intent)
@@ -62,7 +62,7 @@ struct StudioBar: View {
       defer { estimating = false }
       do {
         guard let profile = try await CloudVault.shared.profile() else { throw CloudIssue.credential }
-        guard store.cloudEnabled, store.id == media.identifier, !store.hasActiveTask,
+        guard store.cloudEnabled, store.id == media.id, !store.hasActiveTask,
               store.subtitleVersion.run == run, store.subtitleVersion.translation == translation else { return }
         estimate = CloudRebuildEstimate(studio: studio, target: store.translationTarget, profile: profile)
         confirmAll = true
@@ -74,7 +74,7 @@ struct StudioBar: View {
 
   func export(_ format: String) {
     let args: Record = [
-      "id": media.identifier, "format": format, "mode": mode, "run": store.subtitleVersion.run,
+      "id": media.id, "format": format, "mode": mode, "run": store.subtitleVersion.run,
       "translation": store.subtitleVersion.translation,
     ]
     store.launch {
@@ -185,7 +185,7 @@ struct StudioBar: View {
     let session = store.saving
     return [mode, "\(empty)", "\(estimating)", "\(store.hasActiveTask)", "\(store.canAutoTranslate)", "\(store.cloudRetryCount)",
             store.subtitleVersion.run, store.subtitleVersion.translation, "\(store.subtitleVersion.resumable ? 1 : 0)", "\(store.subtitleSnapshot.offsetMs)",
-            session.map { "\($0.completed) \(store.downloadPercent)" } ?? "", media.identifier, "\(store.media.count)"]
+            session.map { "\($0.completed) \(store.downloadPercent)" } ?? "", media.id, "\(store.media.count)"]
       + store.subtitleSources.map { "\($0.id) \($0.name) \($0.selected)" } + studio.list("versions").map(\.identifier)
   }
 
@@ -193,16 +193,16 @@ struct StudioBar: View {
 
   private var menu: some View {
     Menu {
-      if online && !store.media.contains(where: { $0.identifier == media.identifier }) {
-        Button("Add to library") { store.change("saveMedia", ["id": media.identifier]) }
+      if online && !store.media.contains(where: { $0.identifier == media.id }) {
+        Button("Add to library") { store.change("saveMedia", ["id": media.id]) }
       }
       if !empty { SubtitleModePicker(mode: $mode) }
-      if online, let url = try? PlaybackDownload.mediaURL(media.s("url")) {
+      if online, let url = try? PlaybackDownload.mediaURL(media.url) {
         if let session = store.saving, session.source == url {
           if session.completed { Text("Saved to library") }
           else { Button(String(format: AppLanguage.text("Pause download · %@%%"), String(store.downloadPercent))) { session.worker?.cancel() } }
         } else {
-          Button("Download") { store.downloadVideo(url, title: media.s("title"), position: time, play: true) }
+          Button("Download") { store.downloadVideo(url, title: media.title, position: time, play: true) }
         }
       }
       if !empty {
@@ -311,7 +311,7 @@ struct StudioBar: View {
         Button("Reset") { offset = 0 }
       }
       .sheet(item: $share) { item in ShareSheet(url: item.url) }
-      .subtitleImporter(isPresented: $importing, mediaID: media.identifier, store: store)
+      .subtitleImporter(isPresented: $importing, mediaID: media.id, store: store)
   }
 }
 

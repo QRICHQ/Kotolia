@@ -205,7 +205,7 @@ private struct StageTitle: View {
   /// The line that was on screen when playback stopped, in both languages.
   private func readLastLine() async {
     line = nil
-    guard video.n("tracks") > 0, video.n("position") > 0,
+    guard MediaRecord(row: video).hasSubtitleVersions, video.n("position") > 0,
           let view = try? await Core.call("studio", ["id": video.identifier, "target": target]), !Task.isCancelled else { return }
     let time = video.n("position") - view.n("offset")
     guard let row = view.list("rows").last(where: { $0.n("start") <= time }),

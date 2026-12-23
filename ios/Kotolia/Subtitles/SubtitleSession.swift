@@ -48,7 +48,7 @@ struct SubtitleSession {
 
 extension LibraryStore {
   func chooseTrack(_ track: Record) {
-    guard let item = selected, !hasActiveTask else { return }
+    guard let item = selectedMedia, !hasActiveTask else { return }
     let revision = subtitles.reads.invalidate()
     let generation = subtitleVersion.selectionGeneration
     subtitles.choosingTrack = true
@@ -56,7 +56,7 @@ extension LibraryStore {
       defer { if revision == subtitleRevision { subtitles.choosingTrack = false } }
       let result: Record?
       do {
-        result = try await SourceTracks.load(item, track: track, generation: generation) {
+        result = try await SourceTracks.load(item.row, track: track, generation: generation) {
           revision == self.subtitleRevision
         }
       } catch let error as CoreFailure where error.code == "invalid_version" {
@@ -101,15 +101,15 @@ extension LibraryStore {
     }
     launch {
       guard revision == self.subtitleRevision else { return }
-      if command.intent == .load, !self.subtitleSnapshot.isLoaded, let item = self.selected,
-         let tracks = try? await SourceTracks.discover(item, target: self.translationTarget,
+      if command.intent == .load, !self.subtitleSnapshot.isLoaded, let item = self.selectedMedia,
+         let tracks = try? await SourceTracks.discover(item.row, target: self.translationTarget,
            transfer: self.streamCache ?? self.saving) {
         guard revision == self.subtitleRevision else { return }
         self.subtitles.sourceTracks = tracks
-        if MediaRecord(row: item).trackCount == 0 {
+        if !item.hasSubtitleVersions {
           for track in tracks.prefix(8) where track.n("picture") == 0 && track.n("forced") == 0 {
             guard revision == self.subtitleRevision else { return }
-            if let result = try? await SourceTracks.load(item, track: track, current: { revision == self.subtitleRevision }),
+            if let result = try? await SourceTracks.load(item.row, track: track, current: { revision == self.subtitleRevision }),
                result.n("saved") == 1 { break }
           }
         }

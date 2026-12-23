@@ -57,7 +57,7 @@ extension LibraryStore {
   }
 
   func followPlayback(_ mediaID: String, playing: Bool) {
-    guard selectedMedia?.cacheToken.isEmpty == true, id == mediaID, playbackDuration > 0 || webLive else { return }
+    guard selectedMedia?.isWaitingForCache == false, id == mediaID, playbackDuration > 0 || webLive else { return }
     let ready = !taskRunning && subtitleSnapshot.isLoaded && !models.isEmpty
     guard playbackCaptions.consume(playing: playing, ready: ready) else { return }
     guard let action = playbackTask, action == .translate || !playbackCaptions.afterSource else { return }

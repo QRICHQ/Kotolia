@@ -26,7 +26,7 @@ struct PlaybackOptions {
 
 struct PlaybackDrawer: View {
   @Binding var options: PlaybackOptions
-  let media: Record
+  let media: MediaRecord
   let fullscreen: Bool
   let live: Bool
   let player: AVPlayer
@@ -37,7 +37,7 @@ struct PlaybackDrawer: View {
     PlaybackSettingsPanel(presented: options.drawer, close: { options.drawer = false }) {
       if fullscreen { PlaybackActions(media: media, live: live) }
     } content: {
-      if fullscreen && media.isEpisode { Section { PlaybackEpisodes(media: media) } }
+      if fullscreen && media.row.isEpisode { Section { PlaybackEpisodes(media: media) } }
       PlaybackPreferences(speed: $options.speed, hold: $holdSpeed, fit: $options.fit,
                           zoom: Binding(get: { options.zoom }, set: { options.setZoom($0) }))
       Section {
@@ -49,10 +49,10 @@ struct PlaybackDrawer: View {
         }
         subtitleSettings
       }
-      if !live && store.media.contains(where: { $0.identifier == media.identifier }) {
+      if !live && store.media.contains(where: { $0.identifier == media.id }) {
         Section {
           Button {
-            store.captureCover(media.identifier, player: player)
+            store.captureCover(media.id, player: player)
             options.drawer = false
           } label: { Label("Use current frame as cover", systemImage: "photo") }
         }

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -45,13 +46,13 @@ import com.siulyn.kotolia.shared.SoftField
 
 @Composable
 internal fun SubtitlePanel(
-    store: LibraryStore, media: RowData, timeline: CueTimeline, cursor: CueTimeline.Cursor,
+    store: LibraryStore, media: MediaRecord, timeline: CueTimeline, cursor: CueTimeline.Cursor,
     mode: String, setMode: (String) -> Unit, canSeek: Boolean, live: Boolean,
     pause: () -> Unit, seek: (Long) -> Unit, modifier: Modifier,
 ) {
     val rows = timeline.rows
     val offset = store.subtitleSnapshot.offsetMs
-    val online = media.s("kind") == "online_stream"
+    val online = media.stream
     val list = rememberLazyListState()
     val run = store.subtitleVersion.run
     val follow = remember { store.prefs.getBoolean("follow", true) }
@@ -224,9 +225,9 @@ private fun CaptionActions(store: LibraryStore, create: Boolean, translate: Bool
     // A finished script needs no caption about itself.
     if (!store.captionActive && failure == null && !unfinished && !create && !partial) return
     if (!store.captionActive && failure == null && !create && (partial || store.subtitleVersion.translation.isNotEmpty())) {
-        val view = store.studio
-        val done = if (partial) view.optLong("recognizedMs") else view.optLong("translated")
-        val total = if (partial) view.optLong("plannedMs") else view.optLong("required")
+        val snapshot = store.subtitleSnapshot
+        val done = if (partial) snapshot.recognizedMs else snapshot.translatedCount
+        val total = if (partial) snapshot.plannedMs else snapshot.requiredCount
         RestCard(stringResource(if (partial) R.string.subtitles_paused else R.string.translation_paused),
             if (partial && total > 0) clock(done) + " / " + clock(total) else if (partial) "" else stringResource(R.string.translated_count, done, total),
             done.toFloat() / total.coerceAtLeast(1), stringResource(R.string.resume), if (partial) "subtitle.resume" else "subtitle.translate",

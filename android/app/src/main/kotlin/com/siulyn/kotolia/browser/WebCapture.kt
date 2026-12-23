@@ -123,7 +123,7 @@ internal class WebCapture(private val web: WebView, val source: String, private 
 }
 
 internal fun WebMedia.attach(store: LibraryStore, web: WebView, source: String, load: (suspend () -> String)? = null) {
-    if (source.isEmpty() || blocked || source != info.s("webSource") || store.selected != null || store.taskRunning) {
+    if (source.isEmpty() || blocked || source != info.s("webSource") || store.selectedMedia != null || store.taskRunning) {
         store.note = store.message(R.string.wait_for_the_current_task_to_finish)
         return
     }
@@ -131,7 +131,7 @@ internal fun WebMedia.attach(store: LibraryStore, web: WebView, source: String, 
     val title = web.title ?: store.message(R.string.web_video)
     store.launch {
         val text = load?.invoke()
-        if (blocked || source != info.s("webSource") || store.selected != null) return@launch
+        if (blocked || source != info.s("webSource") || store.selectedMedia != null) return@launch
         val id = store.request("add", "url" to page, "title" to title, "playOnly" to true).s("id")
         if (text != null) {
             val result = store.request("reuseText", "id" to id, "manualTrack" to true,
@@ -139,7 +139,7 @@ internal fun WebMedia.attach(store: LibraryStore, web: WebView, source: String, 
             checkForUser(result.optBoolean("saved")) { store.message(R.string.track_unavailable) }
         }
         store.reload()
-        if (blocked || source != info.s("webSource") || store.selected != null) return@launch
+        if (blocked || source != info.s("webSource") || store.selectedMedia != null) return@launch
         val item = store.playableMedia.firstOrNull { it.s("id") == id } ?: return@launch
         if (text == null) store.webAudio = WebCapture(web, source, "audio")
         store.select(JSONObject(item.toString()).put("webCaptionSource", source).put("webLive", text == null)

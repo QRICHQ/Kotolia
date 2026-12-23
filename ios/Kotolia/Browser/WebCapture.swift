@@ -143,7 +143,7 @@ extension BrowserPage {
   }
 
   func attach(_ store: LibraryStore, source: String, load: (() async throws -> String)? = nil) {
-    guard !store.hasActiveTask, store.selected == nil else {
+    guard !store.hasActiveTask, store.selectedMedia == nil else {
       store.note = AppLanguage.text("Wait for the current task to finish.")
       return
     }
@@ -151,14 +151,14 @@ extension BrowserPage {
     let title = web.title ?? AppLanguage.text("Web video")
     store.launch { [self] in
       let text = try await load?()
-      guard store.browser === self, info.s("webSource") == source, store.selected == nil else { return }
+      guard store.browser === self, info.s("webSource") == source, store.selectedMedia == nil else { return }
       let id = try await Core.call("add", ["title":title,"url":address.absoluteString,"playOnly":true]).identifier
       if let text {
         let result = try await Core.call("reuseText", ["id":id,"manualTrack":true,"segments":[["content":text]]])
         guard result.n("saved") == 1 else { throw Problem(AppLanguage.text("This subtitle track is unavailable.")) }
       }
       try await store.reload()
-      guard store.browser === self, info.s("webSource") == source, store.selected == nil,
+      guard store.browser === self, info.s("webSource") == source, store.selectedMedia == nil,
             var item = store.playableMedia.first(where: { $0.identifier == id }) else { return }
       if text == nil { store.webAudio = WebCapture(web,source,"audio") }
       item["webCaptionSource"] = source

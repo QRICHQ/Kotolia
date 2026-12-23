@@ -24,11 +24,11 @@ struct KotoliaApp: App {
   @State private var tab = 1
   @State private var libraryFolder = "all"
   @State private var explorePath: [ExploreRoute] = []
-  private var watching: Bool { store.webCaptionSource.isEmpty && store.selected != nil && store.openingCover == nil }
+  private var watching: Bool { store.webCaptionSource.isEmpty && store.selectedMedia != nil && store.openingCover == nil }
   var body: some Scene {
     WindowGroup {
       ZStack(alignment: .top) {
-        let playback = store.webCaptionSource.isEmpty ? store.selected : nil
+        let playback = store.webCaptionSource.isEmpty ? store.selectedMedia : nil
         if playback == nil, let page = store.browser {
           BrowserView(page: page, openTab: { destination in
             if destination == 0 { explorePath.removeAll() }

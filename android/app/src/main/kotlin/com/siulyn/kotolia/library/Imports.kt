@@ -30,7 +30,7 @@ internal fun LibraryStore.removeMedia(item: RowData) = launch {
 
 internal fun LibraryStore.openMedia(item: RowData, origin: CoverOrigin? = null) {
     fun open() {
-        openingCover = origin?.takeIf { selected == null && it.bitmap != null && !it.bounds.isEmpty }
+        openingCover = origin?.takeIf { selectedMedia == null && it.bitmap != null && !it.bounds.isEmpty }
         select(item)
     }
     if (item.s("reference").isEmpty()) return open()

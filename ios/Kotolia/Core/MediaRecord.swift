@@ -16,11 +16,62 @@ struct MediaRecord {
   var downloaded: Bool { row.s("kind") == "downloaded" }
   var id: String { row.identifier }
   var url: String { row.s("url") }
-  var trackCount: Int { row.n("tracks") }
+  var episode: Int { row.n("episode") }
+  var favorite: Bool { row.n("favorite") == 1 }
+  // The media query counts saved transcription runs, not embedded tracks.
+  var subtitleVersionCount: Int { row.n("tracks") }
+  var hasSubtitleVersions: Bool { subtitleVersionCount > 0 }
+  var isWaitingForCache: Bool { !cacheToken.isEmpty }
   var cacheToken: String { row.s("waitingForCache") }
   func usesPreview(_ endpoint: String) -> Bool { !endpoint.isEmpty && preview == endpoint }
   var preview: String { row.s("preview") }
-  var inlineCaptions: Bool { !row.s("webCaptionSource").isEmpty }
+  var webCaptionSource: String { row.s("webCaptionSource") }
+  var inlineCaptions: Bool { !webCaptionSource.isEmpty }
+  var playbackURL: String { preview.isEmpty ? url : preview }
+
+  private func updating(_ change: (inout Record) -> Void) -> Self {
+    var copy = row
+    change(&copy)
+    return Self(row: copy)
+  }
+
+  func waitingFor(_ token: String) -> Self {
+    updating { $0["waitingForCache"] = token }
+  }
+
+  func finishingWait(_ token: String) -> Self {
+    guard token == cacheToken else { return self }
+    return updating { $0.removeValue(forKey: "waitingForCache") }
+  }
+
+  func withPreview(_ endpoint: String, live: Bool) -> Self {
+    updating {
+      $0["preview"] = endpoint
+      $0.removeValue(forKey: "waitingForCache")
+      // A growing HLS event can expose a finite duration in the web player.
+      if live && inlineCaptions { $0["webLive"] = 1 }
+    }
+  }
+
+  func detachingPreview(_ endpoint: String, position: Int) -> Self {
+    guard usesPreview(endpoint) else { return self }
+    return updating {
+      $0["position"] = position
+      $0.removeValue(forKey: "preview")
+    }
+  }
+
+  func forPlayer(position: Int? = nil, endpoint: String = "") -> Self {
+    updating {
+      if let position { $0["position"] = position }
+      $0.removeValue(forKey: "webCaptionSource")
+      if !endpoint.isEmpty {
+        $0["preview"] = endpoint
+        $0.removeValue(forKey: "waitingForCache")
+      }
+    }
+  }
+
   var stream: Bool { row.s("kind") == "online_stream" }
   var live: Bool { row.n("webLive") == 1 }
   var browserMedia: Bool { row.n("browserMedia") == 1 }

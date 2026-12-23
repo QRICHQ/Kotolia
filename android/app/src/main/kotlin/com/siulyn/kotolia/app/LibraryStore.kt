@@ -61,11 +61,11 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
             ?: translationDevices.keys.first()
     var state by mutableStateOf(JSONObject())
     var webAudio: com.siulyn.kotolia.browser.WebCapture? = null
-    val webLive get() = selected?.optBoolean("webLive") == true
+    val webLive get() = selectedMedia?.live == true
     var previousWebRun by mutableStateOf<String?>(null)
-    val webCaptionSource get() = selected?.s("webCaptionSource").orEmpty()
+    val webCaptionSource get() = selectedMedia?.webCaptionSource.orEmpty()
     var openingCover by mutableStateOf<com.siulyn.kotolia.library.CoverOrigin?>(null)
-    var selected by mutableStateOf<RowData?>(null)
+    var selectedMedia by mutableStateOf<MediaRecord?>(null)
         private set
     var copyOffer by mutableStateOf<Uri?>(null)
     val subtitles = SubtitleSession()
@@ -82,7 +82,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val streamCache get() = downloads.preview
     val transfers get() = downloads.queue.transfers
     var pendingPlayback: String? by downloads::pendingPlayback
-    val saving get() = downloads.queue.matching(selected?.s("url"), id)
+    val saving get() = downloads.queue.matching(selectedMedia?.url, id)
     val downloadPercent get() = saving?.percent ?: 0
     val canDownload get() = downloads.queue.hasRoom(downloads.videoLimit)
     val captionTask = CaptionTask()
@@ -99,7 +99,6 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val holdSpeed get() = preferences.holdSpeed
     val playableMedia get() = media + state.list("streams")
     val playbackHistory get() = MediaRecord.history(playableMedia)
-    val selectedMedia get() = selected?.let(::MediaRecord)
     val subtitleVersion get() = subtitles.snapshot.version
     private val playback = PlaybackClock()
     fun recordPlayback(key: String) {
@@ -165,7 +164,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         get() = state.list("media")
 
     val id
-        get() = selected?.s("id").orEmpty()
+        get() = selectedMedia?.id.orEmpty()
 
     private val core = CoreClient(
         app, { key -> media.firstOrNull { it.s("id") == key }?.s("reference").orEmpty() },
@@ -219,18 +218,18 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
 
     fun attachPreview(session: PlaybackDownload) {
         val media = selectedMedia ?: return
-        if (media.cacheToken == session.token) selected = session.withPreview(media.row)
+        if (media.cacheToken == session.token) selectedMedia = media.withPreview(session.endpoint, session.live)
     }
 
     fun finishCacheWait(token: String) {
-        selectedMedia?.finishingWait(token)?.let { selected = it }
+        selectedMedia?.finishingWait(token)?.let { selectedMedia = it }
     }
 
     // A failed transfer can outlive its selection. Each resource has its own owner.
     fun detachPreview(session: PlaybackDownload) {
         if (pendingPlayback == session.token) pendingPlayback = null
         finishCacheWait(session.token)
-        selectedMedia?.detachingPreview(session.endpoint, playbackMs)?.let { selected = it }
+        selectedMedia?.detachingPreview(session.endpoint, playbackMs)?.let { selectedMedia = it }
     }
 
     fun select(source: RowData) {
@@ -238,13 +237,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         val next = MediaRecord(source)
         if (next.continuesTimeline(selectedMedia, captionActive)) {
             // Keep the playback clock and subtitle session alive during the handoff.
-            selected = JSONObject(selected.toString()).put("position", playbackMs).apply {
-                remove("webCaptionSource")
-                if (next.preview.isNotEmpty()) {
-                    put("preview", next.preview)
-                    remove("waitingForCache")
-                }
-            }
+            selectedMedia = selectedMedia?.forPlayer(playbackMs, next.preview)
             return
         }
         if (id.isNotEmpty() && id != next.id) {
@@ -253,10 +246,10 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         }
         cloud.cancel()
         val item = prepareStream(next)
-        playbackCaptions.select(item.isEpisode && selected?.collectionId == item.collectionId)
-        playback.select(item.optLong("position"), item.optLong("duration"))
+        playbackCaptions.select(item.row.isEpisode && selectedMedia?.row?.collectionId == item.row.collectionId)
+        playback.select(item.position, item.duration)
         previousWebRun = null
-        selected = item
+        selectedMedia = item
         subtitles.reset()
         loadSubtitleSnapshot()
     }
@@ -271,7 +264,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
         playbackCaptions.clearOffer()
         if (listening || following) cancel()
         openingCover = null
-        selected = null
+        selectedMedia = null
         subtitles.reset()
         launch { reload() }
     }

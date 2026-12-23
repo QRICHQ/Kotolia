@@ -4,11 +4,9 @@ import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.CoreClient
-import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
-import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.autoTranslateCurrent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -76,7 +74,7 @@ internal class SubtitleSession {
     }
 
     fun chooseTrack(store: LibraryStore, track: RowData): Unit = with(store) {
-        val item = selected ?: return
+        val item = selectedMedia ?: return
         if (!canEditStudio) return
         val edit = reads.invalidate()
         val generation = subtitleVersion.selectionGeneration
@@ -84,7 +82,7 @@ internal class SubtitleSession {
         launch {
             var refresh = false
             try {
-                val ok = withTimeout(30000) { useTrack(item, track, edit, generation) }
+                val ok = withTimeout(30000) { useTrack(item.row, track, edit, generation) }
                 if (edit != studioRevision) return@launch
                 if (!ok) note = message(R.string.track_unavailable)
                 else if (track.optInt("picture") == 0) {
@@ -120,14 +118,14 @@ internal class SubtitleSession {
             try {
                 if (initial && !subtitleSnapshot.isLoaded) {
                     if (revision != studioRevision) return@launch
-                    val item = selected ?: return@launch
+                    val item = selectedMedia ?: return@launch
                     try {
                         withTimeoutOrNull(18000) {
-                            val tracks = discoverTracks(item)
+                            val tracks = discoverTracks(item.row)
                             if (revision != studioRevision) return@withTimeoutOrNull
                             this@SubtitleSession.sourceTracks = tracks
-                            if (MediaRecord(item).trackCount == 0) {
-                                trySuggestedTracks(revision, tracks) { useTrack(item, it, revision) }
+                            if (!item.hasSubtitleVersions) {
+                                trySuggestedTracks(revision, tracks) { useTrack(item.row, it, revision) }
                             }
                         }
                     } catch (e: CancellationException) { throw e }

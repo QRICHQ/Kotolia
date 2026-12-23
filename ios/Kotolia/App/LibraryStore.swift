@@ -7,11 +7,11 @@ final class LibraryStore: ObservableObject {
 
   @Published var state: Record = [:]
   var webAudio: WebCapture?
-  var webLive: Bool { selected?.n("webLive") == 1 }
+  var webLive: Bool { selectedMedia?.live == true }
   var previousWebRun: String?
-  var webCaptionSource: String { selected?.s("webCaptionSource") ?? "" }
+  var webCaptionSource: String { selectedMedia?.webCaptionSource ?? "" }
   @Published var openingCover: CoverOpening?
-  @Published private(set) var selected: Record?
+  @Published private(set) var selectedMedia: MediaRecord?
   @Published var subtitles = SubtitleSession()
   var subtitleRevision: Int { subtitles.reads.revision }
   var sourceTracks: [Record] { subtitles.sourceTracks }
@@ -49,7 +49,6 @@ final class LibraryStore: ObservableObject {
   @Published var autoOffer: [Record] = []
   var playableMedia: [Record] { media + state.list("streams") }
   var playbackHistory: [MediaRecord] { MediaRecord.history(playableMedia) }
-  var selectedMedia: MediaRecord? { selected.map(MediaRecord.init) }
   var subtitleVersion: SubtitleVersion { subtitles.snapshot.version }
   private var playback = PlaybackClock()
   func recordPlayback(_ key: String) {
@@ -109,7 +108,7 @@ final class LibraryStore: ObservableObject {
     get { downloads.pendingPlayback }
     set { downloads.pendingPlayback = newValue }
   }
-  var saving: PlaybackDownload? { downloads.matching(source: selected?.s("url"), media: id) }
+  var saving: PlaybackDownload? { downloads.matching(source: selectedMedia?.url, media: id) }
   var downloadPercent: Int { saving?.percent ?? 0 }
   var canDownload: Bool { downloads.hasRoom }
   var progress: Double {
@@ -128,7 +127,7 @@ final class LibraryStore: ObservableObject {
   var taskRunning: Bool { tasks.busy }
   var media: [Record] { state.list("media") }
   var models: [Record] { state.list("models") }
-  var id: String { selected?.identifier ?? "" }
+  var id: String { selectedMedia?.id ?? "" }
   let manager = FileManager.default
   init() {
     do {
@@ -186,11 +185,11 @@ final class LibraryStore: ObservableObject {
   func attachPreview(_ session: PlaybackDownload) {
     guard let media = selectedMedia, media.cacheToken == session.token else { return }
     if session.live { relinquishLivePage(session.source) }
-    selected = session.withPreview(media.row)
+    selectedMedia = media.withPreview(session.endpoint, live: session.live)
   }
 
   func finishCacheWait(_ token: String) {
-    if selectedMedia?.cacheToken == token { selected?.removeValue(forKey: "waitingForCache") }
+    if selectedMedia?.cacheToken == token { selectedMedia = selectedMedia?.finishingWait(token) }
   }
 
   // A failed transfer can outlive its selection. Each resource has its own owner.
@@ -198,23 +197,19 @@ final class LibraryStore: ObservableObject {
     if pendingPlayback == session.token { pendingPlayback = nil }
     finishCacheWait(session.token)
     if selectedMedia?.usesPreview(session.endpoint) == true {
-      selected?["position"] = playbackMs
-      selected?.removeValue(forKey: "preview")
+      selectedMedia = selectedMedia?.detachingPreview(session.endpoint, position: playbackMs)
     }
   }
 
   func select(_ source: Record, original: OriginalVideo? = nil) {
     pendingPlayback = nil
-    let next = MediaRecord(row: source)
-    let switching = selected != nil && next.id != id
+    var row = source
+    if let original { row["original"] = original }
+    let next = MediaRecord(row: row)
+    let switching = selectedMedia != nil && next.id != id
     if next.continuesTimeline(from: selectedMedia, captionsActive: captionActive) {
       // Hand the same timeline to the native player without resetting the clock or subtitles.
-      selected?["position"] = playbackMs
-      selected?.removeValue(forKey: "webCaptionSource")
-      if !next.preview.isEmpty {
-        selected?["preview"] = next.preview
-        selected?.removeValue(forKey: "waitingForCache")
-      }
+      selectedMedia = selectedMedia?.forPlayer(position: playbackMs, endpoint: next.preview)
       browser?.suspendForPlayer()
       return
     }
@@ -222,15 +217,14 @@ final class LibraryStore: ObservableObject {
     if switching { releasePlaybackDownload() }
     forgetPlaybackPreparation()
     if !next.inlineCaptions { browser?.suspendForPlayer() }
-    var item = source
-    if let original { item["original"] = original }
+    var item = next
     if let cache = streamCache, !next.keepsPreview(cache.source) { downloads.discardPreview() }
     if next.supportsPreview { prepareStream(&item) }
-    playback.select(start: item.n("position"), length: item.n("duration"))
-    playbackCaptions.select(sameSeries: item.isEpisode && selected?.collectionID == item.collectionID)
+    playback.select(start: item.position, length: item.duration)
+    playbackCaptions.select(sameSeries: item.row.isEpisode && selectedMedia?.row.collectionID == item.row.collectionID)
     autoOffer = []
     previousWebRun = nil
-    selected = item
+    selectedMedia = item
     subtitles.reset()
     loadSubtitleSnapshot()
   }
@@ -244,7 +238,7 @@ final class LibraryStore: ObservableObject {
     autoOffer = []
     if listening || following || cloudSession != nil { cancel() }
     openingCover = nil
-    selected = nil
+    selectedMedia = nil
     subtitles.reset()
     launch { try await self.reload() }
   }
@@ -253,7 +247,7 @@ final class LibraryStore: ObservableObject {
     captionTask = CaptionTask()
   }
 
-  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selected != nil && !subtitleSnapshot.isLoaded) }
+  var hasActiveTask: Bool { taskRunning || subtitles.choosingTrack || (selectedMedia != nil && !subtitleSnapshot.isLoaded) }
 
   func prepareTranslation(_ key: String, session: String = UUID().uuidString) -> (String, Int) {
     let position = key == id ? captionPosition : 0

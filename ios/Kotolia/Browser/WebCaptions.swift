@@ -36,7 +36,7 @@ struct WebCaptions: View {
           "page":address.absoluteString, "videoKey":page.info.s("videoKey")]).identifier
       try await store.reload()
       guard store.browser === page, page.current == address, page.activeVideo == url,
-            store.selected == nil, page.info.n("inlineControls") == 1,
+            store.selectedMedia == nil, page.info.n("inlineControls") == 1,
             var item = store.playableMedia.first(where: { $0.identifier == key }) else { return }
       item["webLive"] = live ? 1 : 0
       if !inPlayer { item["webCaptionSource"] = url.absoluteString }
@@ -50,7 +50,7 @@ struct WebCaptions: View {
     recent = ""
     expires = .distantPast
     guard !source.isEmpty else { return }
-    let player = store.selected?.n("browserMedia") == 1 ? "webPlayer" : "inline"
+    let player = store.selectedMedia?.browserMedia == true ? "webPlayer" : "inline"
     while !Task.isCancelled {
       let result = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.\(player)')]?.frame()")
       guard !Task.isCancelled, store.webCaptionSource == source else { return }

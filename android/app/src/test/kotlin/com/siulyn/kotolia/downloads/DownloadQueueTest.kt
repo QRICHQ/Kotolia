@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.downloads
 
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.MemorySettings
 import com.siulyn.kotolia.core.obj
 import kotlinx.coroutines.Job
@@ -14,14 +15,14 @@ class DownloadQueueTest {
         val source = "https://example.org/event.m3u8"
         val preview = PlaybackDownload(source, "Test", 0, "event").apply { endpoint = "local-preview" }
         val page = obj("duration" to 30000, "webCaptionSource" to source, "waitingForCache" to preview.token)
-        assertFalse(preview.withPreview(page).optBoolean("webLive"))
+        assertFalse(MediaRecord(page).withPreview(preview.endpoint, preview.live).row.optBoolean("webLive"))
         preview.live = true
-        val ready = preview.withPreview(page)
+        val ready = MediaRecord(page).withPreview(preview.endpoint, preview.live).row
         assertTrue(ready.getBoolean("webLive"))
         assertEquals(preview.endpoint, ready.getString("preview"))
         assertFalse(ready.has("waitingForCache"))
         assertTrue(page.has("waitingForCache"))
-        assertFalse(preview.withPreview(obj("url" to source)).has("webLive"))
+        assertFalse(MediaRecord(obj("url" to source)).withPreview(preview.endpoint, preview.live).row.has("webLive"))
     }
 
     @Test fun changesInCapacitySkipCancelledJobsAndKeepAdmittedOnes() {

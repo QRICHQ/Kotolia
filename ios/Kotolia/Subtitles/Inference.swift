@@ -33,7 +33,7 @@ extension LibraryStore {
     guard !hasActiveTask else { return }
     let split = split ?? captionSplit(resuming: translate && !automatic && intent == .pending)
     let local = selectedMedia?.stream != true
-    let original = selected?["original"] as? OriginalVideo
+    let original = selectedMedia?.original
     let windowed = local && (1...86_400_000).contains(playbackDuration) && autoTranslate
     let missing = inferenceRequirements(translate, intent: intent, split: split, automatic: automatic)
     if !missing.isEmpty {

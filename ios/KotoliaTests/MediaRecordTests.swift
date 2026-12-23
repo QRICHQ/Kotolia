@@ -2,6 +2,21 @@ import XCTest
 @testable import Kotolia
 
 final class MediaRecordTests: XCTestCase {
+  func testPlayerHandoffAndLateCacheCallbacks() {
+    let page = MediaRecord(row: ["tracks": 2, "webCaptionSource": "page", "extra": 9]).waitingFor("new")
+    XCTAssertTrue(page.hasSubtitleVersions)
+    XCTAssertFalse(MediaRecord(row: [:]).hasSubtitleVersions)
+    XCTAssertTrue(page.finishingWait("old").isWaitingForCache)
+    XCTAssertTrue(page.forPlayer(position: 45).isWaitingForCache)
+    let player = page.forPlayer(position: 45, endpoint: "preview")
+    XCTAssertFalse(player.inlineCaptions)
+    XCTAssertEqual(player.position, 45)
+    XCTAssertEqual(player.detachingPreview("old", position: 55).playbackURL, "preview")
+    XCTAssertFalse(player.isWaitingForCache)
+    XCTAssertEqual(player.row.n("extra"), 9)
+    XCTAssertTrue(page.inlineCaptions)
+  }
+
   private let next = MediaRecord(row: ["id": "a"])
   private func source(_ fields: Record = [:]) -> MediaRecord {
     let stream: Record = ["id": "a", "kind": "online_stream", "url": "https://example.org/video.mp4"]

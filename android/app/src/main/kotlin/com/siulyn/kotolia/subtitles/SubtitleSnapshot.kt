@@ -14,6 +14,12 @@ internal class SubtitleSnapshot(
     // An empty timeline can be a completed read with no speech.
     val isLoaded = view.has("rows")
     val offsetMs = view.optLong("offset")
+    val translatedCount get() = view.optLong("translated")
+    val requiredCount get() = view.optLong("required")
+    val recognizedMs get() = view.optLong("recognizedMs")
+    val plannedMs get() = view.optLong("plannedMs")
+    val hasRuns get() = view.optJSONArray("runs")?.length()?.let { it > 0 } == true
+    val translations get() = view.list("versions")
     val version = SubtitleVersion(view)
     val timeline = CueTimeline(view.list("rows"), previous)
 

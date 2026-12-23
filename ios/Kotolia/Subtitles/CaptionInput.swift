@@ -20,7 +20,7 @@ extension LibraryStore: CaptionRuntime {
 }
 
 extension LibraryStore: CaptionInput {
-  var captionEndpoint: String? { selected?.s("preview") }
+  var captionEndpoint: String? { selectedMedia?.preview }
 
   func yieldCaptionTraffic() async throws {
     try await playbackTraffic.yieldToPlayer()

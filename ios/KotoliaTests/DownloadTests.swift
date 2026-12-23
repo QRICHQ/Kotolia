@@ -19,9 +19,9 @@ final class DownloadTests: XCTestCase {
     store.attachPreview(current)
     store.detachPreview(previous)
     XCTAssertEqual(store.selectedMedia?.preview, current.endpoint)
-    XCTAssertNil(store.selected?["waitingForCache"])
+    XCTAssertNil(store.selectedMedia?.row["waitingForCache"])
     store.detachPreview(current)
-    XCTAssertNil(store.selected?["preview"])
+    XCTAssertNil(store.selectedMedia?.row["preview"])
     XCTAssertEqual(store.selectedMedia?.position, 80)
     XCTAssertNil(store.pendingPlayback)
   }
@@ -31,14 +31,14 @@ final class DownloadTests: XCTestCase {
     let preview = PlaybackDownload(source, "Test", 0, "event")
     preview.endpoint = "local-preview"
     let page: Record = ["duration": 30_000, "webCaptionSource": source.absoluteString, "waitingForCache": preview.token]
-    XCTAssertEqual(preview.withPreview(page).n("webLive"), 0)
+    XCTAssertEqual(MediaRecord(row: page).withPreview(preview.endpoint, live: preview.live).row.n("webLive"), 0)
     preview.live = true
-    let ready = preview.withPreview(page)
+    let ready = MediaRecord(row: page).withPreview(preview.endpoint, live: preview.live).row
     XCTAssertEqual(ready.n("webLive"), 1)
     XCTAssertEqual(ready.s("preview"), preview.endpoint)
     XCTAssertNil(ready["waitingForCache"])
     XCTAssertEqual(page.s("waitingForCache"), preview.token)
-    XCTAssertNil(preview.withPreview(["url": source.absoluteString])["webLive"])
+    XCTAssertNil(MediaRecord(row: ["url": source.absoluteString]).withPreview(preview.endpoint, live: preview.live).row["webLive"])
   }
 
   func testOnlyDisposablePreviewIsCancelledWhenPlayerCloses() async throws {

@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,10 +27,10 @@ import com.siulyn.kotolia.shared.SoftAlert
 
 @Composable
 internal fun StudioMenu(
-    store: LibraryStore, media: RowData, rows: List<RowData>, mode: String, setMode: (String) -> Unit, add: () -> Unit,
+    store: LibraryStore, media: MediaRecord, rows: List<RowData>, mode: String, setMode: (String) -> Unit, add: () -> Unit,
 ) {
-    val view = store.studio
-    val online = media.s("kind") == "online_stream"
+    val snapshot = store.subtitleSnapshot
+    val online = media.stream
     var open by remember { mutableStateOf(false) }
     var sheet by remember { mutableIntStateOf(0) }
     val files = rememberStudioFiles(store, media, mode)
@@ -46,7 +47,7 @@ internal fun StudioMenu(
                 })
             }
             if (online) {
-                val session = store.saving?.takeIf { it.source == media.s("url") }
+                val session = store.saving?.takeIf { it.source == media.url }
                 PopMenuItem(
                     { Text(when {
                         session == null -> stringResource(R.string.download)
@@ -55,7 +56,7 @@ internal fun StudioMenu(
                     }) },
                     {
                         open = false
-                        if (session == null) store.downloadVideo(media.s("url"), media.s("title"), store.playbackMs, play = true)
+                        if (session == null) store.downloadVideo(media.url, media.title, store.playbackMs, play = true)
                         else session.worker?.cancel()
                     },
                     enabled = session?.finalizing != true && session?.completed != true,
@@ -67,13 +68,13 @@ internal fun StudioMenu(
                 buildList { if (written) add(R.string.subtitle_display) },
                 buildList {
                     if (written && store.supportsTranslation) add(R.string.retranslate_all)
-                    if (written && view.s("translation").isNotEmpty()) add(R.string.clear_translation)
+                    if (written && snapshot.version.translation.isNotEmpty()) add(R.string.clear_translation)
                 },
                 buildList {
                     add(R.string.import_srt)
                     add(R.string.add_a_line)
                     if (written) add(R.string.create_subtitles)
-                    if (written || store.sourceTracks.isNotEmpty() || view.list("runs").isNotEmpty()) add(R.string.switch_version)
+                    if (written || store.sourceTracks.isNotEmpty() || snapshot.hasRuns) add(R.string.switch_version)
                     if (written) add(R.string.adjust_timing)
                 },
                 buildList { if (written) add(R.string.export_subtitles) },
@@ -104,8 +105,8 @@ internal fun StudioMenu(
         R.string.retranslate_all -> TranslationDialog(store, TranslationMode.All, close = close)
         R.string.switch_version -> VersionDialog(store, close)
         R.string.clear_translation -> {
-            val versions = view.list("versions")
-            val index = versions.indexOfFirst { it.s("id") == view.s("translation") }
+            val versions = snapshot.translations
+            val index = versions.indexOfFirst { it.s("id") == snapshot.version.translation }
             val version = versions.getOrNull(index) ?: return
             val translated = rows.filter { it.s("translation").isNotBlank() }
             Confirm(
@@ -128,7 +129,7 @@ internal fun StudioMenu(
                                 Text((if (name == mode) "✓  " else "") + label)
                             }
                         R.string.adjust_timing -> {
-                            var offset by remember { mutableIntStateOf(view.optInt("offset")) }
+                            var offset by remember { mutableIntStateOf(snapshot.offsetMs.toInt()) }
                             Text(stringResource(R.string.time_offset, offset))
                             Row {
                                 for (step in listOf(-100, 100)) TextButton({ offset += step }) {

@@ -4,13 +4,13 @@ import SwiftUI
 struct PlayerCaptionPrompt: ViewModifier {
   @Binding var presented: Bool
   @Binding var mode: String
-  let media: Record
+  let media: MediaRecord
   let time: Int
   @EnvironmentObject private var store: LibraryStore
   @AppStorage("language") private var language = "auto"
   @AppStorage("style") private var style = "natural"
   @State private var importing = false
-  private var online: Bool { media.s("kind") == "online_stream" }
+  private var online: Bool { media.stream }
   private var missing: [Record] {
     online ? store.playbackRequirements(translate: store.canAutoTranslate) : store.inferenceRequirements(false)
   }
@@ -18,7 +18,7 @@ struct PlayerCaptionPrompt: ViewModifier {
   func body(content: Content) -> some View {
     content.alert("Create subtitles", isPresented: $presented) {
       Button(missing.isEmpty ? AppLanguage.text("Start") : AppLanguage.text("Download and start")) {
-        guard store.id == media.identifier, !store.hasActiveTask, store.timeline.rows.isEmpty,
+        guard store.id == media.id, !store.hasActiveTask, store.timeline.rows.isEmpty,
               store.pictureCues.isEmpty else { return }
         if mode == "hidden" { mode = UserDefaults.standard.string(forKey: "subtitleMode") ?? "bilingual" }
         if online { store.listen(CaptionStart(position: time, bilingual: store.canAutoTranslate), missing: missing) }
@@ -29,7 +29,7 @@ struct PlayerCaptionPrompt: ViewModifier {
     } message: {
       Text(message)
     }
-    .subtitleImporter(isPresented: $importing, mediaID: media.identifier, store: store)
+    .subtitleImporter(isPresented: $importing, mediaID: media.id, store: store)
   }
 
   private var message: String {

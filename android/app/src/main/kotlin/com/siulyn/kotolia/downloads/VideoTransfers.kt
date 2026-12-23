@@ -15,7 +15,6 @@ import java.io.File
 import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.*
-import org.json.JSONObject
 
 internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     prefs.getString("transientPreview", null)?.let { key ->
@@ -32,35 +31,34 @@ internal suspend fun LibraryStore.cleanAbandonedPreviews() {
     }
 }
 
-internal fun LibraryStore.prepareStream(next: MediaRecord): JSONObject {
-    val item = next.row
+internal fun LibraryStore.prepareStream(next: MediaRecord): MediaRecord {
     val source = next.url
     if (streamCache?.source != source || !next.supportsPreview) downloads.discardPreview()
-    if (!next.supportsPreview) return item
-    val ext = downloadableExtension(source) ?: return item
-    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == item.s("id"))) && !it.completed && !it.queued }
+    if (!next.supportsPreview) return next
+    val ext = downloadableExtension(source) ?: return next
+    val shared = (transfers + listOfNotNull(streamCache)).firstOrNull { (it.source == source || (it.mediaId.isNotEmpty() && it.mediaId == next.id)) && !it.completed && !it.queued }
     if (shared != null) {
-        if (shared.mediaId.isEmpty()) shared.mediaId = item.s("id")
-        if (shared.endpoint.isNotEmpty()) return shared.withPreview(item)
-        if (!shared.plainTransfer && !shared.finalizing) return JSONObject(item.toString()).put("waitingForCache", shared.token)
-        return item
+        if (shared.mediaId.isEmpty()) shared.mediaId = next.id
+        if (shared.endpoint.isNotEmpty()) return next.withPreview(shared.endpoint, shared.live)
+        if (!shared.plainTransfer && !shared.finalizing) return next.waitingFor(shared.token)
+        return next
     }
-    if (!source.startsWith("nas://") && state.list("tasks").any { it.s("url") == source }) return item
+    if (!source.startsWith("nas://") && state.list("tasks").any { it.s("url") == source }) return next
     val key = UUID.randomUUID().toString()
-    val session = PlaybackDownload(source, item.s("title"), item.optLong("position"), key)
+    val session = PlaybackDownload(source, next.title, next.position, key)
     session.onDemand = true
-    session.mediaId = item.s("id")
+    session.mediaId = next.id
     downloads.preview = session
     prefs.edit { putString("transientPreview", key) }
     runTransfer(session, ext)
-    return JSONObject(item.toString()).put("waitingForCache", session.token)
+    return next.waitingFor(session.token)
 }
 
 private suspend fun LibraryStore.discardFailedPreview(session: PlaybackDownload, error: Exception) {
     val source = session.source
     val key = session.key
     if (source.startsWith("nas://") && streamCache === session && error !is CancellationException) {
-        if (selected?.s("url") == source) close()
+        if (selectedMedia?.url == source) close()
         note = message(serverError(error))
     }
     if (streamCache === session) downloads.preview = null
@@ -193,7 +191,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
                 Diagnostics.event("download.completed")
                 session.completed = true
                 session.mediaId = saved.s("id")
-                if (session.endpoint.isEmpty() || selected?.s("preview") != session.endpoint) releasePlaybackDownload(session)
+                if (session.endpoint.isEmpty() || selectedMedia?.preview != session.endpoint) releasePlaybackDownload(session)
                 else if (hls) prefs.edit { putString("finishedPreview", key) }
                 note = message(R.string.saved_to_library)
             }

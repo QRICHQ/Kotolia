@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.subtitles
 
+import com.siulyn.kotolia.core.MediaRecord
 import com.siulyn.kotolia.core.SubtitleCommand
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,7 +11,6 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.UserFailure
 import com.siulyn.kotolia.core.checkForUser
 import com.siulyn.kotolia.app.LibraryStore
-import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,9 +18,9 @@ import kotlinx.coroutines.withContext
 internal class StudioFiles(val load: () -> Unit, val save: (String) -> Unit)
 
 @Composable
-internal fun rememberStudioFiles(store: LibraryStore, media: RowData, mode: String): StudioFiles {
+internal fun rememberStudioFiles(store: LibraryStore, media: MediaRecord, mode: String): StudioFiles {
     val resolver = LocalContext.current.contentResolver
-    val id = media.s("id")
+    val id = media.id
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) store.launch {
             val text = withContext(Dispatchers.IO) {
@@ -63,6 +63,6 @@ internal fun rememberStudioFiles(store: LibraryStore, media: RowData, mode: Stri
         run = store.subtitleVersion.run
         translation = store.subtitleVersion.translation
         track = if (mode == "original" || mode == "translation") mode else "bilingual"
-        save.launch(media.s("title").substringBeforeLast('.') + "." + ext)
+        save.launch(media.title.substringBeforeLast('.') + "." + ext)
     }
 }

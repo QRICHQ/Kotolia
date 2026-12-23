@@ -82,15 +82,6 @@ final class PlaybackDownload: ObservableObject {
     self.key = key
   }
 
-  func withPreview(_ item: Record) -> Record {
-    var result = item
-    result["preview"] = endpoint
-    result.removeValue(forKey: "waitingForCache")
-    // A growing HLS event can expose a finite duration in the web player.
-    if live && !item.s("webCaptionSource").isEmpty { result["webLive"] = 1 }
-    return result
-  }
-
   func begin(_ store: LibraryStore, _ options: Record) async throws {
     traffic = store.playbackTraffic
     var args = options
@@ -123,12 +114,9 @@ final class PlaybackDownload: ObservableObject {
 
   private func show(_ store: LibraryStore) async throws {
     guard store.pendingPlayback == token, store.transfers.contains(where: { $0 === self }) else { return }
-    if var selected = store.selected, selected.s("preview") == endpoint {
+    if let selected = store.selectedMedia, selected.preview == endpoint {
       store.pendingPlayback = nil
-      if !store.webCaptionSource.isEmpty {
-        selected.removeValue(forKey: "webCaptionSource")
-        store.select(selected)
-      }
+      if selected.inlineCaptions { store.select(selected.forPlayer().row) }
       return
     }
     if mediaID.isEmpty {

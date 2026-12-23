@@ -146,7 +146,7 @@ internal class WebMedia(private val store: LibraryStore) {
             web.isHapticFeedbackEnabled = !result.optBoolean("inlineControls")
             val source = result.s("source")
             if (source != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
-            val matches = if (store.selected?.optBoolean("browserMedia") == true)
+            val matches = if (store.selectedMedia?.browserMedia == true)
                 result.s("webSource") == store.webCaptionSource
             else store.webCaptionSource == source && result.optBoolean("inlineControls")
             if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
@@ -162,7 +162,7 @@ internal class WebMedia(private val store: LibraryStore) {
 
     private fun handleInlineAction(web: WebView, source: String, host: String, action: InlineVideoAction) {
         when (action) {
-            InlineVideoAction.Generate -> if (store.selected == null) prompt = source
+            InlineVideoAction.Generate -> if (store.selectedMedia == null) prompt = source
             InlineVideoAction.Stop -> if (store.webCaptionSource == source) store.close()
             InlineVideoAction.Download -> if (store.transfers.none { it.source == source }) {
                 open(web, source, web.title ?: host, false)

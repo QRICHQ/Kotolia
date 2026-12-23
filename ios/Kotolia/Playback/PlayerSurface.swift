@@ -236,9 +236,9 @@ struct PlayerSurface: View {
   }
 
   private var coverage: some View {
-    let source = store.selected?.s("url")
+    let source = store.selectedMedia?.url
     let cached = store.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
-    let local = store.selected?.s("kind") != "online_stream"
+    let local = store.selectedMedia?.stream != true
     let buffered = player.currentItem?.loadedTimeRanges.map { $0.timeRangeValue } ?? []
     let captions = store.studio.list("captionRanges")
     // The system slider owns the thumb and played fill above this track.

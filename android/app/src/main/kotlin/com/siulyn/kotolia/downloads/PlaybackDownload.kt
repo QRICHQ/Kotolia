@@ -70,13 +70,6 @@ internal class PlaybackDownload(
         }
     }
 
-    fun withPreview(item: JSONObject) = JSONObject(item.toString()).apply {
-        put("preview", endpoint)
-        remove("waitingForCache")
-        // A growing HLS event can expose a finite duration in the web player.
-        if (live && s("webCaptionSource").isNotEmpty()) put("webLive", true)
-    }
-
     suspend fun begin(store: LibraryStore, vararg args: Pair<String, Any>) {
         val url = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
         withContext(Dispatchers.Main) {
@@ -104,11 +97,10 @@ internal class PlaybackDownload(
 
     private suspend fun show(store: LibraryStore) {
         if (store.pendingPlayback != token || this !in store.transfers) return
-        if (store.selected?.s("preview") == endpoint) {
+        val selected = store.selectedMedia
+        if (selected?.preview == endpoint) {
             store.pendingPlayback = null
-            if (store.webCaptionSource.isNotEmpty()) store.select(JSONObject(store.selected.toString()).apply {
-                remove("webCaptionSource")
-            })
+            if (selected.inlineCaptions) store.select(selected.forPlayer().row)
             return
         }
         if (mediaId.isEmpty()) mediaId = store.request("add", "url" to source, "title" to title, "playOnly" to true).s("id")

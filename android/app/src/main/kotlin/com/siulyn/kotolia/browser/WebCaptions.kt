@@ -43,7 +43,7 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
         val id = store.request("add", "title" to title, "url" to source, "playOnly" to true,
             "page" to page, "videoKey" to info.s("videoKey")).s("id")
         store.reload()
-        if (epoch != generation || blocked || source != info.s("source") || store.selected != null ||
+        if (epoch != generation || blocked || source != info.s("source") || store.selectedMedia != null ||
             !store.prefs.getBoolean("inlinePlayer", true)) return@launch
         val item = store.playableMedia.firstOrNull { it.s("id") == id } ?: return@launch
         store.select(JSONObject(item.toString()).put("webCaptionSource", if (inPlayer) "" else source).put("webLive", live)
@@ -75,7 +75,7 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     if (store.autoOffer.isNotEmpty()) SubtitleOffer(store)
     var frame by remember(source) { mutableStateOf(JSONObject()) }
     LaunchedEffect(source, web) {
-        val player = if (store.selected?.optBoolean("browserMedia") == true) "webPlayer" else "inline"
+        val player = if (store.selectedMedia?.browserMedia == true) "webPlayer" else "inline"
         while (isActive) {
             web.evaluateJavascript("document[Symbol.for('kotolia.$player')]?.frame()") { raw ->
                 if (!isActive || store.webCaptionSource != source) return@evaluateJavascript

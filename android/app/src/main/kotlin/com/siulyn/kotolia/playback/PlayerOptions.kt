@@ -145,4 +145,4 @@ internal fun rememberPlayerOptions(store: LibraryStore): PlayerOptions =
                 saved.getOrNull(8)?.let { direction = ScreenDirection.valueOf(it as String) }
             }
         },
-    )) { PlayerOptions(store.prefs, store.holdSpeed, store.selected?.optInt("tracks") == 0) }
+    )) { PlayerOptions(store.prefs, store.holdSpeed, store.selectedMedia?.subtitleVersionCount == 0) }

@@ -12,22 +12,22 @@ extension LibraryStore {
   }
 
   // Select a native-only endpoint. Never pass its token to page scripts.
-  func prepareStream(_ item: inout Record) {
-    guard let source = try? PlaybackDownload.mediaURL(item.s("url")), PlaybackDownload.supports(source) else { return }
+  func prepareStream(_ item: inout MediaRecord) {
+    guard let source = try? PlaybackDownload.mediaURL(item.url), PlaybackDownload.supports(source) else { return }
     if let session = (transfers + [streamCache].compactMap({ $0 })).first(where: {
-      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.identifier)) && !$0.completed && !$0.queued
+      ($0.source == source || (!$0.mediaID.isEmpty && $0.mediaID == item.id)) && !$0.completed && !$0.queued
     }) {
-      if session.mediaID.isEmpty { session.mediaID = item.identifier }
-      if !session.endpoint.isEmpty { item = session.withPreview(item) }
-      else if !session.plainTransfer && !session.finalizing { item["waitingForCache"] = session.token }
+      if session.mediaID.isEmpty { session.mediaID = item.id }
+      if !session.endpoint.isEmpty { item = item.withPreview(session.endpoint, live: session.live) }
+      else if !session.plainTransfer && !session.finalizing { item = item.waitingFor(session.token) }
       return
     }
     guard source.scheme == "nas" || !state.list("tasks").contains(where: { $0.s("url") == source.absoluteString }) else { return }
     let key = UUID().uuidString
-    let session = PlaybackDownload(source, item.s("title"), item.n("position"), key)
-    session.mediaID = item.identifier
+    let session = PlaybackDownload(source, item.title, item.position, key)
+    session.mediaID = item.id
     session.onDemand = true
-    item["waitingForCache"] = session.token
+    item = item.waitingFor(session.token)
     downloads.preview = session
     UserDefaults.standard.set(key, forKey: "transientPreview")
     runTransfer(session)
@@ -89,7 +89,7 @@ extension LibraryStore {
   private func discardFailedPreview(_ session: PlaybackDownload) {
     let source = session.source, key = session.key
     if source.scheme == "nas", streamCache === session, !Task.isCancelled {
-      if selected?.s("url") == source.absoluteString { close() }
+      if selectedMedia?.url == source.absoluteString { close() }
       note = AppLanguage.text("Could not read this server. Check the address, permissions and network.")
     }
     if streamCache === session { downloads.preview = nil }
@@ -149,7 +149,7 @@ extension LibraryStore {
         if hls && manager.fileExists(atPath: dest.path) { session.mergedVideo = dest }
         session.completed = true
         session.mediaID = saved.identifier
-        if session.endpoint.isEmpty || selected?.s("preview") != session.endpoint { releasePlaybackDownload(session) }
+        if session.endpoint.isEmpty || selectedMedia?.preview != session.endpoint { releasePlaybackDownload(session) }
         else if hls { UserDefaults.standard.set(key, forKey: "finishedPreview") }
         note = AppLanguage.text("Saved to library")
       } catch {

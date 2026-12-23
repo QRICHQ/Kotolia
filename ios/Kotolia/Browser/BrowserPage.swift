@@ -261,7 +261,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     protected = protected || result.n("blocked") == 1
     if protected || result.n("inlineControls") != 1 || result.s("source") != captionPrompt?.absoluteString { captionPrompt = nil }
     if let store, store.browser === self, !store.webCaptionSource.isEmpty,
-       protected || (store.selected?.n("browserMedia") == 1
+       protected || (store.selectedMedia?.browserMedia == true
         ? store.webCaptionSource != result.s("webSource")
         : result.n("inlineControls") != 1 || store.webCaptionSource != result.s("source")) { store.close() }
     if let menu = playbackMenu, protected || result.n("settingsID") != menu.id { playbackMenu = nil }
@@ -288,7 +288,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   private func handleInlineAction(_ action: InlineVideoAction, video: URL, host: String) {
     switch action {
     case .generate:
-      if store?.selected == nil { captionPrompt = video }
+      if store?.selectedMedia == nil { captionPrompt = video }
     case .stop:
       if store?.webCaptionSource == video.absoluteString { store?.close() }
     case .download:

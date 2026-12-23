@@ -8,6 +8,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaRecordTest {
+    @Test fun playerHandoffKeepsTheVersionCountAndOnlyClearsWaitForANewEndpoint() {
+        val page = MediaRecord(obj("tracks" to 2, "webCaptionSource" to "page", "extra" to 9)).waitingFor("new")
+        assertTrue(page.hasSubtitleVersions)
+        assertFalse(MediaRecord(obj()).hasSubtitleVersions)
+        assertTrue(page.forPlayer(45).isWaitingForCache)
+        val player = page.forPlayer(45, "preview")
+        assertFalse(player.inlineCaptions)
+        assertEquals(45L, player.position)
+        assertEquals("preview", player.playbackUrl)
+        assertFalse(player.isWaitingForCache)
+        assertEquals(9, player.row.getInt("extra"))
+        assertTrue(page.inlineCaptions)
+    }
+
     private val next = MediaRecord(obj("id" to "a"))
     private fun source(vararg fields: Pair<String, Any>) =
         MediaRecord(obj("id" to "a", "kind" to "online_stream", *fields))
@@ -18,11 +32,11 @@ class MediaRecordTest {
         assertNull(media.finishingWait("old"))
         assertNull(media.detachingPreview("old", 80))
         assertNull(next.detachingPreview("", 80))
-        val detached = MediaRecord(requireNotNull(media.detachingPreview("active", 80)))
+        val detached = requireNotNull(media.detachingPreview("active", 80))
         assertEquals(80L, detached.position)
         assertEquals("new", detached.cacheToken)
         assertFalse(detached.row.has("preview"))
-        assertFalse(requireNotNull(detached.finishingWait("new")).has("waitingForCache"))
+        assertFalse(requireNotNull(detached.finishingWait("new")).row.has("waitingForCache"))
         assertEquals("active", media.preview)
         assertEquals(30L, media.position)
     }

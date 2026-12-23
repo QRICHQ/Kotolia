@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.library
 
+import com.siulyn.kotolia.core.MediaRecord
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -53,7 +54,7 @@ internal fun LibraryVideoRow(store: LibraryStore, video: RowData, remove: () -> 
                 val soft = MaterialTheme.colorScheme.onSurfaceVariant
                 Text(stringResource(R.string.library_episode, video.optInt("episode", 1)), style = MaterialTheme.typography.bodySmall, color = soft)
                 if (time != null) Text(time, style = MaterialTheme.typography.bodySmall, color = soft)
-                if (video.optInt("tracks") > 0) Icon(Icons.Rounded.ClosedCaption, stringResource(R.string.subtitles), Modifier.size(15.dp), tint = soft)
+                if (MediaRecord(video).hasSubtitleVersions) Icon(Icons.Rounded.ClosedCaption, stringResource(R.string.subtitles), Modifier.size(15.dp), tint = soft)
                 if (favorite) Icon(Icons.Rounded.Star, stringResource(R.string.in_favorites), Modifier.size(15.dp), tint = Color(0xFFE8A317))
             }
             if (!video.onDevice || video.s("kind") == "downloaded") SourceLabel(store, video, MaterialTheme.colorScheme.onSurfaceVariant)
