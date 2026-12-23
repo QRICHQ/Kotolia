@@ -23,6 +23,7 @@ import com.siulyn.kotolia.core.TranslationBackend
 import com.siulyn.kotolia.core.localizedCoreMessage
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.DownloadManager
+import com.siulyn.kotolia.downloads.DownloadRuntime
 import com.siulyn.kotolia.downloads.PlaybackDownload
 import com.siulyn.kotolia.downloads.prepareStream
 import com.siulyn.kotolia.downloads.cleanAbandonedPreviews
@@ -80,6 +81,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     val stopping get() = tasks.stopping
     var taskLabel: String by tasks::label
     val downloads = DownloadManager(prefs)
+    val downloadRuntime = DownloadRuntime(this)
     val playbackTraffic get() = downloads.traffic
     val streamCache get() = downloads.preview
     val transfers get() = downloads.queue.transfers

@@ -4,9 +4,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.core.checkForUser
-import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.list
-import com.siulyn.kotolia.core.s
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -15,9 +13,10 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal class PlaybackDownload(
-    val source: String, val title: String, private val position: Long, val key: String,
+    val source: String, val title: String, val position: Long, val key: String,
 ) {
-    private var requestedStart = 0L
+    var requestedStart = 0L
+        private set
     private var opening = false
     private enum class Phase { Queued, Transferring, Finalizing, Completed }
     private enum class Purpose { Preview, Promoted, Save }
@@ -78,9 +77,9 @@ internal class PlaybackDownload(
     @Volatile var captionManifest: String? = null
     @Volatile var rangeValidator = ""
     var mediaId = ""
-    fun startingPlayback(store: LibraryStore) =
+    fun startingPlayback(runtime: DownloadRuntime) =
         streaming || (!plainTransfer && endpoint.isEmpty() &&
-            (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
+            (runtime.pendingPlayback == token || runtime.cacheToken == token))
 
     var registerSave: (suspend () -> Unit)? = null
     var endpoint by mutableStateOf("")
@@ -112,52 +111,32 @@ internal class PlaybackDownload(
         }
     }
 
-    suspend fun begin(store: LibraryStore, vararg args: Pair<String, Any>) {
-        val url = store.request("previewOpen", "id" to key, "token" to token, "onDemand" to onDemand, *args).s("url")
+    suspend fun begin(runtime: DownloadRuntime, vararg args: Pair<String, Any>) {
+        val url = runtime.open(this, *args)
         withContext(Dispatchers.Main) {
             endpoint = url
-            store.attachPreview(this@PlaybackDownload)
-            if (store.pendingPlayback == token) requestPlay(store, requestedStart)
+            runtime.attachPreview(this@PlaybackDownload)
+            if (runtime.pendingPlayback == token) requestPlay(runtime, requestedStart)
         }
     }
 
-    fun requestPlay(store: LibraryStore, start: Long) {
-        store.pendingPlayback = token
+    fun requestPlay(runtime: DownloadRuntime, start: Long) {
+        runtime.pendingPlayback = token
         requestedStart = start
         if (plainTransfer) {
-            store.pendingPlayback = null
-            store.note = store.message(R.string.play_when_downloaded)
+            runtime.pendingPlayback = null
+            runtime.playWhenDownloaded()
             return
         }
         // Opening a player must never fail the transfer or block its producer.
         if (endpoint.isEmpty() || opening) return
         opening = true
-        store.launch {
-            try { show(store) } finally { opening = false }
+        runtime.launch {
+            try { runtime.show(this@PlaybackDownload) } finally { opening = false }
         }
     }
 
-    private suspend fun show(store: LibraryStore) {
-        if (store.pendingPlayback != token || this !in store.transfers) return
-        val selected = store.selectedMedia
-        if (selected?.preview == endpoint) {
-            store.pendingPlayback = null
-            if (selected.inlineCaptions) store.select(selected.forPlayer().row)
-            return
-        }
-        if (mediaId.isEmpty()) mediaId = store.request("add", "url" to source, "title" to title, "playOnly" to true).s("id")
-        store.reload()
-        if (store.pendingPlayback != token || this !in store.transfers) return
-        val item = store.playableMedia.first { it.s("id") == mediaId }
-        val row = JSONObject(item.toString())
-        if (item.s("kind") == "online_stream") row.put("preview", endpoint)
-        if (store.id == mediaId) row.put("position", store.playbackMs)
-        else if (requestedStart > 0) row.put("position", requestedStart)
-        else if (position > 0 && row.optLong("position") == 0L) row.put("position", position)
-        store.select(row)
-    }
-
-    suspend fun next(store: LibraryStore, done: Int = -1, parallel: Boolean = false): JSONObject {
+    suspend fun next(runtime: DownloadRuntime, done: Int = -1, parallel: Boolean = false): JSONObject {
         var finished = done
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -166,8 +145,7 @@ internal class PlaybackDownload(
                 withContext(Dispatchers.Main) { registerSave?.invoke() }
                 registerSave = null
             }
-            val plan = store.request("previewNext", "token" to token, "done" to finished, "save" to save, "wait" to onDemand, "parallel" to parallel,
-                "connections" to if (budget.limited || store.playbackTraffic.lowBuffer) 1 else store.downloads.segmentLimit)
+            val plan = runtime.next(this, finished, save, parallel)
             if (plan.has("downloaded")) downloaded = plan.list("downloaded")
             if (!plan.optBoolean("idle")) return plan
             finished = -1
@@ -175,7 +153,7 @@ internal class PlaybackDownload(
         }
     }
 
-    suspend fun direct(store: LibraryStore, file: File, ext: String) = withContext(Dispatchers.IO) {
+    suspend fun direct(runtime: DownloadRuntime, file: File, ext: String) = withContext(Dispatchers.IO) {
         fun open(from: Long, end: Long) = (URL(source).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 20000
@@ -186,18 +164,18 @@ internal class PlaybackDownload(
             if (streaming) throw CancellationException()
             withContext(Dispatchers.Main) {
                 transport = Transport.Plain
-                store.finishCacheWait(token)
+                runtime.finishCacheWait(token)
                 if (promoted) {
                     registerSave?.invoke()
                     registerSave = null
                 }
-                if (store.pendingPlayback == token) requestPlay(store, requestedStart)
+                if (runtime.pendingPlayback == token) requestPlay(runtime, requestedStart)
             }
             File(file.path + ".ranges").delete()
-            store.transfer(source, file, video = this@PlaybackDownload)
+            runtime.transferFile(this@PlaybackDownload, file)
         }
         if (File(file.path + ".resume").exists()) return@withContext plain()
-        val probe = budget.run(playback = startingPlayback(store)) {
+        val probe = budget.run(playback = startingPlayback(runtime)) {
             val request = open(0, 0)
             try {
                 request.checkThrottle()
@@ -214,8 +192,8 @@ internal class PlaybackDownload(
         val (length, validator) = probe
         rangeValidator = validator.orEmpty()
         total = length
-        begin(store, "length" to length, "ext" to ext, "source" to source, "validator" to rangeValidator)
-        fetchRanges(store, file, length, parallel = true) { start, count, chunk ->
+        begin(runtime, "length" to length, "ext" to ext, "source" to source, "validator" to rangeValidator)
+        fetchRanges(runtime, file, length, parallel = true) { start, count, chunk ->
             val end = start + count - 1
             val request = open(start, end)
             try {
@@ -223,7 +201,7 @@ internal class PlaybackDownload(
                 request.checkThrottle()
                 checkForUser(request.responseCode == 206 &&
                     request.getHeaderField("Content-Range") == "bytes $start-$end/$length") {
-                    store.message(R.string.video_changed)
+                    runtime.message(R.string.video_changed)
                 }
                 request.inputStream.use { input ->
                     chunk.outputStream().use { output ->
@@ -234,11 +212,11 @@ internal class PlaybackDownload(
                             val n = input.read(buffer)
                             if (n < 0) break
                             remaining -= n
-                            checkForUser(remaining >= 0) { store.message(R.string.file_size_mismatch) }
+                            checkForUser(remaining >= 0) { runtime.message(R.string.file_size_mismatch) }
                             output.write(buffer, 0, n)
                             received.addAndGet(n.toLong())
                         }
-                        checkForUser(remaining == 0) { store.message(R.string.resume_incomplete_file) }
+                        checkForUser(remaining == 0) { runtime.message(R.string.resume_incomplete_file) }
                     }
                 }
             } finally {

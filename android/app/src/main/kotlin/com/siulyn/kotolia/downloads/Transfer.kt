@@ -27,7 +27,7 @@ internal suspend fun LibraryStore.transfer(
     withContext(Dispatchers.IO) {
         // An on-demand segment is already requested by playback or recognition.
         // Repeated four-second delays per MiB can exhaust the caption reader timeout.
-        val background = video != null && !playback && !video.startingPlayback(this@transfer)
+        val background = video != null && !playback && !video.startingPlayback(this@transfer.downloadRuntime)
         if (background) playbackTraffic.yieldToPlayer(download = true)
         suspend fun perform() {
             transferFile(url, file, expected, limit, video, packOffset, responseUrl, background)

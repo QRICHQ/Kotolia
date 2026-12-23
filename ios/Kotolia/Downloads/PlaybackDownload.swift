@@ -74,11 +74,11 @@ final class PlaybackDownload: ObservableObject {
   let title: String
   let position: Int
   var mediaID = ""
-  private var requestedStart = 0
+  private(set) var requestedStart = 0
   private var opening = false
-  func startingPlayback(_ store: LibraryStore) -> Bool {
+  func startingPlayback(_ runtime: any DownloadRuntime) -> Bool {
     streaming || (!plainTransfer && endpoint.isEmpty &&
-      (store.pendingPlayback == token || store.selectedMedia?.cacheToken == token))
+      (runtime.pendingPlayback == token || runtime.cacheToken == token))
   }
 
   var registerSave: (() async throws -> Void)?
@@ -124,8 +124,8 @@ final class PlaybackDownload: ObservableObject {
     self.key = key
   }
 
-  func begin(_ store: LibraryStore, _ options: Record) async throws {
-    traffic = store.playbackTraffic
+  func begin(_ runtime: any DownloadRuntime, _ options: Record) async throws {
+    traffic = runtime.playbackTraffic
     var args = options
     args["onDemand"] = onDemand
     args["token"] = token
@@ -133,47 +133,25 @@ final class PlaybackDownload: ObservableObject {
     endpoint = try await Core.call("previewOpen", args).s("url")
     if let plan = options["plan"] as? Record { windows = HLSWindows(endpoint: endpoint, plan: plan, cache: file) }
     try Task.checkCancellation()
-    store.attachPreview(self)
-    if store.pendingPlayback == token { requestPlay(store, start: requestedStart) }
+    runtime.attachPreview(self)
+    if runtime.pendingPlayback == token { requestPlay(runtime, start: requestedStart) }
   }
 
-  func requestPlay(_ store: LibraryStore, start: Int) {
-    store.pendingPlayback = token
+  func requestPlay(_ runtime: any DownloadRuntime, start: Int) {
+    runtime.pendingPlayback = token
     requestedStart = start
     if plainTransfer {
-      store.pendingPlayback = nil
-      store.note = AppLanguage.text("This video can play once the download finishes.")
+      runtime.pendingPlayback = nil
+      runtime.playWhenDownloaded()
       return
     }
     guard !endpoint.isEmpty, !opening else { return }
     opening = true
     // Opening a player must never fail the transfer or block its producer.
-    store.launch {
+    runtime.launch {
       defer { self.opening = false }
-      try await self.show(store)
+      try await runtime.show(self)
     }
-  }
-
-  private func show(_ store: LibraryStore) async throws {
-    guard store.pendingPlayback == token, store.transfers.contains(where: { $0 === self }) else { return }
-    if let selected = store.selectedMedia, selected.preview == endpoint {
-      store.pendingPlayback = nil
-      if selected.inlineCaptions { store.select(selected.forPlayer().row) }
-      return
-    }
-    if mediaID.isEmpty {
-      mediaID = try await Core.call("add", ["url": source.absoluteString, "title": title, "playOnly": true]).identifier
-    }
-    try await store.reload()
-    guard store.pendingPlayback == token, store.transfers.contains(where: { $0 === self }) else { return }
-    guard var item = store.playableMedia.first(where: { $0.identifier == mediaID }) else {
-      throw Problem(AppLanguage.text("Video not found"))
-    }
-    if item.s("kind") == "online_stream" { item["preview"] = endpoint }
-    if store.id == mediaID { item["position"] = store.playbackMs }
-    else if requestedStart > 0 { item["position"] = requestedStart }
-    else if position > 0 && item.n("position") == 0 { item["position"] = position }
-    store.select(item)
   }
 
   func next(_ done: Int = -1, parallel: Bool = false) async throws -> Record {
@@ -194,23 +172,23 @@ final class PlaybackDownload: ObservableObject {
     }
   }
 
-  func direct(_ store: LibraryStore) async throws {
+  func direct(_ runtime: any DownloadRuntime) async throws {
     func plain() async throws {
       if streaming { throw CancellationError() }
       transport = .plain
-      store.finishCacheWait(token)
+      runtime.finishCacheWait(token)
       if promoted, let registerSave {
         try await registerSave()
         self.registerSave = nil
       }
-      if store.pendingPlayback == token { requestPlay(store, start: requestedStart) }
-      try? store.manager.removeItem(at: file.appendingPathExtension("ranges"))
-      try await store.transfer(source, to: file, video: self)
+      if runtime.pendingPlayback == token { requestPlay(runtime, start: requestedStart) }
+      try? FileManager.default.removeItem(at: file.appendingPathExtension("ranges"))
+      try await runtime.transferFile(self)
     }
-    if store.manager.fileExists(atPath: file.appendingPathExtension("resume").path) {
+    if FileManager.default.fileExists(atPath: file.appendingPathExtension("resume").path) {
       return try await plain()
     }
-    let header = try await budget.run(playback: startingPlayback(store)) {
+    let header = try await budget.run(playback: startingPlayback(runtime)) {
       let client = URLSession(configuration: .ephemeral)
       defer { client.invalidateAndCancel() }
       let (_, response) = try await client.bytes(for: rangeRequest(source, start: 0, count: 1))
@@ -226,9 +204,9 @@ final class PlaybackDownload: ObservableObject {
     let validator = (etag?.hasPrefix("W/") == false ? etag : nil) ?? response.value(forHTTPHeaderField: "Last-Modified")
     rangeValidator = validator ?? ""
     total = length
-    try await begin(store, ["length": length, "ext": source.pathExtension.lowercased(),
+    try await begin(runtime, ["length": length, "ext": source.pathExtension.lowercased(),
                             "source":source.absoluteString, "validator":validator ?? ""])
-    try await fetchRanges(store, length: length, parallel: true) { [self] from, count, chunk in
+    try await fetchRanges(runtime, length: length, parallel: true) { [self] from, count, chunk in
       var request = rangeRequest(source, start: from, count: count)
       if let validator { request.setValue(validator, forHTTPHeaderField: "If-Range") }
       let transfer = Transfer(chunk, count, count) { [weak self] delta, _, _ in

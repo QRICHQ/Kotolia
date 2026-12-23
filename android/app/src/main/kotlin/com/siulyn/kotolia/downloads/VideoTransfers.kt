@@ -102,7 +102,7 @@ internal fun LibraryStore.downloadVideo(
 ) {
     downloads.queue.matching(source, streamId, key)?.let { active ->
         if (active.queued) note = message(R.string.download_queued)
-        else if (play) active.requestPlay(this, position)
+        else if (play) active.requestPlay(downloadRuntime, position)
         else note = message(R.string.another_video_is_downloading)
         return
     }
@@ -125,7 +125,7 @@ internal fun LibraryStore.downloadVideo(
         }
         downloads.promote(stream)
         if (!play) note = message(R.string.added_to_downloads)
-        else stream.requestPlay(this, position)
+        else stream.requestPlay(downloadRuntime, position)
         return
     }
     val session = PlaybackDownload(source, title, position, existing?.id ?: key)
@@ -140,7 +140,7 @@ internal fun LibraryStore.downloadVideo(
         note = message(R.string.download_queued)
     } else if (!play) note = message(R.string.added_to_downloads)
     downloads.queue.add(session)
-    if (play && !session.queued) session.requestPlay(this, position)
+    if (play && !session.queued) session.requestPlay(downloadRuntime, position)
     runTransfer(session, ext)
 }
 
@@ -178,7 +178,7 @@ private fun LibraryStore.runTransfer(session: PlaybackDownload, ext: String) {
             when {
                 source.startsWith("nas://") -> remoteTransfer(session, file, ext)
                 hls -> downloadHls(source, file, session)
-                else -> session.direct(this, file, ext)
+                else -> session.direct(downloadRuntime, file, ext)
             }
             currentCoroutineContext().ensureActive()
             session.beginFinalization()

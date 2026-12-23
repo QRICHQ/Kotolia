@@ -115,9 +115,10 @@ internal object RemoteMedia {
     }
 
     suspend fun transfer(store: LibraryStore, server: MediaServer, session: PlaybackDownload, file: File, ext: String) {
+        val runtime = store.downloadRuntime
         // Always pair a successful open with close, even when the user dismisses the player mid-dial.
         val opened = withContext(Dispatchers.IO + NonCancellable) {
-            session.budget.run(playback = session.startingPlayback(store)) {
+            session.budget.run(playback = session.startingPlayback(runtime)) {
                 downloadCall(obj("Op" to "open", "Server" to server.payload(), "Source" to session.source))
             }
         }
@@ -127,9 +128,9 @@ internal object RemoteMedia {
             val length = opened.getLong("length")
             session.total = length
             session.rangeValidator = opened.s("validator")
-            session.begin(store, "length" to length, "ext" to ext, "source" to session.source,
+            session.begin(runtime, "length" to length, "ext" to ext, "source" to session.source,
                 "validator" to session.rangeValidator)
-            session.fetchRanges(store, file, length, opened.optBoolean("parallel")) { offset, count, chunk ->
+            session.fetchRanges(runtime, file, length, opened.optBoolean("parallel")) { offset, count, chunk ->
                 val data = ByteArray(count)
                 val read = downloadCall(obj("Op" to "read", "Handle" to handle, "Offset" to offset), data)
                 check(read.getInt("count") == count)
