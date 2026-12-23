@@ -1,74 +1,6 @@
 import AVKit
 import SwiftUI
 
-final class PictureView: UIView {
-  override class var layerClass: AnyClass { AVPlayerLayer.self }
-  var video: AVPlayerLayer { layer as! AVPlayerLayer }
-  var readiness: NSKeyValueObservation?
-}
-
-struct Picture: UIViewRepresentable {
-  let player: AVPlayer
-  let gravity: AVLayerVideoGravity
-
-  var onReady: (() -> Void)?
-  func makeUIView(context: Context) -> PictureView {
-    let view = PictureView()
-    if let onReady {
-      view.readiness = view.video.observe(\.isReadyForDisplay, options: [.new]) { _, change in
-        if change.newValue == true { DispatchQueue.main.async { onReady() } }
-      }
-    }
-    return view
-  }
-  func updateUIView(_ view: PictureView, context: Context) {
-    if view.video.player !== player { view.video.player = player }
-    view.video.videoGravity = gravity
-  }
-}
-
-extension View {
-  @ViewBuilder func playbackGlass(interactive: Bool = false) -> some View {
-    if #available(iOS 26, *) {
-      glassEffect(interactive ? .clear.interactive() : .clear, in: Capsule())
-    } else {
-      background(.ultraThinMaterial, in: Capsule()).environment(\.colorScheme, .dark)
-    }
-  }
-
-  @ViewBuilder func groupedGlass() -> some View {
-    if #available(iOS 26, *) {
-      GlassEffectContainer(spacing: 4) { self }
-    } else {
-      self
-    }
-  }
-}
-
-/// What a full screen picture takes beyond the safe area. It stays in the middle of the screen and gives up
-/// only what both sides give up, so a bar along one edge never pushes it aside.
-struct PictureBleed: Shape {
-  var edges = EdgeInsets()
-  /// With nothing over the screen, the controls reach across the room kept for a hidden clock as well.
-  var reach = EdgeInsets()
-
-  init() {}
-  init(_ safe: EdgeInsets, clear: Bool) {
-    if clear { reach = EdgeInsets(top: 0, leading: -safe.leading, bottom: 0, trailing: -safe.trailing) }
-    let side = min(safe.leading, safe.trailing), end = min(safe.top, safe.bottom)
-    edges = EdgeInsets(top: safe.top - end, leading: safe.leading - side, bottom: safe.bottom - end, trailing: safe.trailing - side)
-  }
-
-  var padding: EdgeInsets { EdgeInsets(top: -edges.top, leading: -edges.leading, bottom: -edges.bottom, trailing: -edges.trailing) }
-  /// From the middle of the safe area to the middle of the picture.
-  var shift: CGFloat { (edges.trailing - edges.leading + reach.trailing - reach.leading) / 2 }
-
-  func path(in rect: CGRect) -> Path {
-    Path(CGRect(x: rect.minX - edges.leading, y: rect.minY - edges.top,
-                width: rect.width + edges.leading + edges.trailing, height: rect.height + edges.top + edges.bottom))
-  }
-}
-
 struct PlayerSurface: View {
   @ObservedObject var fast: HLSFastPlayback
   private var player: AVPlayer { fast.player }
@@ -106,7 +38,6 @@ struct PlayerSurface: View {
   @State private var drag: Double?
   private var fit: Int { options.fit }
   private var speed: Double { options.speed }
-  private var muted: Bool { options.muted }
   private var mode: String { options.mode }
   private var length: Int { seekable ? duration : 0 }
   private var visible: Bool { state.controls && !pinching && !accelerating && preview == nil && !options.adjustingBox && !options.drawer }
@@ -115,167 +46,19 @@ struct PlayerSurface: View {
     fit == 0 ? .resizeAspect : fit == 1 ? .resizeAspectFill : .resize
   }
 
-  func jump(_ offset: Int) {
+  private func jump(_ offset: Int) {
     guard length > 0 else { return }
     seek(min(duration, max(0, time + offset)))
     state.revision += 1
   }
-  func togglePlay() {
+
+  private func togglePlay() {
     if state.playing { fast.pause() }
     else {
       if duration > 0 && time >= duration - 100 { seek(0) }
       fast.play(speed, store: store)
     }
     state.revision += 1
-  }
-  func icon(_ label: String, _ name: String, size: CGFloat = 18, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: name).font(.system(size: size, weight: .medium)).frame(width: 44, height: 44)
-        .contentShape(Rectangle())
-    }.accessibilityLabel(label)
-  }
-  private func tools(inline: Bool, width: CGFloat) -> some View {
-    HStack(spacing: 4) {
-      HStack(spacing: 0) {
-        icon(muted ? AppLanguage.text("Unmute") : AppLanguage.text("Mute"), muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
-          options.muted.toggle()
-          player.isMuted = muted
-          fast.queue?.isMuted = muted
-          state.revision += 1
-        }
-        let enabled = hasSubtitles && mode != "hidden"
-        let label = enabled ? AppLanguage.text("Hide subtitles") : AppLanguage.text("Show subtitles")
-        icon(hasSubtitles ? label : AppLanguage.text("Create subtitles"),
-             enabled ? "captions.bubble.fill" : "captions.bubble") {
-          if hasSubtitles { options.mode = enabled ? "hidden" : options.lastMode }
-          else { requestCaptions() }
-          state.revision += 1
-        }.accessibilityIdentifier("player.captions")
-      }.padding(.horizontal, 4).playbackGlass()
-      Spacer(minLength: 0)
-      if inline {
-        let showSkip = length > 0 && width >= (fullscreen ? 454 : 366)
-        HStack(spacing: 0) {
-          if showSkip {
-            icon(AppLanguage.text("Back 10 seconds"), "gobackward.10") { jump(-10000) }
-          }
-          playButton(diameter: 44)
-          if showSkip {
-            icon(AppLanguage.text("Forward 10 seconds"), "goforward.10") { jump(10000) }
-          }
-        }.playbackGlass()
-        Spacer(minLength: 0)
-      }
-      HStack(spacing: 0) {
-        if fullscreen {
-          icon(AppLanguage.text("Rotate screen"), "rotate.right") {
-            orientation.rotate {
-              store.note = AppLanguage.text("Rotation is managed by the system in this window.")
-            }
-            state.revision += 1
-          }
-          .accessibilityIdentifier("player.orientation")
-          .accessibilityValue(orientation.direction.title)
-          .disabled(orientation.locked)
-          icon(orientation.locked ? AppLanguage.text("Unlock rotation") : AppLanguage.text("Lock rotation"),
-               orientation.locked ? "lock.rotation" : "lock.open") {
-            if !orientation.toggleLock() { store.note = AppLanguage.text("Rotation is managed by the system in this window.") }
-            state.revision += 1
-          }.accessibilityIdentifier("player.lockRotation")
-        }
-        let exit = fullscreen && !hasSubtitles
-        let label = fullscreen ? AppLanguage.text("Exit full screen") : AppLanguage.text("Full screen")
-        let symbol = fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-        // Half folded, no single picture could fill the screen.
-        if !divided {
-          icon(exit ? AppLanguage.text("Back") : label, exit ? "chevron.backward" : symbol) {
-            if fullscreen { back() } else { fullscreen = true }
-            state.revision += 1
-          }.accessibilityIdentifier("player.fullscreen")
-        }
-        icon(AppLanguage.text("Playback settings"), "ellipsis") {
-          options.drawer = true
-          state.revision += 1
-        }.accessibilityIdentifier("player.more")
-      }.padding(.horizontal, 5).playbackGlass()
-    }.padding(.horizontal, 12)
-  }
-
-  private func playButton(diameter: CGFloat) -> some View {
-    Button(action: togglePlay) {
-      Image(systemName: state.playing ? "pause.fill" : "play.fill")
-        .font(.system(size: diameter < 50 ? 18 : 24, weight: .semibold))
-        .frame(width: diameter, height: diameter).contentShape(Circle())
-    }
-    .accessibilityLabel(state.playing ? AppLanguage.text("Pause") : AppLanguage.text("Play"))
-    .accessibilityIdentifier("player.playPause")
-    .accessibilityActions {
-      if length > 0 {
-        Button("Back 10 seconds") { jump(-10000) }
-        Button("Forward 10 seconds") { jump(10000) }
-      }
-    }
-  }
-
-  private var transport: some View {
-    HStack(spacing: 20) {
-      if length > 0 {
-        icon(AppLanguage.text("Back 10 seconds"), "gobackward.10", size: 21) { jump(-10000) }
-          .playbackGlass(interactive: true)
-      }
-      playButton(diameter: 56).playbackGlass(interactive: true)
-      if length > 0 {
-        icon(AppLanguage.text("Forward 10 seconds"), "goforward.10", size: 21) { jump(10000) }
-          .playbackGlass(interactive: true)
-      }
-    }
-  }
-
-  private var coverage: some View {
-    let source = store.selectedMedia?.url
-    let cached = store.saving.flatMap { $0.source.absoluteString == source ? $0.downloaded : nil } ?? []
-    let local = store.selectedMedia?.stream != true
-    let buffered = player.currentItem?.loadedTimeRanges.map { $0.timeRangeValue } ?? []
-    let captions = store.subtitleSnapshot.captionRanges
-    // The system slider owns the thumb and played fill above this track.
-    return Canvas { context, size in
-      func span(_ start: Double, _ end: Double, in path: inout Path) {
-        guard start.isFinite, end.isFinite, duration > 0 else { return }
-        let scale = size.width / Double(duration)
-        let x = max(0, start) * scale, right = min(size.width, end * scale)
-        if x < right { path.addRect(CGRect(x: x, y: 0, width: right - x, height: size.height)) }
-      }
-      var video = Path(), subtitles = Path()
-      if local { span(0, Double(duration), in: &video) }
-      for range in buffered { span(range.start.seconds * 1000, range.end.seconds * 1000, in: &video) }
-      for row in cached { span(Double(row.n("start")), Double(row.n("end")), in: &video) }
-      for row in captions { span(Double(row.n("start")), Double(row.n("end")), in: &subtitles) }
-      context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.267)))
-      context.fill(video, with: .color(Color(white: 0.467)))
-      context.fill(subtitles, with: .color(Color(white: 0.667)))
-      context.clip(to: video)
-      context.fill(subtitles, with: .color(Color(white: 0.867)))
-    }.frame(height: 6).clipShape(Capsule()).allowsHitTesting(false)
-  }
-
-  private var timeline: some View {
-    HStack(spacing: 10) {
-      Text(timeLabel(Int(drag ?? Double(time))))
-      PlaybackSlider(position: time, duration: duration, drag: $drag) { target in
-        seek(target)
-        state.revision += 1
-      }.frame(height: 44)
-        .background {
-          TimelineView(.periodic(from: .now, by: 0.5)) { _ in coverage.padding(.horizontal, 8) }
-        }
-      Text(timeLabel(duration))
-      QuickPlaybackSpeed(rate: speed) {
-        let rates = [0.75, 1, 1.25, 1.5, 2, 3]
-        options.speed = rates[((rates.firstIndex(of: speed) ?? -1) + 1) % rates.count]
-        state.revision += 1
-      }
-    }.monospacedDigit().font(.caption.weight(.medium)).lineLimit(1)
-      .padding(.horizontal, 16).frame(height: 44)
   }
 
   private var picture: some View {
@@ -325,38 +108,12 @@ struct PlayerSurface: View {
     }
   }
 
-  private var overlay: some View {
-    GeometryReader { frame in
-      // A compact phone has room for a single row of buttons above the text.
-      let size = frame.size
-      let inline = size.height < 280
-      VStack(spacing: 0) {
-        tools(inline: inline, width: size.width)
-        if fullscreen, let download = store.playbackDownload {
-          PlaybackResourceStatus(download: download)
-            .frame(maxWidth: 360).padding(.horizontal, 12).padding(.vertical, 4)
-            .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 14))
-            .padding(.horizontal, 8).tint(.white)
-        } else if fullscreen && store.captionActive {
-          CaptionProgressView(compact: true)
-            .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(.black.opacity(0.72), in: Capsule())
-            .padding(.horizontal, 8).allowsHitTesting(false)
-        }
-        Spacer(minLength: 0)
-        if !inline {
-          transport.offset(x: bleed.shift)
-          Spacer(minLength: 0)
-          if !captions.isEmpty && mode != "hidden" {
-            Color.clear.frame(maxHeight: 56).allowsHitTesting(false)
-          }
-        }
-        if length > 0 { timeline }
-      }
-      .padding(.top, 8).padding(.bottom, 4)
-      .groupedGlass()
-    }
-    .transition(.opacity)
+  private var controls: some View {
+    PlayerControls(
+      fast: fast, orientation: orientation, time: time, duration: duration, length: length,
+      hasLines: !captions.isEmpty, hasSubtitles: hasSubtitles, divided: divided, shift: bleed.shift,
+      options: $options, fullscreen: $fullscreen, state: $state, drag: $drag,
+      actions: PlayerActions(jump: jump, togglePlay: togglePlay, seek: seek, back: back, requestCaptions: requestCaptions))
   }
 
   var body: some View {
@@ -393,7 +150,7 @@ struct PlayerSurface: View {
           .background(.black.opacity(0.68), in: Capsule()).padding(.top, 12)
           .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
       } else if visible {
-        overlay.padding(bleed.reach)
+        controls.transition(.opacity).padding(bleed.reach)
       }
     }
     .background {
@@ -431,17 +188,6 @@ struct PlayerSurface: View {
       fast: fast, options: $options, state: $state, volume: volume, holdSpeed: holdSpeed,
       accelerating: accelerating, autoHide: autoHide, voiceOver: voiceOver
     ))
-  }
-}
-
-struct QuickPlaybackSpeed: View {
-  let rate: Double
-  let cycle: () -> Void
-  var body: some View {
-    Button(action: cycle) {
-      Text(rate.formatted() + "×").font(.caption.monospacedDigit().weight(.semibold))
-        .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-    }.accessibilityLabel("Playback speed").accessibilityValue(rate.formatted() + "×")
   }
 }
 
