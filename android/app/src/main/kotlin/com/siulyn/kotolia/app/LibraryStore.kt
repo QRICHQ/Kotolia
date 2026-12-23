@@ -275,7 +275,7 @@ internal class LibraryStore(val app: Application) : AndroidViewModel(app) {
     }
 
     fun perform(kind: LibraryTask, label: String, translating: Boolean = false, work: suspend () -> Unit) =
-        runLibraryTask(kind, label, translating, { captionTask.inferring }, work)
+        runLibraryTask(kind, label, translating, work)
 
     fun cancel() {
         playbackCaptions.stop()

@@ -2,6 +2,19 @@ import XCTest
 @testable import Kotolia
 
 final class PlaybackCaptionsTests: XCTestCase {
+  func testPollingKeepsSourceVisibleAndSkipsUnchangedCloudResults() {
+    var poll = CaptionPollPolicy(translating: true)
+    XCTAssertEqual(poll.delayMs, 60)
+    for _ in 1...7 { XCTAssertFalse(poll.shouldRead(listening: true, inferring: false, firstTranslation: false)) }
+    XCTAssertTrue(poll.shouldRead(listening: true, inferring: false, firstTranslation: false))
+    XCTAssertTrue(poll.shouldRead(listening: true, inferring: false, firstTranslation: true))
+    XCTAssertEqual(poll.delayMs, 500)
+    XCTAssertTrue(poll.changed(0))
+    XCTAssertFalse(poll.changed(0))
+    XCTAssertTrue(poll.changed(nil))
+    XCTAssertTrue(poll.changed(0))
+  }
+
   func testPlaybackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
     let cue = CueRequest(snapshot: SubtitleSnapshot(), row: SubtitleCue(record: ["start": 5, "end": 10, "id": 1]))
     let start = CaptionStart(position: cue.start, bilingual: true, local: true, cue: cue)

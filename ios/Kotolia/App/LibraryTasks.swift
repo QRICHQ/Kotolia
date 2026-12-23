@@ -10,7 +10,7 @@ extension LibraryStore {
     run.worker = Task {
       Diagnostics.event("task.started")
       let poll = Task {
-        try await pollCaptionTask(translating: translating) { self.inferring }
+        try await pollCaptionTask(translating: translating)
       }
       let outcome: TaskOutcome
       do {

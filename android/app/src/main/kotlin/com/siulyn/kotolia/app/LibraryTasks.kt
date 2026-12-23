@@ -8,7 +8,7 @@ import kotlinx.coroutines.*
 
 internal fun LibraryStore.runLibraryTask(
     kind: LibraryTask, label: String, translating: Boolean,
-    inferring: () -> Boolean, work: suspend () -> Unit,
+    work: suspend () -> Unit,
 ) {
     val run = tasks.begin(kind, id, studioRevision, label)
     if (run == null) {
@@ -18,7 +18,7 @@ internal fun LibraryStore.runLibraryTask(
     launch {
         run.worker = currentCoroutineContext().job
         Diagnostics.event("task.started")
-        val status = launch { pollCaptionTask(translating, inferring) }
+        val status = launch { pollCaptionTask(translating) }
         var outcome: TaskOutcome = TaskOutcome.Succeeded
         try {
             tasks.started(run)

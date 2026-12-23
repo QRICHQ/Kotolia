@@ -11,6 +11,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackCaptionsTest {
+    @Test fun pollingKeepsSourceVisibleAndSkipsUnchangedCloudResults() {
+        val poll = CaptionPollPolicy(true)
+        assertEquals(60L, poll.delayMs(true, 401))
+        repeat(7) { assertFalse(poll.shouldRead(true, false, false)) }
+        assertTrue(poll.shouldRead(true, false, false))
+        assertTrue(poll.shouldRead(true, false, true))
+        assertEquals(1200L, poll.delayMs(true, 401))
+        assertEquals(500L, poll.delayMs(true, 400))
+        assertTrue(poll.changed(0))
+        assertFalse(poll.changed(0))
+        assertTrue(poll.changed(null))
+        assertTrue(poll.changed(0))
+    }
+
     @Test fun playbackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
         val cue = CueRequest(SubtitleSnapshot(), SubtitleCue(JSONObject().put("start", 5).put("end", 10).put("id", 1)))
         val start = CaptionStart(cue.start, bilingual = true, local = true, cue = cue)
