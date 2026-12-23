@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.CoreClient
+import com.siulyn.kotolia.core.CoreFailure
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.models.autoTranslateCurrent
@@ -61,15 +62,27 @@ internal class SubtitleSession {
 
     fun clearPictures() = showPictures("", emptyList())
 
+    suspend fun trySuggestedTracks(expected: Long, tracks: List<RowData>, load: suspend (RowData) -> Boolean) {
+        for (track in tracks.take(8)) {
+            if (expected != revision) return
+            if (track.optInt("forced") == 1 || track.optInt("picture") == 1) continue
+            try {
+                if (load(track)) return
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { /* Try the next eligible track in the same selection. */ }
+        }
+    }
+
     fun chooseTrack(store: LibraryStore, track: RowData): Unit = with(store) {
         val item = selected ?: return
         if (!canEditStudio) return
         val edit = reads.invalidate()
+        val generation = studio.optLong("selectionGeneration")
         updating = true
         launch {
             var refresh = false
             try {
-                val ok = withTimeout(30000) { useTrack(item, track, true) }
+                val ok = withTimeout(30000) { useTrack(item, track, edit, generation) }
                 if (edit != studioRevision) return@launch
                 if (!ok) note = message(R.string.track_unavailable)
                 else if (track.optInt("picture") == 0) {
@@ -77,7 +90,12 @@ internal class SubtitleSession {
                     refresh = true
                 }
             } catch (e: Exception) {
-                if (edit == studioRevision) note = message(R.string.track_unavailable)
+                if (edit != studioRevision) return@launch
+                if (e is CoreFailure && e.code == "invalid_version") {
+                    studioAction("studio")
+                    throw e
+                }
+                note = message(R.string.track_unavailable)
             } finally { if (edit == studioRevision) updating = false }
             if (refresh) {
                 playbackCaptions.sourceReady(true)
@@ -99,6 +117,7 @@ internal class SubtitleSession {
         launch {
             try {
                 if (initial && !studio.has("rows")) {
+                    if (revision != studioRevision) return@launch
                     val item = selected ?: return@launch
                     try {
                         withTimeoutOrNull(18000) {
@@ -106,13 +125,7 @@ internal class SubtitleSession {
                             if (revision != studioRevision) return@withTimeoutOrNull
                             this@SubtitleSession.sourceTracks = tracks
                             if (item.optInt("tracks") == 0) {
-                                for (track in tracks.take(8)) {
-                                    if (track.optInt("forced") == 1 || track.optInt("picture") == 1) continue
-                                    try {
-                                        if (useTrack(item, track, false)) break
-                                    } catch (e: CancellationException) { throw e }
-                                    catch (_: Exception) { /* Try the next eligible track. */ }
-                                }
+                                trySuggestedTracks(revision, tracks) { useTrack(item, it, revision) }
                             }
                         }
                     } catch (e: CancellationException) { throw e }

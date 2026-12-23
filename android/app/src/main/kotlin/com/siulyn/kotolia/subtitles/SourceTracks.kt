@@ -69,12 +69,19 @@ internal suspend fun LibraryStore.discoverTracks(item: RowData): List<RowData> {
     return request("captionPlan", "target" to target, "tracks" to JSONArray(tracks)).list("tracks")
 }
 
-internal suspend fun LibraryStore.useTrack(item: RowData, track: RowData, manual: Boolean): Boolean {
+/** A zero generation is a manual choice on a fresh video. Only discovery has no selection. */
+internal fun trackSelection(generation: Long?): Array<Pair<String, Any>> =
+    if (generation == null) arrayOf("manualTrack" to false)
+    else arrayOf("manualTrack" to true, "selectionGeneration" to generation)
+
+internal suspend fun LibraryStore.useTrack(
+    item: RowData, track: RowData, revision: Long, generation: Long? = null,
+): Boolean {
     val key = item.s("id")
-    val revision = studioRevision
     if (key != id || revision != studioRevision) return false
+    val selection = trackSelection(generation)
     if (track.has("index")) {
-        val result = request("embeddedTracks", "id" to key, "index" to track.getInt("index"), "manualTrack" to manual)
+        val result = request("embeddedTracks", "id" to key, "index" to track.getInt("index"), *selection)
         if (key != id || revision != studioRevision) return false
         if (track.optInt("picture") == 1) {
             val rows = result.list("pictures")
@@ -87,6 +94,7 @@ internal suspend fun LibraryStore.useTrack(item: RowData, track: RowData, manual
     val link = URL(track.s("url"))
     val reader = CaptionReader()
     val text = reader.read(link)
+    if (key != id || revision != studioRevision) return false
     val segments = JSONArray()
     if (text.startsWith("#EXTM3U")) {
         val parts = request("captionPlan", "content" to text).list("parts")
@@ -100,7 +108,7 @@ internal suspend fun LibraryStore.useTrack(item: RowData, track: RowData, manual
     } else segments.put(obj("content" to text))
     if (key != id || revision != studioRevision) return false
     return request("reuseText", "id" to key, "language" to track.s("language"),
-        "manualTrack" to manual, "segments" to segments).optBoolean("saved")
+        *selection, "segments" to segments).optBoolean("saved")
 }
 
 @Composable

@@ -11,6 +11,44 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SessionTest {
+    @Test fun automaticFallbackStopsWhenTheOriginalSelectionReturns() = runBlocking {
+        val session = SubtitleSession()
+        val waiting = CompletableDeferred<Unit>()
+        val tracks = listOf(obj("picture" to 1), obj("forced" to 1), obj("index" to 3), obj("index" to 4))
+        val attempts = mutableListOf<Int>()
+        val pending = launch(start = CoroutineStart.UNDISPATCHED) {
+            session.trySuggestedTracks(session.revision, tracks) {
+                attempts.add(it.getInt("index"))
+                waiting.await()
+                false
+            }
+        }
+        assertEquals(listOf(3), attempts)
+        session.reset()
+        session.reset()
+        waiting.complete(Unit)
+        pending.join()
+        assertEquals(listOf(3), attempts)
+        attempts.clear()
+        session.trySuggestedTracks(session.revision, tracks) {
+            attempts.add(it.getInt("index"))
+            if (it.getInt("index") == 3) throw java.io.IOException()
+            true
+        }
+        assertEquals(listOf(3, 4), attempts)
+    }
+
+    @Test fun manualTrackSelectionPreservesZeroAndLargeGenerations() {
+        val automatic = obj(*trackSelection(null))
+        assertFalse(automatic.getBoolean("manualTrack"))
+        assertFalse(automatic.has("selectionGeneration"))
+        for (generation in listOf(0L, 4_294_967_297L)) {
+            val request = obj(*trackSelection(generation))
+            assertTrue(request.getBoolean("manualTrack"))
+            assertEquals(generation, request.getLong("selectionGeneration"))
+        }
+    }
+
     @Test fun snapshotsDistinguishLoadingFromEmptyAndPreserveEditedRows() {
         val loading = SubtitleSnapshot(obj("run" to "old"))
         assertFalse(loading.view.has("rows"))
