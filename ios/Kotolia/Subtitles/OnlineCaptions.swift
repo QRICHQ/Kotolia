@@ -1,34 +1,36 @@
 import Foundation
 
 extension LibraryStore {
-  func listen(_ position: Int, _ bilingual: Bool, _ missing: [Record], local: Bool = false,
-              automatic: Bool = false, foreignOnly: Bool = false, inputLanguage: String? = nil, requestedStyle: String? = nil,
-              split: Bool? = nil, cue: CueRequest? = nil, fresh: Bool = false) {
+  func listen(_ start: CaptionStart, missing: [Record] = [], options: RecognitionOptions = .init()) {
     guard !taskRunning, let media = selectedMedia else { return }
-    let split = split ?? captionSplit(resuming: !fresh)
+    let split = options.split ?? captionSplit(resuming: !options.fresh)
     if !missing.isEmpty {
-      preparePlaybackResources(missing, automatic: automatic) { store in
-        store.listen(store.playbackMs, bilingual, [], local: local, automatic: automatic,
-                     foreignOnly: foreignOnly,
-                     inputLanguage: inputLanguage, requestedStyle: requestedStyle, split: split, cue: cue, fresh: fresh)
+      preparePlaybackResources(missing, automatic: start.automatic) { store in
+        // Resume at the current clock, keeping the overlap choice made before installation.
+        var resumed = start
+        resumed.position = store.playbackMs
+        var settings = options
+        settings.split = split
+        store.listen(resumed, options: settings)
       }
       return
     }
-    let operation = CaptionOperation.playback(regenerating: cue != nil, bilingual: bilingual,
-                                              local: local, automatic: automatic)
-    beginCaptions(operation, follow: true)
+    let local = start.local
+    let automatic = start.automatic
+    let cue = start.cue
+    beginCaptions(start.operation, follow: true)
     let version = subtitleVersion
     let capture = media.browserMedia && webLive ? webAudio : nil
     let key = media.id
-    let resumeRun = version.resumeRun(fresh: fresh)
+    let resumeRun = version.resumeRun(fresh: options.fresh)
     let prior = resumeRun.isEmpty ? [] : version.recognizedWindows
     let priorLanguage = version.watchLanguage
     let model = modelID("asr")
     let vad = modelID("vad")
-    let edition = fresh ? UUID().uuidString : version.edition
+    let edition = options.fresh ? UUID().uuidString : version.edition
     let detectOverlap = playbackOverlapMode(split) == 2
-    let cloud = bilingual && cloudEnabled
-    let useLocalMT = bilingual && !cloud
+    let cloud = start.bilingual && cloudEnabled
+    let useLocalMT = start.bilingual && !cloud
     let llm = modelID("translation")
     let prompt = translationPrompt
     let backend = TranslationBackend.current
@@ -37,7 +39,7 @@ extension LibraryStore {
       while !local && selected?.s("waitingForCache").isEmpty == false {
         try await Task.sleep(for: .milliseconds(60))
       }
-      let source = try CaptionSource(access: self, media: media, local: local, position: position, capture: capture)
+      let source = try CaptionSource(access: self, media: media, local: local, position: start.position, capture: capture)
       defer { source.close() }
       let prepared = try await source.prepare(resumeRun)
       try Task.checkCancellation()
@@ -49,22 +51,22 @@ extension LibraryStore {
       captionProgress = CaptionProgress(
         phase: "recognize", coverage: plan.windows.isEmpty ? nil : plan.coverage(recognized),
         streaming: true, before: prior.isEmpty && cue == nil ? studio.s("run") : "")
-      let language = inputLanguage ?? (priorLanguage.isEmpty
+      let language = options.language ?? (priorLanguage.isEmpty
         ? preferences.language : priorLanguage)
-      let style = requestedStyle ?? preferences.style
+      let style = options.style ?? preferences.style
       if cloud && cloudEnabled && cue == nil {
-        cloudSession = CloudSession(store: self, style: style, watch: true, automatic: automatic || inputLanguage != nil)
+        cloudSession = CloudSession(store: self, style: style, watch: true, automatic: automatic || options.language != nil)
       }
       let request = CaptionRequest(
         mediaID: key, local: local, format: prepared.format, model: model, vad: vad, edition: edition,
         overlap: detectOverlap, pipeline: cue == nil && !plan.windows.isEmpty && supportsCaptionPipeline,
-        automatic: automatic, foreignOnly: automatic || foreignOnly, language: language,
+        automatic: automatic, foreignOnly: start.foreignOnly, language: language,
         target: translationTarget, style: style, localTranslation: useLocalMT,
         llm: llm, backend: backend.rawValue, prompt: prompt, context: translationContext,
         fingerprint: prepared.fingerprint, windowCount: plan.windows.count,
         fromStream: prepared.first?.n("fromStream") == 1, rangeLength: plan.length,
         regenerate: cue?.selection)
-      let worker = CaptionWorker(store: self, source: source, prepared: prepared, request: request)
+      let worker = CaptionWorker(runtime: self, source: source, prepared: prepared, request: request)
       if let cue {
         guard !prepared.live, let window = cue.window(in: plan.windows.map(\.row)) else {
           throw Problem(AppLanguage.text("Download this video to regenerate a line."))

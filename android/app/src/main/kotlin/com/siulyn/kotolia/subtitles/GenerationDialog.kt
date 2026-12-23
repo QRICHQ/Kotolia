@@ -29,8 +29,8 @@ internal fun GenerationDialog(
         onStart()
         if (resume || online) {
             val style = store.studio.currentVersion?.s("prompt_style")?.ifBlank { null } ?: store.preferredStyle
-            store.listen(store.playbackMs, bilingual, missing, local = !online, foreignOnly = true, style = style,
-                fresh = !resume && store.studio.s("run").isNotEmpty())
+            store.listen(CaptionStart(store.playbackMs, bilingual, local = !online), missing,
+                RecognitionOptions(style = style, fresh = !resume && store.subtitleVersion.run.isNotEmpty()))
         } else store.infer(false)
     }
     if (missing.isEmpty() && importFile == null) {

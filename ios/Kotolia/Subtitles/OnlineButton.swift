@@ -21,7 +21,7 @@ struct PlayerCaptionPrompt: ViewModifier {
         guard store.id == media.identifier, !store.hasActiveTask, store.timeline.rows.isEmpty,
               store.pictureCues.isEmpty else { return }
         if mode == "hidden" { mode = UserDefaults.standard.string(forKey: "subtitleMode") ?? "bilingual" }
-        if online { store.listen(time, store.canAutoTranslate, missing, foreignOnly: true) }
+        if online { store.listen(CaptionStart(position: time, bilingual: store.canAutoTranslate), missing: missing) }
         else { store.infer(false, language, style) }
       }.disabled(store.hasActiveTask)
       Button("Import SRT") { importing = true }.disabled(store.hasActiveTask)
@@ -61,7 +61,7 @@ struct OnlineButton: View {
     } else {
       let bilingual = store.canAutoTranslate
       let missing = store.playbackRequirements(translate: bilingual)
-      let start = { store.listen(time, bilingual, missing, foreignOnly: true) }
+      let start = { store.listen(CaptionStart(position: time, bilingual: bilingual), missing: missing) }
       Button("Online subtitles") {
         if missing.isEmpty { start() } else { prompt = true }
       }.disabled(store.hasActiveTask)

@@ -39,8 +39,9 @@ struct CueRegeneration: ViewModifier {
                     enabled: !store.hasActiveTask, action: {
         guard let selection else { return }
         let cue = CueRequest(view: store.studio, row: selection.row)
-        store.listen(cue.start, translate, missing, local: store.selected?.s("kind") != "online_stream",
-                     split: split, cue: cue)
+        let start = CaptionStart(position: cue.start, bilingual: translate,
+                                 local: store.selectedMedia?.stream != true, cue: cue)
+        store.listen(start, missing: missing, options: RecognitionOptions(split: split))
       }) {
         VStack(alignment: .leading, spacing: 10) {
           Text(selection?.row.s("text") ?? "").lineLimit(3)

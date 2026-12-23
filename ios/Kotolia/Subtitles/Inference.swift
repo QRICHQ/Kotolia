@@ -32,7 +32,7 @@ extension LibraryStore {
              split: Bool? = nil) {
     guard !hasActiveTask else { return }
     let split = split ?? captionSplit(resuming: translate && !automatic && intent == .pending)
-    let local = selected?.s("kind") != "online_stream"
+    let local = selectedMedia?.stream != true
     let original = selected?["original"] as? OriginalVideo
     let windowed = local && (1...86_400_000).contains(playbackDuration) && autoTranslate
     let missing = inferenceRequirements(translate, intent: intent, split: split, automatic: automatic)
@@ -44,9 +44,10 @@ extension LibraryStore {
     }
     let resumeWatch = translate && !automatic && intent == .pending && studio.n("watch") == 1
     if (!translate && (windowed || !local)) || resumeWatch {
-      listen(playbackMs, translate || canAutoTranslate, [], local: local, automatic: automatic,
-             foreignOnly: true, inputLanguage: translate ? nil : language, requestedStyle: style, split: split,
-             fresh: !translate && !studio.s("run").isEmpty)
+      let start = CaptionStart(position: playbackMs, bilingual: translate || canAutoTranslate,
+                               local: local, automatic: automatic)
+      listen(start, options: RecognitionOptions(language: translate ? nil : language, style: style,
+                                                split: split, fresh: !translate && !subtitleVersion.run.isEmpty))
       return
     }
     if translate && cloudEnabled {

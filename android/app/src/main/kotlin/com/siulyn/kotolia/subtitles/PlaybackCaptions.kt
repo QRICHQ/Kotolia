@@ -85,8 +85,10 @@ internal class PlaybackCaptions {
         val style = subtitleVersion.selectedStyle ?: preferredStyle
         if (webLive) previousWebRun = subtitleVersion.run
         when (playbackTask()) {
-            PlaybackAction.Watch -> listen(playbackMs, autoTranslateCurrent, missing,
-                selectedMedia?.stream != true, automatic = !webLive, foreignOnly = true, style = style)
+            PlaybackAction.Watch -> listen(
+                CaptionStart(playbackMs, autoTranslateCurrent, local = selectedMedia?.stream != true, automatic = !webLive),
+                missing, RecognitionOptions(style = style),
+            )
             PlaybackAction.Translate -> infer(true, language, style, automatic = true)
             null -> Unit
         }

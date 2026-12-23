@@ -92,8 +92,9 @@ extension LibraryStore {
     if webLive { previousWebRun = subtitleVersion.run }
     switch playbackTask {
     case .watch:
-      listen(playbackMs, canAutoTranslate && !originalOnly, [],
-             local: !item.stream, automatic: !webLive, foreignOnly: true, requestedStyle: style)
+      let start = CaptionStart(position: playbackMs, bilingual: canAutoTranslate && !originalOnly,
+                               local: !item.stream, automatic: !webLive)
+      listen(start, options: RecognitionOptions(style: style))
     case .translate:
       infer(true, prefs.string(forKey: "language") ?? "auto", style, automatic: true)
     case nil: break

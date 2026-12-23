@@ -9,6 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackCaptionsTest {
+    @Test fun playbackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
+        val cue = CueRequest(JSONObject(), JSONObject().put("start", 5).put("end", 10).put("id", 1))
+        val start = CaptionStart(cue.start, bilingual = true, local = true, cue = cue)
+        assertFalse(start.foreignOnly)
+        assertEquals(CaptionOperation.Regenerate, start.operation)
+        assertTrue(CaptionStart(0, bilingual = false, local = false).foreignOnly)
+    }
+
     @Test fun playbackOperationPreservesGenerationAndTranslationPolicy() {
         val flags = listOf(false, true)
         for (cue in flags) for (bilingual in flags) for (local in flags) for (automatic in flags) {

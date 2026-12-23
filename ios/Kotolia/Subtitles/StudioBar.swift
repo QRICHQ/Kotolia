@@ -37,7 +37,7 @@ struct StudioBar: View {
     guard !store.hasActiveTask else { return }
     resumingOriginal = true
     if store.playbackRequirements(translate: store.canAutoTranslate).isEmpty {
-      store.listen(time, store.canAutoTranslate, [], local: !online, foreignOnly: true)
+      store.listen(CaptionStart(position: time, bilingual: store.canAutoTranslate, local: !online))
     } else { generation = true }
   }
 
@@ -278,7 +278,9 @@ struct StudioBar: View {
                         title: resumingOriginal || translation ? AppLanguage.text("Resume transcription") : AppLanguage.text("Create subtitles"),
                         online: online,
                         missing: missing, enabled: !store.hasActiveTask) {
-        if resumingOriginal { store.listen(time, store.canAutoTranslate, missing, local: !online, foreignOnly: true) }
+        if resumingOriginal {
+          store.listen(CaptionStart(position: time, bilingual: store.canAutoTranslate, local: !online), missing: missing)
+        }
         else { store.infer(translation, language, style, intent: intent) }
       }
       .alert("Download offline models?", isPresented: $prompt) {

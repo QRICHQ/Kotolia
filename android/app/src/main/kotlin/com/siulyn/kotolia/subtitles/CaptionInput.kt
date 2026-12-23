@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.core.address
+import com.siulyn.kotolia.core.CaptionRequest
+import com.siulyn.kotolia.core.WindowResult
 import com.siulyn.kotolia.core.RowData
 import com.siulyn.kotolia.core.s
 import com.siulyn.kotolia.downloads.transfer
@@ -33,7 +35,19 @@ internal interface CaptionInput {
     suspend fun request(command: AudioCommand, vararg args: Pair<String, Any>): RowData
 }
 
-internal class PlaybackInput(private val store: LibraryStore) : CaptionInput {
+internal class PlaybackInput(private val store: LibraryStore) : CaptionInput, CaptionRuntime {
+    override val captionPosition get() = store.captionPosition
+    override val connection get() = store.captionTask.connection
+    override fun translationPosition(media: String, token: String) = store.prepareTranslation(media, token).second
+    override fun setAttempt(attempt: WindowAttempt?) { store.captionTask.attempt = attempt }
+    override fun setCoverage(coverage: WindowCoverage) { store.captions.coverage = coverage }
+    override suspend fun readWindow(config: CaptionRequest, args: Array<Pair<String, Any>>) =
+        WindowResult(store.request(config.operation, *args))
+    override suspend fun activeStream() = store.request("status").s("stream")
+    override suspend fun interruptWindow(token: String) { store.request("interruptWindow", "session" to token) }
+    override suspend fun refreshAfterSeek(media: String) { store.refreshSubtitles(media) }
+
+
     override val root get() = store.root
     override val preview get() = store.selected?.s("preview")
     override val waitingForCache get() = store.selected?.s("waitingForCache")?.isNotEmpty() == true

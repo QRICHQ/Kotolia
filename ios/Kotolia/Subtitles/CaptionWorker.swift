@@ -1,18 +1,29 @@
 import Foundation
 import KotoliaAudio
 
+/// Publish window state without granting the worker access to library selections or downloads.
+@MainActor
+protocol CaptionRuntime: AnyObject {
+  var captionPosition: Int { get }
+  var stopping: Bool { get }
+  func prepareTranslation(_ key: String, session: String) -> (String, Int)
+  func setAttempt(_ attempt: WindowAttempt?)
+  func setCoverage(_ coverage: WindowCoverage)
+  func refreshSubtitles(_ key: String, confirmed: Bool) async throws
+}
+
 /// An online reader and its producer must both exit before another window can start.
 @MainActor
 final class CaptionWorker {
-  private let store: LibraryStore
+  private let runtime: any CaptionRuntime
   private let source: CaptionSource
   private let prepared: CaptionSource.Prepared
   private let request: CaptionRequest
   private var ends: [Int]
   private var prefetch: Bool { request.pipeline && request.local && request.localTranslation }
 
-  init(store: LibraryStore, source: CaptionSource, prepared: CaptionSource.Prepared, request: CaptionRequest) {
-    self.store = store
+  init(runtime: any CaptionRuntime, source: CaptionSource, prepared: CaptionSource.Prepared, request: CaptionRequest) {
+    self.runtime = runtime
     self.source = source
     self.prepared = prepared
     self.request = request
@@ -24,7 +35,7 @@ final class CaptionWorker {
     try Task.checkCancellation()
     let token = attempt?.token ?? source.session
     let priority = request.localTranslation
-      ? store.prepareTranslation(request.mediaID, session: token).1 : store.captionPosition
+      ? runtime.prepareTranslation(request.mediaID, session: token).1 : runtime.captionPosition
     let args = request.arguments(session: token, priority: priority,
       anchor: input?.n("anchor") ?? (prepared.live ? source.position : 0),
       end: input?.n("end") ?? 0, nextEnd: nextEnd, deferPast: deferPast,
@@ -32,7 +43,7 @@ final class CaptionWorker {
     var finished = false
     let reader = Task {
       defer { finished = true }
-      if store.stopping || attempt?.interrupted == true { throw CancellationError() }
+      if runtime.stopping || attempt?.interrupted == true { throw CancellationError() }
       let row = try await Core.call(request.operation, args, original: source.original)
       ends = []
       return WindowResult(row: row)
@@ -64,15 +75,15 @@ final class CaptionWorker {
     while true {
       try Task.checkCancellation()
       try await source.yieldToPlayer()
-      guard let choice = queue.next(at: store.captionPosition, interrupted: interrupted) else { break }
+      guard let choice = queue.next(at: runtime.captionPosition, interrupted: interrupted) else { break }
       let next = prefetch ? choice.nextEnd : 0
-      var attempt = WindowAttempt(choice.window, ready: next == 0 ? nil : { [weak store, heard] in
-        store?.captionProgress.coverage = plan.coverage(heard.union([choice.window.start]))
+      var attempt = WindowAttempt(choice.window, ready: next == 0 ? nil : { [weak runtime, heard] in
+        runtime?.setCoverage(plan.coverage(heard.union([choice.window.start])))
       })
-      store.captionTask.attempt = attempt
+      runtime.setAttempt(attempt)
       defer {
         interrupted = attempt.interrupted
-        store.captionTask.attempt = nil
+        runtime.setAttempt(nil)
       }
       do {
         let result: WindowResult
@@ -82,24 +93,24 @@ final class CaptionWorker {
           result = try await retryCaption(changed: { source.changed }, interrupted: { attempt.interrupted }) { retry in
             if retry > 0 {
               attempt = WindowAttempt(choice.window)
-              store.captionTask.attempt = attempt
+              runtime.setAttempt(attempt)
             }
             try await source.reconnect(plan)
             if attempt.interrupted { throw CancellationError() }
             return try await process(choice.window.row, attempt: attempt, deferPast: choice.deferPast)
           }
         }
-        try await store.refreshSubtitles(request.mediaID, confirmed: true)
+        try await runtime.refreshSubtitles(request.mediaID, confirmed: true)
         let remaining = queue.commit(choice, result)
         heard.formUnion(result.completed)
         heard.insert(choice.window.start)
-        store.captionProgress.coverage = plan.coverage(heard)
+        runtime.setCoverage(plan.coverage(heard))
         if remaining == 0 { break }
       } catch {
         try Task.checkCancellation()
         if !attempt.interrupted { throw error }
         // The decoder may have committed individual rows before the seek.
-        try await store.refreshSubtitles(request.mediaID)
+        try await runtime.refreshSubtitles(request.mediaID, confirmed: false)
       }
     }
   }

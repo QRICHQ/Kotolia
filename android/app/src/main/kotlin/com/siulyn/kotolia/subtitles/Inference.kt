@@ -27,7 +27,7 @@ internal fun LibraryStore.infer(
     split: Boolean = captionSplit(translate && !automatic && intent.foreignOnly),
 ) {
     if (!canEditStudio) return
-    val local = selected?.s("kind") != "online_stream"
+    val local = selectedMedia?.stream != true
     val windowed = local && playbackDuration in 1..86400000L && autoTranslateCurrent
     val resources = translationResources(intent, split)
     val resume = translate && !automatic && resources.needsOriginal
@@ -35,10 +35,9 @@ internal fun LibraryStore.infer(
         val bilingual = translate || autoTranslateCurrent
         val missing = if (resume) selectedModels(resources).missing else playbackRequirements(split) +
             if (bilingual) requirements(true, false) else emptyList()
-        listen(playbackMs, bilingual, missing,
-            local, automatic = automatic, foreignOnly = true,
-            inputLanguage = if (translate) studio.s("watchLanguage").ifEmpty { this.language } else language,
-            style = style, split = split, fresh = !translate && studio.s("run").isNotEmpty())
+        val options = RecognitionOptions(language = if (translate) null else language, style = style,
+            split = split, fresh = !translate && subtitleVersion.run.isNotEmpty())
+        listen(CaptionStart(playbackMs, bilingual, local, automatic), missing, options)
         return
     }
     if (translate && cloud.enabled) {

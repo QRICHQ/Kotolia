@@ -2,6 +2,15 @@ import XCTest
 @testable import Kotolia
 
 final class PlaybackCaptionsTests: XCTestCase {
+  func testPlaybackFiltersLanguagesButRegenerationKeepsTheSelectedLine() {
+    let cue = CueRequest(view: [:], row: ["start": 5, "end": 10, "id": 1])
+    let start = CaptionStart(position: cue.start, bilingual: true, local: true, cue: cue)
+    XCTAssertFalse(start.foreignOnly)
+    XCTAssertEqual(start.operation, .regenerate)
+    XCTAssertTrue(CaptionStart(position: 0, bilingual: false).foreignOnly)
+    XCTAssertFalse(CaptionStart(position: 0, bilingual: true, includeAllLanguages: true).foreignOnly)
+  }
+
   func testPlaybackOperationPreservesGenerationAndTranslationPolicy() {
     let flags = [false, true]
     for cue in flags {

@@ -80,7 +80,7 @@ struct KotoliaApp: App {
             store.launch {
               try await store.add(
                 ["url": "http://127.0.0.1:18764/test.m3u8", "title": "Test HLS"], play: true)
-              store.listen(0, true, [])
+              store.listen(CaptionStart(position: 0, bilingual: true, includeAllLanguages: true))
             }
           } else if ProcessInfo.processInfo.arguments.contains("-fixture-inbox") {
             store.importVideo(URL.documentsDirectory.appending(path: "Inbox/temporary.mp4"))

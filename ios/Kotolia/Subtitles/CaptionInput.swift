@@ -14,6 +14,11 @@ protocol CaptionInput: AnyObject {
   func cleanDownload(_ key: String)
 }
 
+extension LibraryStore: CaptionRuntime {
+  func setAttempt(_ attempt: WindowAttempt?) { captionTask.attempt = attempt }
+  func setCoverage(_ coverage: WindowCoverage) { captionProgress.coverage = coverage }
+}
+
 extension LibraryStore: CaptionInput {
   var captionEndpoint: String? { selected?.s("preview") }
 

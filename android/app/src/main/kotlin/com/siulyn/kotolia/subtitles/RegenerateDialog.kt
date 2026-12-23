@@ -60,7 +60,8 @@ internal fun RegenerateDialog(store: LibraryStore, row: RowData, online: Boolean
         confirmButton = {
             TextButton({
                 close()
-                store.listen(cue.start, translate, missing, local = !online, split = split, cue = cue)
+                store.listen(CaptionStart(cue.start, translate, local = !online, cue = cue), missing,
+                    RecognitionOptions(split = split))
             }, enabled = store.canEditStudio) {
                 Text(stringResource(if (missing.isEmpty()) R.string.start else R.string.download_and_start))
             }
