@@ -147,6 +147,10 @@ and [the iOS target](ios/Kotolia/). Shared implementations live in [native/src/]
   after a tap. When diagnosing a missed tap, sort XCTest events by timestamp within that
   test, match them to logged actions and account for rotation. Verify cropped landscape
   attachments against a full simulator screenshot.
+- Test browser history with two local pages. Record whether WebKit completed the edge
+  gesture and verify the tab stayed open. From the second page check that the toolbar
+  goes back one page. From the first page check a single swipe from one point inside
+  the left edge returns to the browser home. Report a cancelled history gesture separately.
 - Exercise the [shared scheduling cases](native/tests/contracts/caption-scheduling.json)
   in Android JVM tests, iOS unit tests and native audio tests. For subtitle changes check a
   seek, pause and resume, late reads, cached windows, partial translations and version reuse.

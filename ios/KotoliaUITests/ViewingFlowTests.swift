@@ -521,7 +521,7 @@ final class ViewingFlowTests: XCTestCase {
     edge.withOffset(CGVector(dx: 1, dy: 0)).press(forDuration: 0.05, thenDragTo: end)
   }
 
-  func testEdgeSwipeUsesPageHistoryBeforeLeavingBrowser() async throws {
+  func testHistoryKeepsTabOpenUntilFirstPage() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }
     let address = try await page.start(withHistory: true)
@@ -532,10 +532,29 @@ final class ViewingFlowTests: XCTestCase {
     field.typeText(address + "\n")
     let web = app.webViews.firstMatch
     let link = web.links["Read the notes"].firstMatch
+    let article = web.staticTexts["Field notes"].firstMatch
     tap(link)
-    XCTAssertTrue(web.staticTexts["Field notes"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(article.waitForExistence(timeout: 10))
+
+    // WebKit can commit or cancel an interactive back gesture. Kotolia must not close the tab.
     swipeBack(on: web)
+    let returned = link.waitForExistence(timeout: 6)
+    XCTAssertTrue(web.exists)
+    XCTAssertFalse(field.exists)
+    if returned {
+      XCTAssertTrue(article.waitForNonExistence(timeout: 4))
+      save("history-gesture-directory")
+      tap(link)
+      XCTAssertTrue(article.waitForExistence(timeout: 10))
+    } else {
+      XCTAssertTrue(article.exists)
+      save("history-gesture-article")
+    }
+
+    // Always exercise the toolbar from the second page, including after a completed swipe.
+    tap(item("browser.back"))
     XCTAssertTrue(link.waitForExistence(timeout: 6))
+    XCTAssertTrue(article.waitForNonExistence(timeout: 4))
     XCTAssertFalse(field.exists)
     swipeBack(on: web)
     XCTAssertTrue(field.waitForExistence(timeout: 6))
