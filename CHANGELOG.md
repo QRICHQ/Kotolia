@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-24
+
+### 界面与字幕
+
+- 新增韩文界面。在「设置 → 外观与语言 → 界面语言」选择 한국어，或跟随系统语言。
+- 「设置 → 字幕与翻译 → 视频语言」可选自动识别、中文、英语、日语和韩语。已有的 SenseVoice Small 模型无需重新下载。
+- 翻译目标新增韩语。选择韩语时优先使用已有的韩语字幕轨，跳过已含韩文译文的双语字幕。
+
+### 网页视频与下载
+
+- 播放和下载网页视频时保留来源信息，减少部分网站拒绝请求的问题。
+- 支持移除卡住的下载任务。修复 iOS 上下载超时后移除确认框消失的问题。
+
+### 安装与升级
+
+- **Android 7.0+ · arm64-v8a** 下载签名版 `Kotolia-v0.1.7-arm64-v8a.apk`，构建号为 10。
+- **iOS / iPadOS 16.4+** 安装 `Kotolia-v0.1.7-unsigned.ipa` 前需自行签名。
+
+**English** — Adds a Korean interface and Korean subtitle translation. Choose automatic detection, Chinese, English, Japanese or Korean for speech recognition. Improves web video playback and lets you remove stalled downloads.
+
+**日本語** — 韓国語の表示と字幕翻訳に対応しました。音声認識は自動検出、中国語、英語、日本語、韓国語から選べます。ウェブ動画の再生を改善し、停止したダウンロードを削除できるようにしました。
+
+**한국어** — 한국어 인터페이스와 한국어 자막 번역을 추가했습니다. 음성 인식은 자동 감지, 중국어, 영어, 일본어, 한국어 중에서 선택할 수 있습니다. 웹 동영상 재생을 개선했으며 멈춘 다운로드를 삭제할 수 있습니다.
+
 ## [0.1.6] - 2026-12-23
 
 ### 字幕
