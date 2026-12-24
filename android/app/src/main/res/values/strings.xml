@@ -182,6 +182,7 @@
     <string name="auto">Auto</string>
     <string name="japanese">Japanese</string>
     <string name="english">English</string>
+    <string name="korean">Korean</string>
     <string name="identify_speakers">Identify speakers</string>
     <string name="separate_overlapping_voices">Separate overlapping voices</string>
     <string name="speaker_separation_hint">Use Auto for mixed English and Japanese. Each speaker needs solo speech. Original audio is used if separation is unreliable.</string>

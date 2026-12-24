@@ -7,6 +7,7 @@ enum SubtitleLanguage {
     case "zh-TW": return AppLanguage.text("Chinese (Traditional)")
     case "en": return AppLanguage.text("English")
     case "ja": return AppLanguage.text("target_japanese")
+    case "ko": return AppLanguage.text("Korean")
     default: return AppLanguage.text("Detect automatically")
     }
   }
@@ -26,7 +27,7 @@ struct TranslationSettings: View {
           get: { autoTranslate && display != "original" }, set: { autoTranslate = $0 }
         )).disabled(display == "original")
         Picker("Translate to", selection: $target) {
-          ForEach(["zh-CN", "zh-TW", "ja", "en"], id: \.self) { code in
+          ForEach(["zh-CN", "zh-TW", "ja", "en", "ko"], id: \.self) { code in
             Text(SubtitleLanguage.title(code)).tag(code)
           }
         }
@@ -34,6 +35,7 @@ struct TranslationSettings: View {
           Text("Detect automatically").tag("auto")
           Text("Japanese").tag("ja")
           Text("English").tag("en")
+          Text("Korean").tag("ko")
         }
       } footer: {
         if display == "original" { Text("Original subtitles pause automatic translation.") }

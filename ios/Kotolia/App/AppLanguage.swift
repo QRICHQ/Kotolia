@@ -1,7 +1,7 @@
 import Foundation
 
 enum AppLanguage: String, CaseIterable {
-  case system, chinese = "zh-Hans", english = "en", japanese = "ja"
+  case system, chinese = "zh-Hans", english = "en", japanese = "ja", korean = "ko"
 
   var locale: Locale {
     self == .system ? .autoupdatingCurrent : Locale(identifier: rawValue)

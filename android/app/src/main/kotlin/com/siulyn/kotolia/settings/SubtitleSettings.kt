@@ -24,15 +24,8 @@ import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.Group
 import com.siulyn.kotolia.shared.SwitchRow
 import com.siulyn.kotolia.shared.sizeText
+import com.siulyn.kotolia.shared.translationTargets
 import androidx.compose.ui.platform.testTag
-
-@Composable
-private fun targets() = linkedMapOf(
-    "zh-CN" to stringResource(R.string.chinese_simplified),
-    "zh-TW" to stringResource(R.string.chinese_traditional),
-    "ja" to stringResource(R.string.target_japanese),
-    "en" to stringResource(R.string.target_english),
-)
 
 @Composable
 private fun displayModes() = linkedMapOf(
@@ -46,7 +39,7 @@ internal fun subtitleSummary(store: ModelHost): String {
     ObserveSettings(store)
     val creation = stringResource(R.string.manual_generation)
     return if (store.translateOnOpen)
-        stringResource(R.string.subtitle_target_summary, creation, targets()[store.target].orEmpty())
+        stringResource(R.string.subtitle_target_summary, creation, translationTargets()[store.target].orEmpty())
     else creation
 }
 
@@ -56,13 +49,14 @@ internal fun SubtitleSettings(store: ModelHost, open: (SettingsPage) -> Unit) {
         Group {
             if (store.supportsTranslation) {
                 BooleanPreference(store, Settings.autoTranslate, R.string.translate_foreign_subtitles)
-                Preference(store, stringResource(R.string.translate_to), Settings.target, targets())
+                Preference(store, stringResource(R.string.translate_to), Settings.target, translationTargets())
             }
             Preference(
                 store, stringResource(R.string.video_language), Settings.language,
                 linkedMapOf(
                     "auto" to stringResource(R.string.detect_automatically),
                     "ja" to stringResource(R.string.japanese), "en" to stringResource(R.string.english),
+                    "ko" to stringResource(R.string.korean),
                 ),
             )
             SettingsFootnote(stringResource(

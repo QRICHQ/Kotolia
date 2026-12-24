@@ -181,6 +181,7 @@
     <string name="auto">自動</string>
     <string name="japanese">日本語</string>
     <string name="english">英語</string>
+    <string name="korean">韓国語</string>
     <string name="identify_speakers">話者を区別</string>
     <string name="separate_overlapping_voices">重なった2人の声を分離</string>
     <string name="speaker_separation_hint">英語と日本語が混在する場合は「自動」を選びます。各話者が単独で話す区間が必要です。分離が不確かな場合は元の音声を使用します。</string>

@@ -21,6 +21,7 @@ import com.siulyn.kotolia.shared.SwitchRow
 import com.siulyn.kotolia.shared.sizeText
 import java.util.Locale
 import com.siulyn.kotolia.shared.SoftAlert
+import com.siulyn.kotolia.shared.translationTargets
 import com.siulyn.kotolia.shared.SoftField
 
 @Composable
@@ -67,7 +68,8 @@ internal fun TranslationDialog(
         title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val language = Locale.forLanguageTag(store.target).getDisplayName(LocalConfiguration.current.locales[0])
+                val language = translationTargets()[store.target]
+                    ?: Locale.forLanguageTag(store.target).getDisplayName(LocalConfiguration.current.locales[0])
                 Text(stringResource(R.string.translate_language, language), style = MaterialTheme.typography.titleSmall)
                 store.cloud.profile?.takeIf { store.cloud.enabled }?.let {
                     val destination = if (mode == TranslationMode.All)

@@ -30,6 +30,7 @@ private fun InterfaceLanguage() {
     val current = when (if (locales.isEmpty) null else locales[0]?.language) {
         "zh" -> "zh-Hans"
         "ja" -> "ja"
+        "ko" -> "ko"
         "en" -> "en"
         else -> ""
     }
@@ -40,6 +41,7 @@ private fun InterfaceLanguage() {
             "zh-Hans" to stringResource(R.string.language_chinese_native),
             "en" to "English",
             "ja" to stringResource(R.string.language_japanese_native),
+            "ko" to stringResource(R.string.language_korean_native),
         ),
         selected = current,
     ) { tag ->

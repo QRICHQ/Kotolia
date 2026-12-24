@@ -159,6 +159,7 @@ private struct AppearanceSettings: View {
         Text("language_chinese_native").tag(AppLanguage.chinese)
         Text(verbatim: "English").tag(AppLanguage.english)
         Text("language_japanese_native").tag(AppLanguage.japanese)
+        Text("language_korean_native").tag(AppLanguage.korean)
       }
       .accessibilityIdentifier("appLanguage")
     }

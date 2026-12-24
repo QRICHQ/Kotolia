@@ -6,4 +6,5 @@
     <string name="legacy_imported" translatable="false">"导入字幕"</string>
     <string name="language_chinese_native" translatable="false">"简体中文"</string>
     <string name="language_japanese_native" translatable="false">"日本語"</string>
+    <string name="language_korean_native" translatable="false">"한국어"</string>
 </resources>

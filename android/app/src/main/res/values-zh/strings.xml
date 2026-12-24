@@ -181,6 +181,7 @@
     <string name="auto">自动</string>
     <string name="japanese">日语</string>
     <string name="english">英语</string>
+    <string name="korean">韩语</string>
     <string name="identify_speakers">区分说话人</string>
     <string name="separate_overlapping_voices">分离两人重叠语音</string>
     <string name="speaker_separation_hint">英日混说请选择自动。两人均需有独说片段，分离不可靠时保留混音结果。</string>

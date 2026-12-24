@@ -127,7 +127,7 @@
     <string name="core_incomplete_audio_range">音声の範囲が不完全です</string>
     <string name="core_canceled">キャンセルしました</string>
     <string name="model_silero_vad_16k_2025">無音区間を検出し、長い音声を分割する軽量モデル。</string>
-    <string name="model_sensevoice_small_int8">日英中の高速認識に対応。言語と句読点を自動検出します。</string>
+    <string name="model_sensevoice_small_int8">日本語、英語、中国語（普通話）、韓国語、広東語を高速認識。言語を自動検出し、句読点を付けます。</string>
     <string name="model_whisper_turbo_int8">言語指定と自動検出に対応したオフライン認識。メモリと空き容量が多く必要です。</string>
     <string name="model_qwen3_asr_0_6b_int8">英語と日本語の指定に対応。メモリ消費が多く、結果に言語ラベルは付きません。</string>
     <string name="model_funasr_nano_int8">遠距離・雑音環境向けの試験的な自動認識。言語指定とラベルには非対応。</string>

@@ -127,7 +127,7 @@
     <string name="core_incomplete_audio_range">Incomplete audio range</string>
     <string name="core_canceled">Canceled</string>
     <string name="model_silero_vad_16k_2025">Lightweight voice detection for finding pauses and splitting long audio.</string>
-    <string name="model_sensevoice_small_int8">Fast recognition for Japanese, English and Chinese with automatic language detection and punctuation.</string>
+    <string name="model_sensevoice_small_int8">Fast recognition for Japanese, English, Mandarin, Korean and Cantonese with automatic language detection and punctuation.</string>
     <string name="model_whisper_turbo_int8">Offline transcription with language hints and detection. Requires more memory and storage.</string>
     <string name="model_qwen3_asr_0_6b_int8">High-memory transcription with English and Japanese hints. Results omit language labels.</string>
     <string name="model_funasr_nano_int8">Experimental recognition for distant or noisy audio. No manual language hints or language labels.</string>

@@ -63,7 +63,7 @@ Videos can come from your phone, a NAS, a media server or a web page playing in 
 2. **Download the models.** Open **Settings → Models and services** and download the recommended kit. It is about 1.5 GB, so use Wi-Fi.
 3. **Open a video.** Tap **+** in the library to import one, then tap the subtitle button during playback to create subtitles.
 
-Set the spoken language to automatic, Japanese or English. Translate into Simplified Chinese, Traditional Chinese, English or Japanese. The interface comes in Simplified Chinese, English and Japanese, and is set separately from the subtitle languages.
+Set the spoken language to automatic, Japanese, English or Korean. Translate into Simplified Chinese, Traditional Chinese, English, Japanese or Korean. The interface comes in Simplified Chinese, English, Japanese and Korean, and is set separately from the subtitle languages.
 
 <a id="offline"></a>
 

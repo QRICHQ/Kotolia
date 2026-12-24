@@ -127,7 +127,7 @@
     <string name="core_incomplete_audio_range">在线音频范围不完整</string>
     <string name="core_canceled">已取消</string>
     <string name="model_silero_vad_16k_2025">Sherpa 重导出的轻量语音活动检测模型，用于切分静音与长音频分窗。</string>
-    <string name="model_sensevoice_small_int8">默认主力多语种 ASR：日语/英语/中文识别速度极快，纯 INT8 精简包自带语种识别与标点</string>
+    <string name="model_sensevoice_small_int8">快速识别日语、英语、普通话、韩语和粤语，自动检测语言并添加标点。</string>
     <string name="model_whisper_turbo_int8">多语种离线转写备选，支持语言提示与语种检测，安装体积与内存需求较高。</string>
     <string name="model_qwen3_asr_0_6b_int8">高内存离线转写模型，支持英语和日语提示，识别结果无语种标签。</string>
     <string name="model_funasr_nano_int8">远场抗噪离线实验选项，自动多语转写，无语种标签或手动语言提示。</string>

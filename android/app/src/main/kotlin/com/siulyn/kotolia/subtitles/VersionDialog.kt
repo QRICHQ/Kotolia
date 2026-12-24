@@ -24,6 +24,7 @@ import com.siulyn.kotolia.R
 import com.siulyn.kotolia.app.LibraryStore
 import com.siulyn.kotolia.shared.Confirm
 import com.siulyn.kotolia.shared.SoftAlert
+import com.siulyn.kotolia.shared.translationTargets
 
 @Composable
 internal fun versionName(store: LibraryStore, version: TranslationVersion, number: Int): String {
@@ -41,7 +42,8 @@ internal fun versionName(store: LibraryStore, version: TranslationVersion, numbe
     val context = if (version.contextLines > 0)
         stringResource(R.string.context_suffix, version.contextLines) else ""
     val prompt = if (version.customPrompt) stringResource(R.string.prompt_suffix) else ""
-    return listOf(number.toString(), label, version.target, provider)
+    val target = translationTargets()[version.target] ?: version.target
+    return listOf(number.toString(), label, target, provider)
         .filter { it.isNotEmpty() }.joinToString(" · ") + context + prompt
 }
 

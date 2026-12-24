@@ -8,7 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "android/app/src/main/res"
 IOS = ROOT / "ios/Kotolia"
-LANGUAGES = {"en", "zh-Hans", "ja"}
+ANDROID_SUFFIXES = {"en": "", "zh-Hans": "-zh", "ja": "-ja", "ko": "-ko"}
+LANGUAGES = ANDROID_SUFFIXES.keys()
 
 
 def placeholders(text):
@@ -39,7 +40,9 @@ def check_android():
     attribute = "{http://schemas.android.com/apk/res/android}name"
     assert {node.attrib[attribute] for node in locale_config.getroot()} == LANGUAGES
     base = android_resources("")
-    for suffix in ("-zh", "-ja"):
+    for suffix in ANDROID_SUFFIXES.values():
+        if not suffix:
+            continue
         actual = android_resources(suffix)
         assert base.keys() == actual.keys(), (suffix, base.keys() ^ actual.keys())
         for name, signature in base.items():
@@ -60,8 +63,10 @@ def check_ios():
                 assert unit["state"] == "translated", (key, lang)
                 assert placeholders(unit["value"]) == expected, (key, lang)
         if name == "Localizable":
-            for lang, suffix in (("en", ""), ("zh-Hans", "-zh"), ("ja", "-ja")):
+            for lang, suffix in ANDROID_SUFFIXES.items():
                 strings = ET.parse(RES / ("values" + suffix) / "strings.xml")
+                korean = strings.find("string[@name='korean']").text
+                assert entries["Korean"]["localizations"][lang]["stringUnit"]["value"] == korean, lang
                 for key in ("caption_preview", "caption_preview_source"):
                     sample = strings.find(f"string[@name='{key}']").text
                     assert entries[key]["localizations"][lang]["stringUnit"]["value"] == sample, (key, lang)
