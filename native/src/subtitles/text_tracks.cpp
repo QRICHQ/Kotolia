@@ -13,6 +13,7 @@ string track_language(string tag) {
     if (tag == "chi" || tag == "zho" || tag == "cmn") return "zh";
     if (tag == "eng") return "en";
     if (tag == "jpn") return "ja";
+    if (tag == "kor") return "ko";
     if (tag == "und" || tag.size() > 3) return "";
     return tag;
 }

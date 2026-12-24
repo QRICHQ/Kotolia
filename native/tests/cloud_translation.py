@@ -55,6 +55,9 @@ def exercise(root, process):
     assert body["model"] == "deepseek-flash" and body["thinking"] == {"type": "disabled"}
     assert [x["role"] for x in body["messages"]] == ["system", "user"]
     assert "日语" in body["messages"][0]["content"]
+    korean = call("cloudRequest", **(request | {"target": "ko"}), **PROFILE)["body"]
+    assert "韩语" in korean["messages"][0]["content"]
+    assert korean["messages"][1] == body["messages"][1]
     assert body["messages"][1]["content"].endswith("private-history\n\nprivate-current")
     for secret in ("private-name", "private-header", "private-id", "private-endpoint", "4444"):
         assert secret not in str(body)

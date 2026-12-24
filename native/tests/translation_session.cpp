@@ -73,6 +73,15 @@ static void test_playback() {
     require(!already_in_target("大丈夫", "zh-CN", "<|ja|>"), "ASR hint ignored");
     require(!already_in_target("你好 Hello", "zh-CN"), "code switch skipped");
     require(already_in_target("123…", "en"), "numbers translated");
+    require(already_in_target("안녕하세요!", "ko"), "Korean cue missed");
+    require(already_in_target("한글 ㅋㅋ", "ko"), "Korean jamo missed");
+    require(already_in_target("서울市", "ko"), "Mixed Hangul and Hanja missed");
+    require(already_in_target("韓國", "ko", "<|ko|>"), "Korean ASR hint ignored");
+    require(!already_in_target("韓國", "zh-CN", "ko"), "Korean Hanja mistaken for Chinese");
+    require(!already_in_target("안녕 Hello", "ko"), "Korean code switch skipped");
+    require(!already_in_target("안녕", "ja"), "Korean mistaken for Japanese");
+    require(already_in_target("OK", "ko", "track:kor"), "Existing Korean track missed");
+    require(carries_target("Good morning\n좋은 아침", "ko"), "Bilingual Korean subtitle missed");
     std::vector<float> pcm(51200, 0.2f);
     std::fill(pcm.begin() + 30000, pcm.begin() + 35000, 0.0f);
     int split = quiet_boundary(pcm, 25600);

@@ -5,12 +5,13 @@
 
 namespace kt {
 
-// Narrow offline fallback for the three supported languages. Prefer the ASR
+// Narrow offline fallback for untagged subtitles. Prefer the ASR
 // label for Han-only Japanese and Latin text. Uncertain mixed cues go to MT.
 inline bool already_in_target(const string &text, const string &target, const string &hint = "") {
+    if (hint == "track:kor") return target == "ko"; // Previously saved ISO 639-2 tags.
     if (hint.rfind("track:",0) == 0 && hint.size() > 6)
         return hint.substr(6) == target.substr(0,target.find('-'));
-    bool han = false, kana = false, latin = false;
+    bool han = false, kana = false, hangul = false, latin = false;
     for (size_t pos = 0; pos < text.size();) {
         const auto ch = static_cast<unsigned char>(text[pos]);
         size_t next = pos + 1;
@@ -23,6 +24,8 @@ inline bool already_in_target(const string &text, const string &target, const st
             han = true;
         } else if ((c >= "ぁ" && c <= "ゖ") || (c >= "ァ" && c <= "ヺ") || (c >= "ｦ" && c <= "ﾝ")) {
             kana = true;
+        } else if ((c >= "가" && c <= "힣") || (c >= "ㄱ" && c <= "ㆎ") || (c >= "ᄀ" && c <= "ᇿ")) {
+            hangul = true;
         } else if ((c >= "\u3000" && c <= "〿") || (c >= "！" && c <= "＠") ||
                    (c >= "‐" && c <= "\u205f") || c == "ー" || c == "・" || c == "～" || c == "♪") {
             continue;
@@ -30,9 +33,11 @@ inline bool already_in_target(const string &text, const string &target, const st
             return false;
         }
     }
+    if (hangul) return target == "ko" && !latin && !kana;
     if (latin && (han || kana)) return false;
     if (kana) return target == "ja";
     if (han) {
+        if (hint == "ko" || hint == "<|ko|>") return target == "ko";
         if (hint == "ja" || hint == "<|ja|>") return target == "ja";
         return target == "zh-CN" || target == "zh-TW";
     }

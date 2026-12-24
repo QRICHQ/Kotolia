@@ -77,6 +77,12 @@ with tempfile.TemporaryDirectory() as tmp:
     master = '#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",LANGUAGE="ja",URI="ja.m3u8"\n'
     master += '#EXT-X-STREAM-INF:BANDWIDTH=123,SUBTITLES="s"\nvideo.m3u8\n'
     assert call('captionPlan',content=master)['tracks'][0]['url']=='ja.m3u8'
+    choices = [dict(language='eng', default=1), dict(language='KOR')]
+    assert call('captionPlan', target='ko', tracks=choices)['tracks'][0] == choices[1]
+    korean = call('add', url='https://video.example.org/ko.m3u8', title='Korean track')['id']
+    call('reuseText', id=korean, language='kor', segments=[dict(content=srt)])
+    assert not call('studio', id=korean, target='ko')['needsTranslation']
+    assert call('studio', id=korean, target='en')['needsTranslation']
     key = call('add',url='https://video.example.org/clip.m3u8',title='HLS')['id']
     segments = [dict(content=f'WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:{t}\n\n00:01.000 --> 00:02.500\n<i>声</i>\n',duration=5000) for t in (90000,540000)]
     call('reuseText',id=key,language='ja',segments=segments)
