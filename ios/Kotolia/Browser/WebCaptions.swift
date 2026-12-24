@@ -13,12 +13,25 @@ struct WebCaptions: View {
   @AppStorage(.subtitleMode) private var mode: String
 
   private var shareLive: Bool {
-    page.captionPrompt?.pathExtension.lowercased() == "m3u8" && page.info.n("liveStream") == 1
+    guard case .link(let url) = page.captionPrompt else { return false }
+    return url.pathExtension.lowercased() == "m3u8" && page.info.n("liveStream") == 1
+  }
+
+  private var playbackAudio: Bool {
+    if case .audio = page.captionPrompt { return true }
+    return false
   }
 
   private func start(inPlayer: Bool = false) {
-    guard let url = page.captionPrompt, page.activeVideo == url else { return }
+    guard let target = page.captionPrompt else { return }
     page.captionPrompt = nil
+    guard page.captionTarget == target, page.info.n("inlineControls") == 1,
+          UserDefaults.standard[.inlinePlayer] else { return }
+    if case .audio(let key) = target {
+      page.attach(store, source: key)
+      return
+    }
+    guard case .link(let url) = target else { return }
     guard !store.hasActiveTask else {
       store.note = AppLanguage.text("Wait for the current task to finish.")
       return
@@ -95,7 +108,7 @@ struct WebCaptions: View {
     }
     .allowsHitTesting(false)
     .task(id: store.webCaptionSource) { await follow(store.webCaptionSource) }
-    .alert("Generate while watching", isPresented: Binding(
+    .alert(playbackAudio ? Text("Generate from playing audio") : Text("Generate while watching"), isPresented: Binding(
       get: { page.captionPrompt != nil }, set: { _ in }
     )) {
       if shareLive {
@@ -104,7 +117,9 @@ struct WebCaptions: View {
       } else { Button("Start") { start() } }
       Button("Cancel", role: .cancel) { page.captionPrompt = nil }
     } message: {
-      if shareLive {
+      if playbackAudio {
+        Text("Play the video at normal speed. Translation follows your subtitle settings.")
+      } else if shareLive {
         Text("Kotolia can reuse live segments for subtitles. Staying on the webpage may use extra data.")
       } else {
         Text("Use extra data to read the video audio and show subtitles here. Existing subtitles are reused.")

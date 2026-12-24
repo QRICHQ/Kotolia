@@ -22,6 +22,8 @@ targets:
         buildPhase: resources
       - path: ../native/resources/web/fast-hls.js
         buildPhase: resources
+      - path: ../native/resources/web/youtube-audio.js
+        buildPhase: resources
       - path: ../native/resources/web/inline.js
         buildPhase: resources
       - path: ../native/resources/web/ad-hosts.txt

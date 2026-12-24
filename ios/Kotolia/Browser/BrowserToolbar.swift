@@ -20,7 +20,10 @@ struct BrowserToolbar: View {
     store.state.bookmarks.first { $0.url == page.current.absoluteString }?.row
   }
 
-  private var found: Bool { !page.videos.isEmpty || !page.info.list("subtitles").isEmpty }
+  private var found: Bool {
+    !page.videos.isEmpty || !page.info.list("subtitles").isEmpty ||
+      (page.info.n("blocked") == 0 && !page.info.s("webSource").isEmpty)
+  }
 
   var body: some View {
     HStack(spacing: 0) {

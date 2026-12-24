@@ -12,6 +12,7 @@
   const stop=()=>{
     if (stopped) return;
     stopped=true;
+    if (bufferedAudio) done=true;
     if (recorder && recorder.state!=="inactive") recorder.stop();
     cleanup();
   };
@@ -26,9 +27,13 @@
     if ((buffered+=blob.size)>12*1024*1024) return fail();
     for (let i=0;i<blob.size;i+=192*1024) chunks.push(blob.slice(i,i+192*1024));
   };
-  let ready="",format="";
-  const session={cancel,stop,read(){
+  let ready="",format="",bufferedAudio;
+  const audioInfo=()=>({format,startMs:bufferedAudio?Math.round(bufferedAudio.start*1000):-1});
+  const session={cancel,stop,audioInfo,read(){
     if (error || !state.valid()) return {error:true};
+    if (bufferedAudio && !done && !video.paused && buffered<192*1024) {
+      try { bufferedAudio.pump(put); } catch { fail();return {error:true}; }
+    }
     if (ready) {
       const data=ready;
       ready="";
@@ -202,6 +207,12 @@
       }
       if (!received || (expected && received!==expected)) throw Error();
       done=true;
+    } else if (kind==="audio" && (bufferedAudio=document[Symbol.for("kotolia.youtubeAudio")]?.(video,signal))) {
+      format="webm";
+      put(bufferedAudio.header);
+      video.addEventListener("ended",()=>{
+        try { bufferedAudio.pump(put);done=true; } catch { fail(); }
+      },{signal});
     } else record(kind==="audio");
   }
   start().catch(fail);

@@ -174,6 +174,11 @@ internal class BrowserSession(
 
     fun restore(loader: String?) {
         if (disposed) return
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            val audio = web.context.assets.open("youtube-audio.js").bufferedReader().use { it.readText() }
+            WebViewCompat.addDocumentStartJavaScript(web, audio,
+                setOf("https://m.youtube.com", "https://www.youtube.com", "https://youtube.com"))
+        }
         if (loader != null) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
                 WebViewCompat.addDocumentStartJavaScript(web, loader, setOf("*"))

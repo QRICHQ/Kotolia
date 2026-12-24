@@ -155,6 +155,24 @@ struct BrowserVideos: View {
           actionLabel("Download full video", icon: "arrow.down.to.line")
         }.modifier(VideoActionStyle(primary: true))
       }
+      if current, canCapture, source == nil || store.webAudio != nil {
+        let key = page.info.s("webSource")
+        let active = store.webAudio != nil && store.webCaptionSource == key
+        Button {
+          if active { store.close() }
+          else { page.attach(store, source: key) }
+          dismiss()
+        } label: {
+          if active { actionLabel("Stop", icon: "stop.circle") }
+          else { actionLabel("Generate from playing audio", icon: "captions.bubble") }
+        }
+        .modifier(VideoActionStyle(primary: false))
+        .disabled(!active && store.selectedMedia != nil)
+        if !active {
+          Text("Play the video at normal speed. Translation follows your subtitle settings.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+      }
     }.padding(.vertical, 5)
   }
 

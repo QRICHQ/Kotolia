@@ -19,7 +19,7 @@ final class CaptionSource {
   private let media: MediaRecord
   private let local: Bool
   private let capture: WebCapture?
-  let position: Int
+  private(set) var position: Int
   let session = UUID().uuidString
   var original: OriginalVideo? { media.original }
   private let segmentKey = SegmentKey()
@@ -98,8 +98,10 @@ final class CaptionSource {
 
   func prepare(_ resumeRun: String) async throws -> Prepared {
     if !access.webLive { try await yieldToPlayer() }
-    if let capture { ext = try await capture.start() }
-    else { ext = base.pathExtension.lowercased() }
+    if let capture {
+      ext = try await capture.start()
+      position = capture.startMs ?? position
+    } else { ext = base.pathExtension.lowercased() }
     duration = access.playbackDuration
     let first: Record?
     if capture != nil { first = nil }

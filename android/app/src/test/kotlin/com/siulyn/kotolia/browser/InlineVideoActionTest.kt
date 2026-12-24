@@ -31,6 +31,21 @@ class InlineVideoActionTest {
         assertNull(action("download", live = 1))
     }
 
+    @Test fun playbackAudioIsBoundToThisPlayerAndCannotSaveOrDownload() {
+        fun decode(name: String, key: String = "player", ticket: String = "page", url: String = "", blocked: Boolean = false) =
+            InlineVideoAction.decode(obj("inlineControls" to true, "webSource" to "player", "blocked" to blocked,
+                "inlineIntent" to obj("name" to name, "ticket" to ticket, "webSource" to key)), "page", url)
+        assertEquals(InlineVideoAction.Audio("player", true), decode("generate"))
+        assertEquals(InlineVideoAction.Audio("player", false), decode("stop", url = source))
+        assertNull(decode("generate", key = "other"))
+        assertNull(decode("generate", ticket = "previous"))
+        assertNull(decode("generate", url = source))
+        assertNull(decode("generate", blocked = true))
+        assertNull(decode("save"))
+        assertNull(decode("download"))
+        assertNull(decode("download", url = source))
+    }
+
     @Test fun onlySavingRequiresDurationAndKeepsBothTimes() {
         assertNull(action("save", duration = 0))
         assertEquals(InlineVideoAction.Download, action("download", duration = 0))

@@ -5,6 +5,7 @@ import com.siulyn.kotolia.core.s
 
 /** Only accept actions from this document for the video currently displayed. */
 internal sealed interface InlineVideoAction {
+    data class Audio(val key: String, val start: Boolean) : InlineVideoAction
     data object Generate : InlineVideoAction
     data object Stop : InlineVideoAction
     data object Download : InlineVideoAction
@@ -16,7 +17,18 @@ internal sealed interface InlineVideoAction {
     companion object {
         fun decode(result: RowData, ticket: String, source: String): InlineVideoAction? {
             val intent = result.optJSONObject("inlineIntent") ?: return null
-            if (intent.s("ticket") != ticket || intent.s("source") != source) return null
+            if (intent.s("ticket") != ticket) return null
+            if (intent.has("webSource")) {
+                val key = result.s("webSource")
+                if (key.isEmpty() || intent.s("webSource") != key || intent.has("source") ||
+                    !result.optBoolean("inlineControls") || result.optBoolean("blocked")) return null
+                return when (intent.s("name")) {
+                    "generate" -> if (source.isEmpty()) Audio(key, true) else null
+                    "stop" -> Audio(key, false)
+                    else -> null
+                }
+            }
+            if (source.isEmpty() || intent.s("source") != source) return null
             val live = result.optInt("liveStream") != 0
             return when (intent.s("name")) {
                 "generate" -> Generate

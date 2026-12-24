@@ -103,7 +103,7 @@ internal class WebMedia(private val store: LibraryStore) {
                 "lock" to store.message(R.string.lock_rotation), "unlock" to store.message(R.string.unlock_rotation),
                 "saved" to store.media.any { it.s("url") == info.s("source") && it.s("url").isNotEmpty() ||
                     addedSource == info.s("source") && it.s("id") == addedID },
-                "active" to (store.webCaptionSource.isNotEmpty()),
+                "active" to (store.webCaptionSource.isNotEmpty()), "webAudio" to (store.webAudio != null),
                 "stop" to store.message(R.string.stop),
                 "exit" to store.message(R.string.exit_full_screen),
                 "swipe" to store.prefs[Settings.swipeToSeek],
@@ -148,12 +148,12 @@ internal class WebMedia(private val store: LibraryStore) {
             }
             web.isHapticFeedbackEnabled = !result.optBoolean("inlineControls")
             val source = result.s("source")
-            if (source != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
+            if (source.ifEmpty { result.s("webSource") } != prompt || blocked || !result.optBoolean("inlineControls")) prompt = ""
             val matches = if (store.selectedMedia?.browserMedia == true)
                 result.s("webSource") == store.webCaptionSource
             else store.webCaptionSource == source && result.optBoolean("inlineControls")
             if (store.webCaptionSource.isNotEmpty() && (blocked || !matches)) store.close()
-            if (!blocked && result.has("inlineIntent") && source in links &&
+            if (!blocked && result.has("inlineIntent") && (source.isEmpty() || source in links) &&
                 store.prefs[Settings.inlinePlayer]) {
                 val intent = InlineVideoAction.decode(result, ticket, source)
                 if (intent != null) handleInlineAction(web, source, host, intent)
@@ -165,6 +165,10 @@ internal class WebMedia(private val store: LibraryStore) {
 
     private fun handleInlineAction(web: WebView, source: String, host: String, action: InlineVideoAction) {
         when (action) {
+            is InlineVideoAction.Audio -> {
+                if (action.start && store.selectedMedia == null) prompt = action.key
+                if (!action.start && store.webAudio?.source == action.key) store.close()
+            }
             InlineVideoAction.Generate -> if (store.selectedMedia == null) prompt = source
             InlineVideoAction.Stop -> if (store.webCaptionSource == source) store.close()
             InlineVideoAction.Download -> if (store.transfers.none { it.source == source }) {

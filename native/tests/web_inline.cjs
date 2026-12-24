@@ -433,9 +433,29 @@ const inline = fs.readFileSync(__dirname + "/../resources/web/inline.js", "utf8"
     assert.equal(ambiguous.inlineControls,true);
     assert.equal(ambiguous.source,"");
     assert.ok(await page.evaluate(()=>firstLayer.isConnected && !document.querySelector("video").controls));
+    // Without a unique direct link, only caption actions may use the current player key.
+    assert.ok(ambiguous.webSource);
+    await button("Create").click();
+    const generate={name:"generate",ticket:"test",webSource:ambiguous.webSource};
+    assert.deepEqual((await scan()).inlineIntent,generate);
+    const audioMenu=await openSettings();
+    assert.equal(audioMenu.generate,true);
+    assert.equal(audioMenu.save,false);
+    assert.equal(await configure(audioMenu,"save"),false);
+    assert.equal(await configure(audioMenu,"generate"),true);
+    assert.deepEqual((await scan()).inlineIntent,generate);
+    ui.active=ui.webAudio=true;
+    await scan();
+    await button("Stop").click();
+    assert.deepEqual((await scan()).inlineIntent,{...generate,name:"stop"});
     await page.evaluate(()=>{manifests.length=1});
     assert.equal((await scan()).source,"https://example.org/master.m3u8");
     assert.ok(await page.evaluate(()=>firstLayer.isConnected));
+    // A newly discovered playlist must not take ownership of an existing audio session.
+    assert.equal(await configure(await openSettings(),"stop"),true);
+    assert.deepEqual((await scan()).inlineIntent,{...generate,name:"stop"});
+    ui.active=ui.webAudio=false;
+    await scan();
     // A missing MSE sample and a cached sample must occupy the same space throughout one drag.
     await video.evaluate(movie=>{
       Object.defineProperties(movie,{

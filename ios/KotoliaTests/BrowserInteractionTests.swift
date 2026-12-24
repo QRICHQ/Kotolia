@@ -27,6 +27,25 @@ final class BrowserInteractionTests: XCTestCase {
                                                cover: "image", coverTime: 1200)))
   }
 
+  func testPlaybackAudioIsBoundToThisPlayerAndCannotSaveOrDownload() throws {
+    let link = try XCTUnwrap(URL(string: "https://example.org/video.mp4"))
+    func decode(_ name: String, key: String = "player", ticket: String = "page",
+                url: URL? = nil, blocked: Bool = false) -> InlineVideoAction? {
+      let intent: Record = ["name": name, "ticket": ticket, "webSource": key]
+      let result: Record = ["inlineControls": 1, "webSource": "player", "blocked": blocked, "inlineIntent": intent]
+      return InlineVideoAction(result, ticket: "page", source: url)
+    }
+    XCTAssertEqual(decode("generate"), .audio(key: "player", start: true))
+    XCTAssertEqual(decode("stop", url: link), .audio(key: "player", start: false))
+    XCTAssertNil(decode("generate", key: "other"))
+    XCTAssertNil(decode("generate", ticket: "previous"))
+    XCTAssertNil(decode("generate", url: link))
+    XCTAssertNil(decode("generate", blocked: true))
+    XCTAssertNil(decode("save"))
+    XCTAssertNil(decode("download"))
+    XCTAssertNil(decode("download", url: link))
+  }
+
   func testSearchEngineLogosLoadFromCatalog() {
     for engine in SearchEngine.allCases {
       let logo = UIImage(resource: engine.logoResource)

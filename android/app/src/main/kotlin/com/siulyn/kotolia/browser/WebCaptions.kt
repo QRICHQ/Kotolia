@@ -28,7 +28,12 @@ import com.siulyn.kotolia.shared.SoftAlert
 private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: Boolean = false) {
     val source = prompt
     prompt = ""
-    if (source.isEmpty() || source != info.s("source") || blocked) return
+    if (source.isEmpty() || blocked || !info.optBoolean("inlineControls") || !store.prefs[Settings.inlinePlayer]) return
+    if (info.s("source").isEmpty()) {
+        if (source == info.s("webSource")) attach(store, web, source)
+        return
+    }
+    if (source != info.s("source")) return
     if (store.taskRunning) {
         store.note = store.message(R.string.wait_for_the_current_task_to_finish)
         return
@@ -57,11 +62,16 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
 @Composable
 internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
     if (media.prompt.isNotEmpty()) {
-        val share = media.info.optInt("liveStream") == 1 &&
+        val audio = media.info.s("source").isEmpty()
+        val share = !audio && media.info.optInt("liveStream") == 1 &&
             android.net.Uri.parse(media.prompt).path.orEmpty().endsWith(".m3u8", ignoreCase = true)
         SoftAlert(onDismissRequest = { media.prompt = "" },
-            title = { Text(stringResource(R.string.web_generate)) },
-            text = { Text(stringResource(if (share) R.string.live_cache_note else R.string.web_generate_note)) },
+            title = { Text(stringResource(if (audio) R.string.web_audio else R.string.web_generate)) },
+            text = { Text(stringResource(when {
+                audio -> R.string.web_audio_note
+                share -> R.string.live_cache_note
+                else -> R.string.web_generate_note
+            })) },
             confirmButton = {
                 TextButton({ media.startCaptions(store, web, share) }) {
                     Text(stringResource(if (share) R.string.live_cache_player else R.string.start), textAlign = TextAlign.Center)

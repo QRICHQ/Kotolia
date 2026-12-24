@@ -228,6 +228,11 @@ internal fun Browser(store: LibraryStore, tab: WebTab, openTab: (Int) -> Unit) {
             state.showVideo = false
             media.open(web, link, state.title, play)
         },
+        audioSource = store.webAudio?.source,
+        audio = { key ->
+            if (store.webAudio?.source == key) store.close() else media.attach(store, web, key)
+            state.showVideo = false
+        },
         capture = { media.savePlayback(store, web); state.showVideo = false },
         close = { state.showVideo = false },
     )

@@ -17,6 +17,8 @@ import org.json.JSONObject
 
 /** Pull one bounded chunk at a time. Page scripts never receive a file handle or a native interface. */
 internal class WebCapture(private val web: WebView, val source: String, private val kind: String) {
+    var startMs: Long? = null
+        private set
     private val token = UUID.randomUUID().toString()
     private val handle = "document[Symbol.for('kotolia.webPlayer')]?.sessions?.get('$token')"
     private val failed get() = UserFailure(web.context.getString(when (kind) {
@@ -35,7 +37,11 @@ internal class WebCapture(private val web: WebView, val source: String, private 
         val script = withContext(Dispatchers.IO) { web.context.assets.open("capture.js").bufferedReader().use { it.readText() } }
         if (evaluate("$script(${JSONObject.quote(source)},'$kind','$token')") != "true") throw failed
         if (kind != "audio") return ""
-        val format = evaluate("$handle?.read().format").trim('"')
+        val raw = evaluate("$handle?.audioInfo()")
+        if (!raw.startsWith("{")) throw failed
+        val info = JSONObject(raw)
+        startMs = info.optLong("startMs", -1L).takeIf { it in 0L..86400000L }
+        val format = info.s("format")
         if (format !in setOf("mp4", "webm")) throw failed
         return format
     }

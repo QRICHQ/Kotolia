@@ -100,6 +100,61 @@ const script = name => fs.readFileSync(__dirname + "/../resources/web/" + name +
     assert.equal(await start("text"),false);
     await page.evaluate(script("capture")+"("+JSON.stringify(youtube.webSource)+",'text','test')");
     assert.match((await drain()).toString(),/00:00:01.000 --> 00:00:09.000\nDemo transcript/);
+    // Simulate a player that buffered the whole film before the viewer tapped CC.
+    await page.evaluate(()=>{
+      window.MediaSource=class extends EventTarget {
+        addSourceBuffer() {
+          return {buffered:{length:1,end:()=>window.bufferEnd},appendBuffer() { window.appends++; }};
+        }
+      };
+      URL.createObjectURL=()=>"blob:https://m.youtube.com/demo";
+      window.appends=0;
+    });
+    await page.evaluate(script("youtube-audio"));
+    await page.evaluate(()=>{
+      const media=new MediaSource();
+      URL.createObjectURL(media);
+      const audio=media.addSourceBuffer('audio/webm; codecs="opus"');
+      const video=document.querySelector("video");
+      Object.defineProperties(video,{currentTime:{value:5,writable:true},paused:{value:false,writable:true}});
+      const push=(time,data)=>{
+        window.bufferEnd=time;
+        audio.appendBuffer(new Uint8Array([0,...data]).subarray(1));
+      };
+      push(0,[26,69,223,163]);
+      push(0,[31,67,182,117,1]);
+      push(4,[31,67,182,117,2]);
+      push(5,[3]);
+      push(9,[31,67,182,117,4]);
+      history.replaceState(null,"","/watch?v=example&t=5");
+    });
+    assert.equal((await scan()).webSource,youtube.webSource);
+    assert.equal(await page.evaluate(()=>appends),5);
+    const beginAudio=()=>page.evaluate(script("capture")+"("+JSON.stringify(youtube.webSource)+",'audio','test')");
+    assert.equal(await beginAudio(),true);
+    assert.deepEqual(await page.evaluate(session+".audioInfo()"),{format:"webm",startMs:4000});
+    await page.evaluate(session+".read()");
+    await page.evaluate(session+".stop()");
+    assert.deepEqual([...(await drain())],[26,69,223,163,31,67,182,117,2,3]);
+    await beginAudio();
+    await page.evaluate(()=>{
+      const v=document.querySelector("video");
+      v.paused=true;
+      v.currentTime=9;
+      v.dispatchEvent(new Event("seeked"));
+    });
+    await page.evaluate(session+".read()");
+    await page.evaluate(()=>{document.querySelector("video").paused=false;});
+    const resumed=await page.evaluate(session+".read()");
+    await page.evaluate(session+".stop()");
+    const prior=Buffer.from(resumed.data || "","base64");
+    assert.deepEqual([...prior,...(await drain())],[26,69,223,163,31,67,182,117,4]);
+    await beginAudio();
+    await page.evaluate(()=>document.querySelector("video").dispatchEvent(new Event("encrypted")));
+    assert.equal((await page.evaluate(session+".read()")).error,true);
+    await page.evaluate(()=>history.replaceState(null,"","/watch?v=another"));
+    assert.notEqual((await scan()).webSource,youtube.webSource);
+    assert.equal(await beginAudio(),false);
     console.log("Web media capture, complete blob transfer, caption cues and protected-media cleanup passed");
   } finally { await browser.close(); }
 })();

@@ -6,6 +6,11 @@ final class BrowserSession {
   let web: WKWebView = {
     let config = WKWebViewConfiguration()
     config.allowsInlineMediaPlayback = true
+    if let file = Bundle.main.url(forResource: "youtube-audio", withExtension: "js"),
+       let audio = try? String(contentsOf: file, encoding: .utf8) {
+      config.userContentController.addUserScript(
+        WKUserScript(source: audio, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     if let script = BrowserSession.fastHLS {
       config.userContentController.addUserScript(
         WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))

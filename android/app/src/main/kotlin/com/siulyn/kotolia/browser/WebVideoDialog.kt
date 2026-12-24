@@ -50,6 +50,8 @@ internal fun WebVideoDialog(
     title: String,
     downloading: Set<String>,
     open: (link: String, play: Boolean) -> Unit,
+    audioSource: String?,
+    audio: (String) -> Unit,
     capture: () -> Unit,
     close: () -> Unit,
 ) {
@@ -82,6 +84,15 @@ internal fun WebVideoDialog(
                         }
                         if (source == null && media.capture == null) {
                             Button(capture, Modifier.fillMaxWidth()) { Text(stringResource(R.string.web_full_download)) }
+                        }
+                        if (canCapture && (source == null || audioSource != null)) {
+                            val key = info.s("webSource")
+                            val active = audioSource == key
+                            FilledTonalButton({ audio(key) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(stringResource(if (active) R.string.stop else R.string.web_audio))
+                            }
+                            if (!active) Text(stringResource(R.string.web_audio_note),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else if (media.links.isEmpty()) item { Text(stringResource(R.string.no_video_link)) }
                     if (info.optBoolean("error")) item { Text(stringResource(R.string.script_failure)) }

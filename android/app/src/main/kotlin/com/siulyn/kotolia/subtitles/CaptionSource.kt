@@ -99,8 +99,10 @@ private suspend fun sendBytes(access: CaptionInput, url: URL, session: String,
 /** Audio input and transport state for a single listen operation. */
 internal class CaptionSource(
     private val access: CaptionInput, private val media: MediaRecord, private val local: Boolean,
-    val position: Long, private val capture: WebCapture?,
+    position: Long, private val capture: WebCapture?,
 ) {
+    var position = position
+        private set
     val session = UUID.randomUUID().toString()
     private val manifest = File(access.root, "incoming/$session.m3u8")
     private val file = if (local) File(access.root, media.path) else null
@@ -179,7 +181,7 @@ internal class CaptionSource(
         first = initial
         plan = CaptionPlan.decode(initial) ?: throw UserFailure(access.message(R.string.video_changed))
         format = when {
-            capture != null -> capture.start()
+            capture != null -> capture.start().also { position = capture.startMs ?: position }
             initial == null || plan.length > 0 -> ext
             initial.optBoolean("fragmented") -> "mp4"
             else -> "ts"

@@ -217,7 +217,16 @@
   const webPlayer = !blocked && player?.tagName === "VIDEO" && !player.error &&
     /^https?:$/.test(location.protocol) && /^(blob:|https?:)/.test(src);
   const old = document[webKey];
-  const pageID = webPlayer ? location.origin + location.pathname + location.search : "";
+  // YouTube updates playback parameters without changing the selected video.
+  function pageIdentity() {
+    const page=location.origin + location.pathname;
+    if (location.pathname==="/watch" && /^(m\.|www\.)?youtube\.com$/.test(location.hostname)) {
+      const id=new URLSearchParams(location.search).get("v");
+      if (id) return page+"?v="+encodeURIComponent(id);
+    }
+    return page + location.search;
+  }
+  const pageID = webPlayer ? pageIdentity() : "";
   if (old && (!webPlayer || old.video !== player || old.src !== src || old.pageID !== pageID)) {
     old.dispose?.();
     delete document[webKey];
@@ -227,7 +236,7 @@
       video:player, src, pageID, key:Math.random().toString(36).slice(2),
       valid() {
         return document[webKey] === this && player.isConnected && !player.mediaKeys && !player.error &&
-          original(player) === src && location.origin + location.pathname + location.search === pageID;
+          original(player) === src && pageIdentity() === pageID;
       },
       // Only the resource sheet requests a frame. Never fetch a poster or bypass canvas restrictions.
       thumbnail() {

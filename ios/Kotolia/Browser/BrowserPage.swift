@@ -23,7 +23,16 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "undefined"
   @Published var capture: WebCapture?
   var captureTask: Task<Void, Never>?
-  @Published var captionPrompt: URL?
+  enum CaptionPrompt: Equatable {
+    case link(URL)
+    case audio(String)
+  }
+  @Published var captionPrompt: CaptionPrompt?
+  var captionTarget: CaptionPrompt? {
+    if let video = activeVideo { return .link(video) }
+    let key = info.s("webSource")
+    return info.s("source").isEmpty && !key.isEmpty ? .audio(key) : nil
+  }
   @Published var playbackMenu: WebPlaybackMenu?
   private var addedSource: URL?
   private var addedID = ""
@@ -263,7 +272,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         "defaultDirection": ScreenDirection.saved().rawValue,
         "lock": AppLanguage.text("Lock rotation"), "unlock": AppLanguage.text("Unlock rotation"),
         "saved": saved,
-        "active": !(store?.webCaptionSource.isEmpty ?? true),
+        "active": !(store?.webCaptionSource.isEmpty ?? true), "webAudio": store?.webAudio != nil,
         "stop": AppLanguage.text("Stop"), "exit": AppLanguage.text("Exit full screen"),
         "swipe": UserDefaults.standard[.swipeToSeek],
         "play": AppLanguage.text("Play or pause"), "sound": AppLanguage.text("Mute"),
@@ -289,7 +298,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       store?.playbackTraffic.update(result.n("needsBuffer") == 1)
     }
     protected = protected || result.n("blocked") == 1
-    if protected || result.n("inlineControls") != 1 || result.s("source") != captionPrompt?.absoluteString { captionPrompt = nil }
+    if protected || result.n("inlineControls") != 1 { captionPrompt = nil }
     if let store, store.browser === self, !store.webCaptionSource.isEmpty,
        protected || (store.selectedMedia?.browserMedia == true
         ? store.webCaptionSource != result.s("webSource")
@@ -308,23 +317,26 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
     var seen = Set<URL>()
     videos = Array((found + (keepPrevious ? videos : [])).filter { seen.insert($0).inserted }.prefix(32))
-    if result["inlineIntent"] != nil, let video = activeVideo,
-       UserDefaults.standard[.inlinePlayer],
-       let intent = InlineVideoAction(result, ticket: ticket, source: video) {
-      handleInlineAction(intent, video: video, host: host)
+    if let captionPrompt, captionPrompt != captionTarget { self.captionPrompt = nil }
+    if result["inlineIntent"] != nil, store?.browser === self, !suspended, UserDefaults.standard[.inlinePlayer],
+       let intent = InlineVideoAction(result, ticket: ticket, source: activeVideo) {
+      handleInlineAction(intent, host: host)
     }
   }
 
-  private func handleInlineAction(_ action: InlineVideoAction, video: URL, host: String) {
+  private func handleInlineAction(_ action: InlineVideoAction, host: String) {
     switch action {
+    case .audio(let key, let start):
+      if start, store?.selectedMedia == nil { captionPrompt = .audio(key) }
+      if !start, store?.webAudio != nil, store?.webCaptionSource == key { store?.close() }
     case .generate:
-      if store?.selectedMedia == nil { captionPrompt = video }
+      if store?.selectedMedia == nil { captionPrompt = captionTarget }
     case .stop:
-      if store?.webCaptionSource == video.absoluteString { store?.close() }
+      if let video = activeVideo, store?.webCaptionSource == video.absoluteString { store?.close() }
     case .download:
-      if store?.transfers.contains(where: { $0.source == video }) != true { openVideo(video, play: false) }
+      if let video = activeVideo, store?.transfers.contains(where: { $0.source == video }) != true { openVideo(video, play: false) }
     case .save(let save):
-      guard let store else { return }
+      guard let store, let video = activeVideo else { return }
       let title = web.title ?? host
       store.downloads.rememberPage(video, page: web.url ?? current, agent: agent)
       let page = current.absoluteString

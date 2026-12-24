@@ -92,6 +92,8 @@ Regenerating saves a new version, so earlier edits are never lost. You can adjus
 
 Open a video page in the built-in browser and tap the subtitle button on the player. It shows the site's own subtitles if there are any, or creates them from the audio if there are none. You can also start from **⋯ → Generate while watching**. You stay on the page throughout, including in full screen, and don't have to download the whole video first.
 
+If the page has no direct video link, play the video with sound and choose **Web video → Generate from playing audio** in the bottom bar. Keep playback at normal speed. Captions appear shortly after the dialogue and follow your translation settings. Tap **Stop** in the same panel to finish. Protected videos and pages that block audio capture are unsupported.
+
 The web player supports gestures. Swipe up or down on the left for brightness and on the right for volume, swipe sideways to seek, and press and hold to speed up.
 
 <a id="media"></a>
@@ -151,6 +153,8 @@ To skip the translation model, use cloud translation instead. There is a preset 
 > “What you watch stays between us.”
 
 **By default, recognition and translation both run on the device.** If you turn on cloud translation, the service you choose receives the original subtitles, previous lines used as context, your instructions and request parameters. It does not receive video, audio or voiceprints. API keys are protected by Keychain on iOS and Keystore on Android.
+
+On YouTube, the page temporarily holds up to 2 MiB of WebM audio fragments already loaded by the player, plus the initialization segment. Kotolia passes the audio to the on-device recognizer only when you start generating captions. Closing the page releases the buffer. This requires no extra video download.
 
 Diagnostic logs leave the app only when you export them. They are never uploaded automatically.
 

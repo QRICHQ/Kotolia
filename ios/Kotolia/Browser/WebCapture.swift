@@ -11,6 +11,7 @@ final class WebCapture {
   private let kind: String
   private let token = UUID().uuidString
   private var handle: String { "document[Symbol.for('kotolia.webPlayer')]?.sessions?.get('\(token)')" }
+  private(set) var startMs: Int?
   var recording: Bool { kind == "record" }
 
   init(_ web: WKWebView, _ source: String, _ kind: String) {
@@ -34,9 +35,11 @@ final class WebCapture {
     let result = try await web.evaluateJavaScript(script + "(..." + String(decoding: args, as: UTF8.self) + ")")
     guard (result as? Bool) == true else { throw failure }
     if kind != "audio" { return "" }
-    guard let format = try await web.evaluateJavaScript(handle + "?.read().format") as? String,
-          ["mp4","webm"].contains(format) else { throw failure }
-    return format
+    guard let info = try await web.evaluateJavaScript(handle + "?.audioInfo()") as? Record,
+          ["mp4","webm"].contains(info.s("format")) else { throw failure }
+    let start = info.n("startMs")
+    startMs = (0...86400000).contains(start) ? start : nil
+    return info.s("format")
   }
 
   func end(save: Bool = false) {

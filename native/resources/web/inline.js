@@ -204,7 +204,13 @@
     return b;
   }
   function request(name) {
-    if (!result.source || video.mediaKeys || video.error || pending) return;
+    if (video.mediaKeys || video.error || pending) return;
+    // A document-local player key can control captions, never a download or library save.
+    if ((name==="generate" && !result.source) || (name==="stop" && ui.webAudio)) {
+      if (result.webSource) pending = {name, ticket:ui.ticket, webSource:result.webSource};
+      return;
+    }
+    if (!result.source) return;
     pending = {name, ticket:ui.ticket, source:result.source};
     if (name !== "save") return;
     pending.time = Math.max(0, Math.floor(video.currentTime * 1000));
@@ -433,7 +439,7 @@
   icons.ccOn=ui.apple?bubble:tile;
   function syncCaptions() {
     const list=tracks(), enabled=active || list.some(t=>t.mode==="showing");
-    cc.disabled=!result.source && !list.length;
+    cc.disabled=!result.source && !result.webSource && !list.length;
     cc.setAttribute("aria-pressed",String(enabled));
     cc.setAttribute("aria-label",(active?ui.stop:!list.length?ui.create:enabled?ui.hide:ui.show) || ui.cc);
     icon(cc,enabled?"ccOn":"ccOff");
@@ -485,7 +491,7 @@
     const list=tracks().slice(0,64);
     const fit=fits.findIndex(([mode,aspect])=>ratio===aspect && getComputedStyle(video).objectFit===mode);
     return {id:settingsID,ticket:ui.ticket,speed:speed(video),hold:holdRate,zoom:Math.round(zoom*100),
-      fit:Math.max(0,fit),save:onDemand(),saved:savedVideo,generate:!!result.source,active,
+      fit:Math.max(0,fit),save:onDemand(),saved:savedVideo,generate:!!(result.source || result.webSource),active,
       track:list.findIndex(t=>t.mode==="showing"),
       tracks:list.map((t,i)=>(t.label || t.language || "CC "+(i+1)).slice(0,120))};
   }
@@ -509,8 +515,8 @@
       else if (rateLimited()) { sync(); return "limited"; }
     } else if (action==="track" && !active && Number.isInteger(value) && value>=-1 && value<tracks().length) {
       tracks().forEach((t,i)=>t.mode=i===value?"showing":"disabled");
-    } else if (result.source && ((action==="save" && onDemand() && !savedVideo) ||
-               (action==="generate" && !active) || (action==="stop" && active))) {
+    } else if ((action==="save" && onDemand() && !savedVideo) ||
+               ((result.source || result.webSource) && ((action==="generate" && !active) || (action==="stop" && active)))) {
       request(action);
       closeSettings();
     } else return false;
