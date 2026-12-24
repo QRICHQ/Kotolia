@@ -44,9 +44,11 @@ extension DownloadHost {
     }
   }
 
-  func removeDownload(_ key: String, source: String) {
+  func removeDownload(_ key: String) {
+    guard UUID(uuidString: key) != nil, let task = state.downloads.first(where: { $0.id == key }) else { return }
+    let source = task.url
     let worker = transfers.first { $0.key == key }?.worker
-    guard UUID(uuidString: key) != nil, downloads.beginRemoval(key, source) else { return }
+    guard downloads.beginRemoval(key, source) else { return }
     launch { [self] in
       defer { downloads.finishRemoval(key) }
       // The worker owns all checkpoint and segment writes until it exits.

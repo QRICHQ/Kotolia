@@ -13,7 +13,8 @@ final class LoopbackPage {
     listener = try NWListener(using: params)
   }
 
-  func start(centerMarker: Bool = false, movie: Data? = nil, withHistory: Bool = false) async throws -> String {
+  func start(centerMarker: Bool = false, movie: Data? = nil, withHistory: Bool = false,
+             stallMovie: Bool = false) async throws -> String {
     let body = """
       <!doctype html><meta name="viewport" content="width=device-width">
       <title>Field notes</title>
@@ -42,6 +43,11 @@ final class LoopbackPage {
       connection.start(queue: queue)
       connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
         let request = String(decoding: data ?? Data(), as: UTF8.self)
+        if stallMovie && request.hasPrefix("GET /sample.mp4 ") {
+          // Keep the range probe waiting until the client times out and closes the socket.
+          connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, _, _ in connection.cancel() }
+          return
+        }
         if let movie {
           let data = Self.mediaResponse(request, movie)
           connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })

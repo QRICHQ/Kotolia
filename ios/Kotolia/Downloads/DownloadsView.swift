@@ -30,6 +30,8 @@ struct DownloadsView: View {
   @Environment(\.locale) private var locale
   @State private var adding: Record?
   @State private var removing: Record?
+  // The active card can be replaced by a retry card while the alert is open.
+  @State private var removingDownloadID: String?
   @State private var sizes: [String: Int] = [:]
   @State private var free: Int?
   /// Moves on at midnight so that "Today" stays true.
@@ -53,7 +55,7 @@ struct DownloadsView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 10) {
               ForEach((days[day] ?? []).sorted { $0.date > $1.date }) { entry in
                 switch entry {
-                case .transfer(let task): DownloadRow(task: task)
+                case .transfer(let task): DownloadRow(task: task) { removingDownloadID = task.id }
                 case .saved(let video):
                   SavedFilm(item: video, size: sizes[entry.id],
                             add: { adding = video.row }, remove: { removing = video.row })
@@ -80,6 +82,12 @@ struct DownloadsView: View {
         .accessibilityIdentifier("downloads.settings")
     }
     .seriesPicker(video: $adding)
+    .alert("Remove download?", isPresented: Binding(
+      get: { removingDownloadID != nil }, set: { if !$0 { removingDownloadID = nil } }
+    ), presenting: removingDownloadID) { id in
+      Button("Remove", role: .destructive) { store.removeDownload(id) }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in Text("This stops the download and clears its cache. The original video is kept.") }
     .alert("Remove video and subtitles?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
            presenting: removing) { film in
       Button("Remove", role: .destructive) { store.change(.deleteMedia(film.identifier)) }
@@ -150,19 +158,11 @@ private struct SavedFilm: View {
 private struct DownloadRow: View {
   @EnvironmentObject var store: LibraryStore
   let task: DownloadRecord
-  @State private var removing = false
+  let remove: () -> Void
 
   var body: some View {
-    content
-      .alert("Remove download?", isPresented: $removing) {
-        Button("Remove", role: .destructive) { store.removeDownload(task.id, source: task.url) }
-        Button("Cancel", role: .cancel) {}
-      } message: { Text("This stops the download and clears its cache. The original video is kept.") }
-  }
-
-  @ViewBuilder private var content: some View {
     if let session = store.transfers.first(where: { $0.key == task.id }) {
-      ActiveDownload(session: session, film: film, remove: { removing = true })
+      ActiveDownload(session: session, film: film, remove: remove)
     } else {
       let source = try? PlaybackDownload.mediaURL(task.url)
       let failed = task.failed
@@ -172,7 +172,7 @@ private struct DownloadRow: View {
         segments: task.segments, count: task.count,
         play: ready && store.canDownload ? { if let source { store.downloadVideo(source, title: task.title, key: task.id, play: true) } } : nil) {
           Menu {
-            Button(role: .destructive) { removing = true } label: { Label("Remove download", systemImage: "trash") }
+            Button(role: .destructive, action: remove) { Label("Remove download", systemImage: "trash") }
           } label: { RoundIcon(name: "ellipsis") }.accessibilityLabel("Download options")
           Button {
             if let source { store.downloadVideo(source, title: task.title, key: task.id) }
@@ -180,7 +180,7 @@ private struct DownloadRow: View {
             .disabled(!ready).accessibilityLabel(failed ? AppLanguage.text("Retry") : AppLanguage.text("Resume"))
         }
         .contextMenu {
-          Button(role: .destructive) { removing = true } label: { Label("Remove download", systemImage: "trash") }
+          Button(role: .destructive, action: remove) { Label("Remove download", systemImage: "trash") }
         }
     }
   }

@@ -422,6 +422,31 @@ final class ViewingFlowTests: XCTestCase {
     tap(app.buttons["6"].firstMatch)
   }
 
+  func testRemoveDownloadAfterTimeoutWhileConfirming() async throws {
+    let page = try LoopbackPage()
+    defer { page.stop() }
+    let address = try await page.start(stallMovie: true)
+    start(language: "en")
+    tap(app.buttons["Browser"].firstMatch)
+    let field = app.textFields["browser.address"].firstMatch
+    tap(field)
+    field.typeText(address + "\n")
+    let download = app.webViews.firstMatch.buttons["Download"].firstMatch
+    XCTAssertTrue(download.waitForExistence(timeout: 25))
+    tap(download)
+    tap(item("browser.more"))
+    tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Downloads")).firstMatch)
+    XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 8))
+    item("downloads.play").press(forDuration: 0.8)
+    tap(app.buttons["Remove download"].firstMatch)
+    let confirm = app.alerts.buttons["Remove"].firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+    // Wait for the active card to be replaced before using the original alert.
+    XCTAssertTrue(app.buttons["Retry"].firstMatch.waitForExistence(timeout: 30))
+    tap(confirm)
+    XCTAssertTrue(app.staticTexts["No downloads yet"].firstMatch.waitForExistence(timeout: 5))
+  }
+
   func testInlineControlsAndDownloads() async throws {
     let page = try LoopbackPage()
     defer { page.stop() }
