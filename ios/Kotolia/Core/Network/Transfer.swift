@@ -3,6 +3,7 @@ import Foundation
 final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
   let destination: URL
   let limit: Int64
+  private var webContext: WebRequestContext?
   private var requiredRange: String?
   private var reportThrottle = false
   let expected: Int64
@@ -23,7 +24,8 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     self.progress = progress
   }
   func run(_ link: URL, request: URLRequest? = nil, range: String? = nil, lowPriority: Bool = false,
-           reportThrottle: Bool = false) async throws -> URL {
+           reportThrottle: Bool = false, webContext: WebRequestContext? = nil) async throws -> URL {
+    self.webContext = webContext
     requiredRange = range
     self.reportThrottle = reportThrottle || range != nil
     return try await withTaskCancellationHandler {
@@ -37,12 +39,13 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
         self.callback = callback
         let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
         if let request {
-          task = session.downloadTask(with: request)
+          task = session.downloadTask(with: webContext?.applying(to: request) ?? request)
         } else if let data = try? Data(contentsOf: resume) {
           task = session.downloadTask(withResumeData: data)
           try? FileManager.default.removeItem(at: resume)
         } else {
-          task = session.downloadTask(with: link)
+          let request = URLRequest(url: link)
+          task = session.downloadTask(with: webContext?.applying(to: request) ?? request)
         }
         if lowPriority { task?.priority = URLSessionTask.lowPriority }
         task?.resume()
@@ -61,7 +64,7 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
   ) {
     let link = try? webURL(request.url?.absoluteString ?? "", relativeTo: response.url)
-    completionHandler(link == nil ? nil : request)
+    completionHandler(link == nil ? nil : webContext?.applying(to: request) ?? request)
   }
   func urlSession(
     _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
@@ -84,6 +87,7 @@ final class Transfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     didFinishDownloadingTo location: URL
   ) {
     do {
+      if let response = downloadTask.response as? HTTPURLResponse { try webContext?.check(response) }
       guard let response = downloadTask.response as? HTTPURLResponse,
         [200, 206].contains(response.statusCode)
       else { throw Problem(AppLanguage.text("Download failed. Check the link.")) }

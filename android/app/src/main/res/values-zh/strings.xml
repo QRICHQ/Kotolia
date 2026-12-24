@@ -113,7 +113,8 @@
     <string name="remove_download">移除下载</string>
     <string name="pause">暂停</string>
     <string name="confirm_remove_download">移除下载？</string>
-    <string name="clear_cached_data">已缓存的部分将被清除。</string>
+    <string name="clear_cached_data">将停止下载并清除缓存，原视频会保留。</string>
+    <string name="web_download_denied">网站拒绝了下载（403）。请重新打开视频页再试。</string>
     <string name="remove">移除</string>
     <string name="new_folder">新建文件夹</string>
     <string name="import_video">导入视频</string>

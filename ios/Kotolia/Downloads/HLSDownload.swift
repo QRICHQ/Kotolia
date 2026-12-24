@@ -130,12 +130,15 @@ extension DownloadHost {
     }
     throw Problem(AppLanguage.text("Too many nested playlists"))
   }
-  func cleanDownload(_ key: String) {
-    guard UUID(uuidString: key) != nil else { return }
-    let dir = Core.root.appending(path: "incoming")
-    for name in (try? manager.contentsOfDirectory(atPath: dir.path)) ?? []
-    where name == key || name.hasPrefix(key + ".") {
-      try? manager.removeItem(at: dir.appending(path: name))
-    }
+  func cleanDownload(_ key: String) { clearDownloadCache(key) }
+}
+
+func clearDownloadCache(_ key: String) {
+  guard UUID(uuidString: key) != nil else { return }
+  let manager = FileManager.default
+  let dir = Core.root.appending(path: "incoming")
+  for name in (try? manager.contentsOfDirectory(atPath: dir.path)) ?? []
+  where name == key || name.hasPrefix(key + ".") {
+    try? manager.removeItem(at: dir.appending(path: name))
   }
 }

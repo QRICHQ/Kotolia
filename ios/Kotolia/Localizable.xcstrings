@@ -8373,25 +8373,48 @@
         }
       }
     },
-    "This clears the cached data.": {
+    "Site denied the download (403). Reopen the video page and try again.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This clears the cached data."
+            "value": "Site denied the download (403). Reopen the video page and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已缓存的部分将被清除。"
+            "value": "网站拒绝了下载（403）。请重新打开视频页再试。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "キャッシュ済みのデータが削除されます。"
+            "value": "サイトがダウンロードを拒否しました（403）。動画ページを開き直してお試しください。"
+          }
+        }
+      }
+    },
+    "This stops the download and clears its cache. The original video is kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stops the download and clears its cache. The original video is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将停止下载并清除缓存，原视频会保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードを停止してキャッシュを削除します。元の動画は残ります。"
           }
         }
       }
@@ -14464,6 +14487,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "新規タブ"
+          }
+        }
+      }
+    },
+    "Open in default browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in default browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用默认浏览器打开"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルトのブラウザで開く"
           }
         }
       }

@@ -113,7 +113,8 @@
     <string name="remove_download">ダウンロードを削除</string>
     <string name="pause">一時停止</string>
     <string name="confirm_remove_download">ダウンロードを削除しますか？</string>
-    <string name="clear_cached_data">キャッシュ済みのデータが削除されます。</string>
+    <string name="clear_cached_data">ダウンロードを停止してキャッシュを削除します。元の動画は残ります。</string>
+    <string name="web_download_denied">サイトがダウンロードを拒否しました（403）。動画ページを開き直してお試しください。</string>
     <string name="remove">削除</string>
     <string name="new_folder">新規フォルダ</string>
     <string name="import_video">動画を追加</string>

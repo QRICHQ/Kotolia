@@ -31,7 +31,8 @@ extension DownloadHost {
             self.progress = Double(bytes) / Double(total)
           }
         }
-      }.run(link, lowPriority: !forPlayer && video?.endpoint.isEmpty == true, reportThrottle: video != nil)
+      }.run(link, lowPriority: !forPlayer && video?.endpoint.isEmpty == true, reportThrottle: video != nil,
+            webContext: video?.webContext)
     }
     if let video { return try await video.budget.run(playback: forPlayer) { try await perform() } }
     return try await perform()

@@ -173,6 +173,7 @@ internal class WebMedia(private val store: LibraryStore) {
             is InlineVideoAction.Save -> {
                 val title = web.title ?: host
                 val page = web.url.orEmpty()
+                store.downloads.rememberPage(source, page, web.settings.userAgentString)
                 store.launch {
                     val id = store.saveInlineVideo(source, title, page, action)
                     addedSource = source
@@ -185,6 +186,7 @@ internal class WebMedia(private val store: LibraryStore) {
 
     fun open(web: WebView, link: String, title: String, play: Boolean) {
         if (blocked || link !in links) return
+        store.downloads.rememberPage(link, web.url.orEmpty(), web.settings.userAgentString)
         val at = if (info.s("source") == link) info.optLong("time") else 0L
         if (play) scan(web, "pause")
         val active = store.transfers.find { it.source == link }

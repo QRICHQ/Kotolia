@@ -15,8 +15,12 @@ extension PlaybackDownload {
     let header = try await budget.run(playback: startingPlayback(runtime)) {
       let client = URLSession(configuration: .ephemeral)
       defer { client.invalidateAndCancel() }
-      let (_, response) = try await client.bytes(for: rangeRequest(source, start: 0, count: 1))
-      if let http = response as? HTTPURLResponse { try DownloadThrottle.check(http) }
+      let probe = rangeRequest(source, start: 0, count: 1)
+      let (_, response) = try await client.bytes(for: webContext?.applying(to: probe) ?? probe, delegate: webContext)
+      if let http = response as? HTTPURLResponse {
+        try webContext?.check(http)
+        try DownloadThrottle.check(http)
+      }
       return response
     }
     guard let response = header as? HTTPURLResponse, response.statusCode == 206,
@@ -36,7 +40,7 @@ extension PlaybackDownload {
       let transfer = Transfer(chunk, count, count) { [weak self] delta, _, _ in
         Task { @MainActor in self?.received += delta }
       }
-      _ = try await transfer.run(source, request: request, range: "bytes \(from)-\(from+count-1)/\(length)")
+      _ = try await transfer.run(source, request: request, range: "bytes \(from)-\(from+count-1)/\(length)", webContext: webContext)
     }
   }
 }

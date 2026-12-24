@@ -8,6 +8,22 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.*
 
+/** Disconnect a blocked read when its owner is cancelled, even before the next buffer arrives. */
+internal suspend fun <T> HttpURLConnection.useConnection(read: suspend () -> T): T = coroutineScope {
+    val closer = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+        try { awaitCancellation() } finally { disconnect() }
+    }
+    try {
+        ensureActive()
+        read()
+    } catch (error: Exception) {
+        currentCoroutineContext().ensureActive()
+        throw error
+    } finally {
+        closer.cancel()
+    }
+}
+
 internal fun fingerprint(text: String) =
     java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") {
         "%02x".format(it)
@@ -49,6 +65,7 @@ private suspend fun DownloadHost.transferFile(
     val link = URL(url)
     check(link.protocol in listOf("https", "http") && link.userInfo == null)
     val connection = link.openConnection() as HttpURLConnection
+    video?.webContext?.applyTo(connection)
     connection.connectTimeout = 15000
     connection.readTimeout = 30000
     connection.setRequestProperty("Accept-Encoding", "identity")
@@ -56,7 +73,7 @@ private suspend fun DownloadHost.transferFile(
         connection.setRequestProperty("Range", "bytes=$start-")
         connection.setRequestProperty("If-Range", flags.last())
     }
-    try {
+    connection.useConnection {
         val code = connection.responseCode
         if (video != null) connection.checkThrottle()
         responseUrl?.invoke(connection.url)
@@ -71,6 +88,7 @@ private suspend fun DownloadHost.transferFile(
                     true
         if (code == 416 || code == 206 && !append) meta.delete()
         if (code != 200 && !append) Diagnostics.event("transfer.failed", code)
+        if (video?.webContext != null) checkForUser(code != 403) { message(R.string.web_download_denied) }
         checkForUser(code == 200 || append) { localizedContext.getString(R.string.download_failed_code, code) }
         val total =
             if (expected > 0) expected
@@ -115,7 +133,5 @@ private suspend fun DownloadHost.transferFile(
             }
         }
         meta.delete()
-    } finally {
-        connection.disconnect()
     }
 }

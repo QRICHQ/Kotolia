@@ -37,7 +37,7 @@ struct DownloadsView: View {
 
   var body: some View {
     let finished = Array(store.media.lazy.map(MediaRecord.init).filter { $0.downloaded })
-    let entries = store.state.downloads.map(DownloadEntry.transfer)
+    let entries = store.state.downloads.filter { !store.downloads.isRemoving($0.id, $0.url) }.map(DownloadEntry.transfer)
       + finished.map(DownloadEntry.saved)
     let days = Dictionary(grouping: entries) { Calendar.current.startOfDay(for: $0.date) }
     ScrollView {
@@ -153,8 +153,16 @@ private struct DownloadRow: View {
   @State private var removing = false
 
   var body: some View {
+    content
+      .alert("Remove download?", isPresented: $removing) {
+        Button("Remove", role: .destructive) { store.removeDownload(task.id, source: task.url) }
+        Button("Cancel", role: .cancel) {}
+      } message: { Text("This stops the download and clears its cache. The original video is kept.") }
+  }
+
+  @ViewBuilder private var content: some View {
     if let session = store.transfers.first(where: { $0.key == task.id }) {
-      ActiveDownload(session: session, film: film)
+      ActiveDownload(session: session, film: film, remove: { removing = true })
     } else {
       let source = try? PlaybackDownload.mediaURL(task.url)
       let failed = task.failed
@@ -171,14 +179,9 @@ private struct DownloadRow: View {
           } label: { RoundIcon(name: failed ? "arrow.clockwise" : "arrow.down", strong: true) }
             .disabled(!ready).accessibilityLabel(failed ? AppLanguage.text("Retry") : AppLanguage.text("Resume"))
         }
-        .alert("Remove download?", isPresented: $removing) {
-          Button("Remove", role: .destructive) {
-            guard !store.transfers.contains(where: { $0.key == task.id }) else { return }
-            store.cleanDownload(task.id)
-            store.change(.cancelDownload(task.id, url: task.url))
-          }
-          Button("Cancel", role: .cancel) {}
-        } message: { Text("This clears the cached data.") }
+        .contextMenu {
+          Button(role: .destructive) { removing = true } label: { Label("Remove download", systemImage: "trash") }
+        }
     }
   }
 
@@ -194,6 +197,7 @@ private struct ActiveDownload: View {
   @EnvironmentObject var store: LibraryStore
   @ObservedObject var session: PlaybackDownload
   let film: Record
+  let remove: () -> Void
 
   var body: some View {
     DownloadCard(film: film,
@@ -204,6 +208,12 @@ private struct ActiveDownload: View {
         : { store.downloadVideo(session.source, title: session.title, play: true) }) {
         if !session.finalizing {
           Button { session.worker?.cancel() } label: { RoundIcon(name: "pause.fill", strong: true) }.accessibilityLabel("Pause")
+        }
+      }
+      .contextMenu {
+        if !session.finalizing {
+          Button { session.worker?.cancel() } label: { Label("Pause", systemImage: "pause") }
+          Button(role: .destructive, action: remove) { Label("Remove download", systemImage: "trash") }
         }
       }
   }
@@ -271,6 +281,7 @@ private struct DownloadCard<Actions: View>: View {
       HStack(spacing: -4) { actions() }.buttonStyle(.plain)
     }
     .padding(.leading, 10).padding(.vertical, 10).padding(.trailing, 8)
+    .contentShape(Rectangle())
     .background(Palette.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
   }
 }

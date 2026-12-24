@@ -10,6 +10,7 @@ import org.json.JSONObject
 
 internal class PlaybackDownload(
     val source: String, val title: String, val position: Long, val key: String,
+    val webContext: WebRequestContext? = null,
 ) {
     var requestedStart = 0L
         private set

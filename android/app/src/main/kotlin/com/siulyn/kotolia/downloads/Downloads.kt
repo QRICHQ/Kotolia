@@ -1,6 +1,5 @@
 package com.siulyn.kotolia.downloads
 
-import com.siulyn.kotolia.core.CoreCommand
 import com.siulyn.kotolia.core.DownloadRecord
 import com.siulyn.kotolia.core.MediaRecord
 import androidx.compose.foundation.*
@@ -43,7 +42,6 @@ import com.siulyn.kotolia.shared.localDay
 import com.siulyn.kotolia.shared.pressScale
 import com.siulyn.kotolia.shared.sizeText
 import java.io.File
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -66,7 +64,7 @@ private sealed class DownloadEntry(val id: String, val time: Long) {
 /** Everything downloaded or on its way, newest first, under the day it belongs to. */
 @Composable
 internal fun Downloads(store: LibraryStore) {
-    val tasks = store.state.downloads
+    val tasks = store.state.downloads.filterNot { store.downloads.queue.isRemoving(it.id, it.url) }
     val media = store.media
     val finished = remember(media) { media.map(::MediaRecord).filter { it.downloaded } }
     val days = remember(tasks, finished) {
@@ -195,6 +193,8 @@ private fun DownloadRow(store: LibraryStore, task: DownloadRecord, modifier: Mod
         else -> stringResource(R.string.paused)
     }
     var removing by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
+    val removable = active?.finalizing != true
     val playable = if (active == null) store.canDownload else !active.queued && !active.finalizing && !active.plainTransfer
     val detail = when {
         total > 0 -> amount(bytes) + " / " + amount(total)
@@ -209,11 +209,16 @@ private fun DownloadRow(store: LibraryStore, task: DownloadRecord, modifier: Mod
             .apply { if (task.title.isNotEmpty()) put("title", task.title) }
     }
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-        Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val optionsLabel = stringResource(R.string.download_options)
+        Row(Modifier.combinedClickable(enabled = removable, onClickLabel = optionsLabel, onLongClickLabel = optionsLabel,
+            onLongClick = { options = true }, onClick = { options = true })
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(112.dp, 70.dp).clip(RoundedCornerShape(14.dp))
-                .clickable(playable, stringResource(R.string.play)) {
-                    store.downloadVideo(task.url, task.title, key = key, play = true)
-                }.testTag("downloads.play"), contentAlignment = Alignment.Center) {
+                .combinedClickable(enabled = removable, onClickLabel = if (playable) stringResource(R.string.play) else optionsLabel,
+                    onLongClickLabel = optionsLabel, onLongClick = { options = true }, onClick = {
+                        if (playable) store.downloadVideo(task.url, task.title, key = key, play = true)
+                        else options = true
+                    }).testTag("downloads.play"), contentAlignment = Alignment.Center) {
                 VideoCover(store, film, Modifier.matchParentSize())
                 if (playable) Box(Modifier.size(32.dp).background(Color.Black.copy(.5f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play), Modifier.size(20.dp), tint = Color.White)
@@ -231,15 +236,19 @@ private fun DownloadRow(store: LibraryStore, task: DownloadRecord, modifier: Mod
                         color = colors.onSurfaceVariant)
                 }
             }
-            if (active == null) {
-                var options by remember { mutableStateOf(false) }
-                Box {
-                    IconButton({ options = true }, Modifier.width(40.dp)) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.download_options)) }
-                    PopMenu(options, { options = false }) {
-                        PopMenuItem({ Text(stringResource(R.string.remove_download), color = colors.error) },
-                            { options = false; removing = true })
-                    }
+            if (removable) Box {
+                if (active == null) IconButton({ options = true }, Modifier.width(40.dp)) {
+                    Icon(Icons.Rounded.MoreHoriz, optionsLabel)
                 }
+                PopMenu(options, { options = false }) {
+                    if (active != null) PopMenuItem({ Text(stringResource(R.string.pause)) },
+                        { options = false; active.worker?.cancel() }, leadingIcon = { Icon(Icons.Rounded.Pause, null) })
+                    PopMenuItem({ Text(stringResource(R.string.remove_download), color = colors.error) },
+                        { options = false; removing = true },
+                        leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.error) })
+                }
+            }
+            if (active == null) {
                 FilledTonalIconButton({ store.downloadVideo(task.url, task.title, key = key) }) {
                     Icon(if (failed) Icons.Rounded.Refresh else Icons.Rounded.ArrowDownward,
                         stringResource(if (failed) R.string.cloud_retry else R.string.resume))
@@ -250,10 +259,6 @@ private fun DownloadRow(store: LibraryStore, task: DownloadRecord, modifier: Mod
         }
     }
     if (removing) Confirm(stringResource(R.string.confirm_remove_download), stringResource(R.string.clear_cached_data), stringResource(R.string.remove), { removing = false }) {
-        if (runCatching { UUID.fromString(key).toString() }.getOrNull() == key && store.transfers.none { it.key == key }) {
-            File(store.root, "incoming").listFiles()?.filter { it.name == key || it.name.startsWith("$key.") }
-                ?.forEach { it.deleteRecursively() }
-            store.change(CoreCommand.cancelDownload(key, task.url))
-        }
+        store.removeDownload(key, task.url)
     }
 }

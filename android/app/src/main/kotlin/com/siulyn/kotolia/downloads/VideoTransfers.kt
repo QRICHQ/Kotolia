@@ -46,7 +46,7 @@ internal fun DownloadHost.prepareStream(next: MediaRecord): MediaRecord {
     }
     if (!source.startsWith("nas://") && state.downloads.any { it.url == source }) return next
     val key = UUID.randomUUID().toString()
-    val session = PlaybackDownload(source, next.title, next.position, key)
+    val session = PlaybackDownload(source, next.title, next.position, key, downloads.contextFor(source))
     session.preparePreview()
     session.mediaId = next.id
     downloads.preview = session
@@ -98,10 +98,31 @@ internal fun downloadableExtension(source: String): String? =
         it in setOf("m3u8", "mp4", "m4v", "mov", "mkv", "webm")
     }
 
+internal fun DownloadHost.removeDownload(key: String, source: String) {
+    if (runCatching { UUID.fromString(key).toString() }.getOrNull() != key) return
+    val worker = transfers.find { it.key == key }?.worker
+    if (!downloads.queue.beginRemoval(key, source)) return
+    launch {
+        try {
+            // Wait for the last checkpoint write and all segment writers before clearing the cache.
+            worker?.join()
+            request(CoreCommand.cancelDownload(key, source))
+            withContext(Dispatchers.IO) {
+                File(root, "incoming").listFiles()?.filter { it.name == key || it.name.startsWith("$key.") }
+                    ?.forEach { it.deleteRecursively() }
+            }
+            reload()
+        } finally {
+            downloads.queue.finishRemoval(key)
+        }
+    }
+}
+
 internal fun DownloadHost.downloadVideo(
     source: String, title: String, position: Long = 0, key: String = UUID.randomUUID().toString(), play: Boolean = false,
     streamId: String = "",
 ) {
+    if (downloads.queue.isRemoving(key, source)) return
     downloads.queue.matching(source, streamId, key)?.let { active ->
         if (active.queued) note = message(R.string.download_queued)
         else if (play) active.requestPlay(downloadRuntime, position)
@@ -130,7 +151,7 @@ internal fun DownloadHost.downloadVideo(
         else stream.requestPlay(downloadRuntime, position)
         return
     }
-    val session = PlaybackDownload(source, title, position, existing?.id ?: key)
+    val session = PlaybackDownload(source, title, position, existing?.id ?: key, downloads.contextFor(source))
     session.mediaId = streamId
     if (runCatching { UUID.fromString(session.key).toString() }.getOrNull() != session.key) return
     if (!canDownload) session.enqueue()
@@ -207,12 +228,16 @@ private fun DownloadHost.runTransfer(session: PlaybackDownload, ext: String) {
                     file.delete()
                     session.bytes = 0L
                 }
+                if (downloads.queue.isRemoving(key, source)) {
+                    downloads.queue.remove(session)
+                    return@withContext
+                }
                 Diagnostics.event(if (e is CancellationException) "download.paused" else "download.failed")
                 runCatching { status(if (e is CancellationException) "paused" else "failed") }
                 downloads.queue.remove(session)
                 if (e is CancellationException) note = message(R.string.download_paused)
             }
-            if (!session.streaming) {
+            if (!session.streaming && !downloads.queue.isRemoving(key, source)) {
                 if (e is DownloadThrottle) throw UserFailure(message(R.string.download_failed))
                 throw e
             }
@@ -221,7 +246,7 @@ private fun DownloadHost.runTransfer(session: PlaybackDownload, ext: String) {
             meter?.cancel()
             downloads.queue.admit(downloads.videoLimit)
             session.worker = null
-            if (!session.streaming) withContext(NonCancellable) {
+            if (!session.streaming && !downloads.queue.isRemoving(key, source)) withContext(NonCancellable) {
                 reload()
                 if (session.completed && pendingPlayback == session.token)
                     media.firstOrNull { it.s("id") == session.mediaId }?.let { select(it) }

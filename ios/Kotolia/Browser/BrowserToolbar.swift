@@ -84,7 +84,9 @@ struct BrowserToolbar: View {
         ShareLink(item: page.current) { Label("Share page", systemImage: "square.and.arrow.up") }
       }
       Section {
-        if !found {
+        if page.verifying {
+          Link(destination: page.web.url ?? page.current) { Label("Open in default browser", systemImage: "safari") }
+        } else if !found {
           Button(action: videos) { Label("Web video", systemImage: "play.rectangle") }.accessibilityIdentifier("browser.videos")
         }
         if let saved, !store.state.bookmarkFolders.isEmpty {

@@ -26,6 +26,20 @@ final class BrowserSession {
   private(set) var suspended = false
   var restoredHistory: Any?
   private var adRules: WKContentRuleList?
+  private var suspendedScripts: [WKUserScript]?
+
+  /// Let WebKit handle verification documents without the player or installed user scripts.
+  func prepareDocument(challenge: Bool) {
+    let controller = web.configuration.userContentController
+    if challenge, suspendedScripts == nil {
+      // Materialize a snapshot. WebKit can mutate the bridged array when clearing it.
+      suspendedScripts = controller.userScripts.map { $0 }
+      controller.removeAllUserScripts()
+    } else if !challenge, let scripts = suspendedScripts {
+      for script in scripts { controller.addUserScript(script) }
+      suspendedScripts = nil
+    }
+  }
 
   func updateAdRules() async {
     let controller = web.configuration.userContentController

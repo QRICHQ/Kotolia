@@ -24,7 +24,7 @@ extension DownloadHost {
     }
     guard source.scheme == "nas" || !state.downloads.contains(where: { $0.url == source.absoluteString }) else { return }
     let key = UUID().uuidString
-    let session = PlaybackDownload(source, item.title, item.position, key)
+    let session = PlaybackDownload(source, item.title, item.position, key, webContext: downloads.contextFor(source))
     session.mediaID = item.id
     session.preparePreview()
     item = item.waitingFor(session.token)
@@ -44,8 +44,22 @@ extension DownloadHost {
     }
   }
 
+  func removeDownload(_ key: String, source: String) {
+    let worker = transfers.first { $0.key == key }?.worker
+    guard UUID(uuidString: key) != nil, downloads.beginRemoval(key, source) else { return }
+    launch { [self] in
+      defer { downloads.finishRemoval(key) }
+      // The worker owns all checkpoint and segment writes until it exits.
+      await worker?.value
+      _ = try await Core.call(.cancelDownload(key, url: source))
+      await Task.detached(priority: .utility) { clearDownloadCache(key) }.value
+      try await reload()
+    }
+  }
+
   func downloadVideo(_ source: URL, title: String, position: Int = 0, key: String = UUID().uuidString, play: Bool = false,
                      streamID: String = "") {
+    guard !downloads.isRemoving(key, source.absoluteString) else { return }
     if let session = downloads.existing(key: key, source: source, media: streamID) {
       if session.queued { note = AppLanguage.text("Queued") }
       else if play {
@@ -71,7 +85,7 @@ extension DownloadHost {
       else { stream.requestPlay(self, start: position) }
       return
     }
-    let session = PlaybackDownload(source, title, position, key)
+    let session = PlaybackDownload(source, title, position, key, webContext: downloads.contextFor(source))
     session.mediaID = streamID
     if !canDownload { session.enqueue() }
     if session.queued {
@@ -162,6 +176,10 @@ extension DownloadHost {
         if !hls && !manager.fileExists(atPath: session.file.appendingPathExtension("ranges").path) {
           try? manager.removeItem(at: session.file)
           if !manager.fileExists(atPath: session.file.appendingPathExtension("resume").path) { session.bytes = 0 }
+        }
+        if downloads.isRemoving(key, source.absoluteString) {
+          downloads.remove(session)
+          return
         }
         Diagnostics.event(Task.isCancelled ? "download.paused" : "download.failed", code: (error as NSError).code)
         try? await status(Task.isCancelled ? "paused" : "failed")

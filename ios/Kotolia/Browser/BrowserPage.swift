@@ -7,6 +7,8 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   @Published var compact = false
   @Published var videos = [URL]()
   @Published var failed = false
+  @Published private(set) var verifying = false
+  private var agent = ""
   @Published var info: Record = [:]
   private let session = BrowserSession()
   var web: WKWebView { session.web }
@@ -133,6 +135,12 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
+    // Allow documents created inside a page, without widening top-level navigation.
+    if action.targetFrame?.isMainFrame == false, let url = action.request.url,
+       ["about:blank", "about:srcdoc"].contains(url.absoluteString) {
+      decisionHandler(.allow)
+      return
+    }
     guard let url = action.request.url, (try? webURL(url.absoluteString)) != nil else {
       decisionHandler(.cancel)
       return
@@ -144,6 +152,21 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       decisionHandler(.allow)
     }
   }
+  static func isChallenge(_ response: URLResponse) -> Bool {
+    (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "cf-mitigated")?.lowercased() == "challenge"
+  }
+
+  func webView(
+    _ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+    decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+  ) {
+    if response.isForMainFrame {
+      verifying = Self.isChallenge(response.response)
+      session.prepareDocument(challenge: verifying)
+    }
+    decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+  }
+
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     captureTask?.cancel()
     awaitingCommit = true
@@ -162,14 +185,21 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   }
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
     awaitingCommit = false
+    guard !verifying else { return }
     earlyScans = 5
-    Task { await scan() }
+    Task {
+      if agent.isEmpty {
+        agent = (try? await webView.evaluateJavaScript("navigator.userAgent", in: nil, contentWorld: .defaultClient)) as? String ?? ""
+      }
+      await scan()
+    }
   }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     guard let link = web.url else { return }
     Diagnostics.event("browser.loaded")
     current = link
     store?.updateTab(self)
+    guard !verifying else { return }
     Task { await SiteIcons.capture(webView, link) }
     store?.change(.visit(url: link.absoluteString, title: web.title ?? link.host ?? AppLanguage.text("Web page")))
   }
@@ -211,7 +241,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
   func scan(_ action: String = "", rate: Double? = nil) async {
     guard store?.browser === self else { return }
     let epoch = generation
-    guard !suspended, !(awaitingCommit && web.isLoading), let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
+    guard !verifying, !suspended, !(awaitingCommit && web.isLoading), let host = web.url?.host?.lowercased(), !scanner.isEmpty else { return }
     if action.isEmpty && earlyScans > 0 { earlyScans -= 1 }
     let script = action.isEmpty ? AdapterScripts.script(for: host) : ""
     var args: Record = ["apple": true, "blockAds": UserDefaults.standard[.blockAds], "host": host, "script": script, "action": action,
@@ -296,6 +326,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     case .save(let save):
       guard let store else { return }
       let title = web.title ?? host
+      store.downloads.rememberPage(video, page: web.url ?? current, agent: agent)
       let page = current.absoluteString
       store.launch {
         let id = try await store.saveInlineVideo(video, title: title, page: page, save: save)
@@ -310,6 +341,7 @@ final class BrowserPage: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
   func openVideo(_ video: URL, play: Bool) {
     guard let store, !protected, videos.contains(video) else { return }
+    store.downloads.rememberPage(video, page: web.url ?? current, agent: agent)
     let at = activeVideo == video ? info.n("time") : 0
     let title = web.title ?? current.host ?? AppLanguage.text("Web video")
     if play { web.pauseAllMediaPlayback(completionHandler: nil) }

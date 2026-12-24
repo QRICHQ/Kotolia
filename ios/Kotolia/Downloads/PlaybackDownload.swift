@@ -70,6 +70,7 @@ final class PlaybackDownload: ObservableObject {
   private weak var traffic: PlaybackTraffic?
   let token = UUID().uuidString
   let source: URL
+  let webContext: WebRequestContext?
   let title: String
   let position: Int
   var mediaID = ""
@@ -116,7 +117,8 @@ final class PlaybackDownload: ObservableObject {
   var worker: Task<Void, Never>?
   var file: URL { Core.root.appending(path: "incoming/" + key) }
 
-  init(_ source: URL, _ title: String, _ position: Int, _ key: String) {
+  init(_ source: URL, _ title: String, _ position: Int, _ key: String, webContext: WebRequestContext? = nil) {
+    self.webContext = webContext
     self.source = source
     self.title = title
     self.position = position

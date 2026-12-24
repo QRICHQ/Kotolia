@@ -10,6 +10,7 @@ import kotlinx.coroutines.*
 /** Probe range support once. A server without byte ranges can only supply a background save. */
 internal suspend fun PlaybackDownload.direct(runtime: DownloadRuntime, file: File, ext: String) = withContext(Dispatchers.IO) {
     fun open(from: Long, end: Long) = (URL(source).openConnection() as HttpURLConnection).apply {
+        webContext?.applyTo(this)
         connectTimeout = 15000
         readTimeout = 20000
         setRequestProperty("Range", "bytes=$from-$end")
@@ -24,16 +25,15 @@ internal suspend fun PlaybackDownload.direct(runtime: DownloadRuntime, file: Fil
     if (File(file.path + ".resume").exists()) return@withContext plain()
     val probe = budget.run(playback = startingPlayback(runtime)) {
         val request = open(0, 0)
-        try {
+        request.useConnection {
             request.checkThrottle()
+            if (webContext != null) checkForUser(request.responseCode != 403) { runtime.message(R.string.web_download_denied) }
             val header = request.getHeaderField("Content-Range").orEmpty()
             if (request.responseCode == 206 && header.startsWith("bytes 0-0/")) {
                 val validator = request.getHeaderField("ETag")?.takeUnless { it.startsWith("W/") }
                     ?: request.getHeaderField("Last-Modified")
                 header.substringAfter('/').toLong() to validator
             } else null
-        } finally {
-            request.disconnect()
         }
     } ?: return@withContext plain()
     val (length, validator) = probe
@@ -43,9 +43,10 @@ internal suspend fun PlaybackDownload.direct(runtime: DownloadRuntime, file: Fil
     fetchRanges(runtime, file, length, parallel = true) { start, count, chunk ->
         val end = start + count - 1
         val request = open(start, end)
-        try {
+        request.useConnection {
             if (validator != null) request.setRequestProperty("If-Range", validator)
             request.checkThrottle()
+            if (webContext != null) checkForUser(request.responseCode != 403) { runtime.message(R.string.web_download_denied) }
             checkForUser(request.responseCode == 206 &&
                 request.getHeaderField("Content-Range") == "bytes $start-$end/$length") {
                 runtime.message(R.string.video_changed)
@@ -66,8 +67,6 @@ internal suspend fun PlaybackDownload.direct(runtime: DownloadRuntime, file: Fil
                     checkForUser(remaining == 0) { runtime.message(R.string.resume_incomplete_file) }
                 }
             }
-        } finally {
-            request.disconnect()
         }
     }
 }

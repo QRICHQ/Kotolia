@@ -5,9 +5,36 @@ import Foundation
 @MainActor
 struct DownloadManager {
   let traffic = PlaybackTraffic()
+  // Keep context for preview promotion and retries in this app session only.
+  private var pages = [(URL, WebRequestContext)]()
+
+  mutating func rememberPage(_ source: URL, page: URL, agent: String) {
+    pages.removeAll { $0.0 == source }
+    if let context = WebRequestContext(page: page, agent: agent) { pages.append((source, context)) }
+    if pages.count > 64 { pages.removeFirst() }
+  }
+
+  func contextFor(_ source: URL) -> WebRequestContext? { pages.first { $0.0 == source }?.1 }
+
   private(set) var transfers = [PlaybackDownload]()
   var preview: PlaybackDownload?
   var pendingPlayback: String?
+
+  private var removing = [String: String]()
+
+  func isRemoving(_ key: String, _ source: String) -> Bool {
+    removing[key] != nil || removing.values.contains(source)
+  }
+
+  mutating func beginRemoval(_ key: String, _ source: String) -> Bool {
+    let active = transfers.first { $0.key == key }
+    guard !isRemoving(key, source), active?.finalizing != true else { return false }
+    removing[key] = source
+    active?.worker?.cancel()
+    return true
+  }
+
+  mutating func finishRemoval(_ key: String) { removing[key] = nil }
 
   var hasRoom: Bool {
     let limit = max(1, min(6, UserDefaults.standard[.videoLimit]))
