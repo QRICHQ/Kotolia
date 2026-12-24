@@ -33,8 +33,9 @@ struct TranslationSettings: View {
         }
         Picker("Video language", selection: $language) {
           Text("Detect automatically").tag("auto")
-          Text("Japanese").tag("ja")
+          Text("Chinese").tag("zh")
           Text("English").tag("en")
+          Text("Japanese").tag("ja")
           Text("Korean").tag("ko")
         }
       } footer: {

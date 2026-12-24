@@ -65,8 +65,9 @@ def check_ios():
         if name == "Localizable":
             for lang, suffix in ANDROID_SUFFIXES.items():
                 strings = ET.parse(RES / ("values" + suffix) / "strings.xml")
-                korean = strings.find("string[@name='korean']").text
-                assert entries["Korean"]["localizations"][lang]["stringUnit"]["value"] == korean, lang
+                for label in ("Chinese", "English", "Japanese", "Korean"):
+                    text = strings.find(f"string[@name='{label.lower()}']").text
+                    assert entries[label]["localizations"][lang]["stringUnit"]["value"] == text, (label, lang)
                 for key in ("caption_preview", "caption_preview_source"):
                     sample = strings.find(f"string[@name='{key}']").text
                     assert entries[key]["localizations"][lang]["stringUnit"]["value"] == sample, (key, lang)

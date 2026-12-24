@@ -55,7 +55,9 @@ internal fun SubtitleSettings(store: ModelHost, open: (SettingsPage) -> Unit) {
                 store, stringResource(R.string.video_language), Settings.language,
                 linkedMapOf(
                     "auto" to stringResource(R.string.detect_automatically),
-                    "ja" to stringResource(R.string.japanese), "en" to stringResource(R.string.english),
+                    "zh" to stringResource(R.string.chinese),
+                    "en" to stringResource(R.string.english),
+                    "ja" to stringResource(R.string.japanese),
                     "ko" to stringResource(R.string.korean),
                 ),
             )

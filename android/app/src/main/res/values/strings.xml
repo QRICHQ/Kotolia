@@ -180,6 +180,7 @@
     <string name="literal">Literal</string>
     <string name="concise">Concise</string>
     <string name="auto">Auto</string>
+    <string name="chinese">Chinese</string>
     <string name="japanese">Japanese</string>
     <string name="english">English</string>
     <string name="korean">Korean</string>

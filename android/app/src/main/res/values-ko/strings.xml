@@ -179,6 +179,7 @@
     <string name="literal">직역</string>
     <string name="concise">간결하게</string>
     <string name="auto">자동</string>
+    <string name="chinese">중국어</string>
     <string name="japanese">일본어</string>
     <string name="english">영어</string>
     <string name="identify_speakers">화자 구분</string>
