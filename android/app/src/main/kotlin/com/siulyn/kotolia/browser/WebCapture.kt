@@ -19,6 +19,8 @@ import org.json.JSONObject
 internal class WebCapture(private val web: WebView, val source: String, private val kind: String) {
     var startMs: Long? = null
         private set
+    var readsAhead = false
+        private set
     private val token = UUID.randomUUID().toString()
     private val handle = "document[Symbol.for('kotolia.webPlayer')]?.sessions?.get('$token')"
     private val failed get() = UserFailure(web.context.getString(when (kind) {
@@ -41,6 +43,7 @@ internal class WebCapture(private val web: WebView, val source: String, private 
         if (!raw.startsWith("{")) throw failed
         val info = JSONObject(raw)
         startMs = info.optLong("startMs", -1L).takeIf { it in 0L..86400000L }
+        readsAhead = startMs != null && info.optBoolean("ahead")
         val format = info.s("format")
         if (format !in setOf("mp4", "webm")) throw failed
         return format

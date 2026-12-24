@@ -92,7 +92,7 @@ const script = name => fs.readFileSync(__dirname + "/../resources/web/" + name +
     await page.evaluate(()=>{
       window.ytInitialPlayerResponse={videoDetails:{videoId:"example"}};
       Object.defineProperties(document.querySelector("video"),{
-        currentSrc:{value:"blob:https://m.youtube.com/demo"},duration:{value:10}
+        currentSrc:{value:"blob:https://m.youtube.com/demo"},duration:{value:10,writable:true}
       });
     });
     const youtube=await scan();
@@ -104,7 +104,7 @@ const script = name => fs.readFileSync(__dirname + "/../resources/web/" + name +
     await page.evaluate(()=>{
       window.MediaSource=class extends EventTarget {
         addSourceBuffer() {
-          return {buffered:{length:1,end:()=>window.bufferEnd},appendBuffer() { window.appends++; }};
+          return {buffered:{length:1,start:()=>0,end:()=>window.bufferEnd},appendBuffer() { window.appends++; }};
         }
       };
       URL.createObjectURL=()=>"blob:https://m.youtube.com/demo";
@@ -112,12 +112,12 @@ const script = name => fs.readFileSync(__dirname + "/../resources/web/" + name +
     });
     await page.evaluate(script("youtube-audio"));
     await page.evaluate(()=>{
-      const media=new MediaSource();
+      const media=window.media=new MediaSource();
       URL.createObjectURL(media);
       const audio=media.addSourceBuffer('audio/webm; codecs="opus"');
       const video=document.querySelector("video");
       Object.defineProperties(video,{currentTime:{value:5,writable:true},paused:{value:false,writable:true}});
-      const push=(time,data)=>{
+      const push=window.push=(time,data)=>{
         window.bufferEnd=time;
         audio.appendBuffer(new Uint8Array([0,...data]).subarray(1));
       };
@@ -132,23 +132,34 @@ const script = name => fs.readFileSync(__dirname + "/../resources/web/" + name +
     assert.equal(await page.evaluate(()=>appends),5);
     const beginAudio=()=>page.evaluate(script("capture")+"("+JSON.stringify(youtube.webSource)+",'audio','test')");
     assert.equal(await beginAudio(),true);
-    assert.deepEqual(await page.evaluate(session+".audioInfo()"),{format:"webm",startMs:4000});
+    assert.deepEqual(await page.evaluate(session+".audioInfo()"),{format:"webm",startMs:4000,ahead:true});
+    // Pausing does not prevent reading ahead. A seek within submitted data must not repeat it.
+    await page.evaluate(()=>{document.querySelector("video").paused=true;});
+    await page.evaluate(session+".read()");
+    await page.evaluate(()=>{
+      const v=document.querySelector("video");
+      v.currentTime=9;
+      v.dispatchEvent(new Event("seeked"));
+      v.currentTime=5;
+      v.dispatchEvent(new Event("seeked"));
+      window.push(9.5,[5]);
+      window.bufferEnd=10;
+      window.media.readyState="ended";
+    });
+    assert.deepEqual([...(await drain())],[26,69,223,163,31,67,182,117,2,3,31,67,182,117,4,5]);
+    // Live playback stays paced, even if the player has already buffered later clusters.
+    await page.evaluate(()=>{
+      const v=document.querySelector("video");
+      v.duration=Infinity;
+      v.paused=false;
+      window.media.readyState="open";
+    });
+    await beginAudio();
+    assert.equal((await page.evaluate(session+".audioInfo()")).ahead,false);
     await page.evaluate(session+".read()");
     await page.evaluate(session+".stop()");
     assert.deepEqual([...(await drain())],[26,69,223,163,31,67,182,117,2,3]);
-    await beginAudio();
-    await page.evaluate(()=>{
-      const v=document.querySelector("video");
-      v.paused=true;
-      v.currentTime=9;
-      v.dispatchEvent(new Event("seeked"));
-    });
-    await page.evaluate(session+".read()");
-    await page.evaluate(()=>{document.querySelector("video").paused=false;});
-    const resumed=await page.evaluate(session+".read()");
-    await page.evaluate(session+".stop()");
-    const prior=Buffer.from(resumed.data || "","base64");
-    assert.deepEqual([...prior,...(await drain())],[26,69,223,163,31,67,182,117,4]);
+    await page.evaluate(()=>{document.querySelector("video").duration=10;});
     await beginAudio();
     await page.evaluate(()=>document.querySelector("video").dispatchEvent(new Event("encrypted")));
     assert.equal((await page.evaluate(session+".read()")).error,true);

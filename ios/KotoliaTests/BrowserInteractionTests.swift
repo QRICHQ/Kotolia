@@ -46,6 +46,25 @@ final class BrowserInteractionTests: XCTestCase {
     XCTAssertNil(decode("download", url: link))
   }
 
+  func testBufferedCaptionsFollowTheClockAfterPauseSeekAndTranslation() {
+    let rows: [Record] = [["start": 1000, "end": 2000], ["start": 6000, "end": 7000]]
+    let timeline = SubtitleTimeline(rows)
+    let timed = WebCaptionTiming.select(live: true, readsAhead: true, previous: "old", run: "new")
+    XCTAssertEqual(timed.indices(timeline, position: 1000, offset: 100, showLatest: true), [])
+    XCTAssertEqual(timed.indices(timeline, position: 1100, offset: 100, showLatest: false), [0])
+    XCTAssertEqual(timed.indices(timeline, position: 2100, offset: 100, showLatest: true), [])
+    let translated = SubtitleTimeline(rows.map { $0.merging(["translation": "done"]) { _, new in new } },
+                                      reusing: timeline.timing)
+    XCTAssertEqual(timed.indices(translated, position: 6100, offset: 100, showLatest: true), [1])
+    XCTAssertEqual(timed.indices(translated, position: 1200, offset: 100, showLatest: true), [0])
+    XCTAssertEqual(WebCaptionTiming.select(live: true, readsAhead: true, previous: "old", run: "old"), .waiting)
+    XCTAssertEqual(WebCaptionTiming.select(live: true, readsAhead: true, previous: nil, run: "old"), .waiting)
+    let live = WebCaptionTiming.select(live: true, readsAhead: false, previous: "old", run: "new")
+    XCTAssertEqual(live.indices(translated, position: 1200, offset: 100, showLatest: true), [1])
+    XCTAssertEqual(live.indices(translated, position: 1200, offset: 100, showLatest: false), [])
+    XCTAssertEqual(WebCaptionTiming.select(live: false, readsAhead: false, previous: nil, run: "old"), .timeline)
+  }
+
   func testSearchEngineLogosLoadFromCatalog() {
     for engine in SearchEngine.allCases {
       let logo = UIImage(resource: engine.logoResource)

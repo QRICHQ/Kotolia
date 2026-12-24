@@ -12,6 +12,7 @@ final class WebCapture {
   private let token = UUID().uuidString
   private var handle: String { "document[Symbol.for('kotolia.webPlayer')]?.sessions?.get('\(token)')" }
   private(set) var startMs: Int?
+  private(set) var readsAhead = false
   var recording: Bool { kind == "record" }
 
   init(_ web: WKWebView, _ source: String, _ kind: String) {
@@ -39,6 +40,7 @@ final class WebCapture {
           ["mp4","webm"].contains(info.s("format")) else { throw failure }
     let start = info.n("startMs")
     startMs = (0...86400000).contains(start) ? start : nil
+    readsAhead = startMs != nil && info.n("ahead") == 1
     return info.s("format")
   }
 

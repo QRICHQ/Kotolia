@@ -92,7 +92,7 @@ Regenerating saves a new version, so earlier edits are never lost. You can adjus
 
 Open a video page in the built-in browser and tap the subtitle button on the player. It shows the site's own subtitles if there are any, or creates them from the audio if there are none. You can also start from **⋯ → Generate while watching**. You stay on the page throughout, including in full screen, and don't have to download the whole video first.
 
-If the page has no direct video link, play the video with sound and choose **Web video → Generate from playing audio** in the bottom bar. Keep playback at normal speed. Captions appear shortly after the dialogue and follow your translation settings. Tap **Stop** in the same panel to finish. Protected videos and pages that block audio capture are unsupported.
+If the page has no direct video link, play the video with sound and choose **Web video → Generate from playing audio** in the bottom bar. Keep playback at normal speed. For on-demand YouTube videos with readable WebM audio, Kotolia processes the buffered audio ahead of playback, even while paused. Translation follows your settings and captions appear at their playback times. Live audio capture still has a delay. Tap **Stop** in the same panel to finish. Protected videos and pages that block audio capture are unsupported.
 
 The web player supports gestures. Swipe up or down on the left for brightness and on the right for volume, swipe sideways to seek, and press and hold to speed up.
 

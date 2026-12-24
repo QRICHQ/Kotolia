@@ -1,6 +1,7 @@
 package com.siulyn.kotolia.browser
 
 import com.siulyn.kotolia.core.CoreCommand
+import com.siulyn.kotolia.core.CueTimeline
 import com.siulyn.kotolia.core.Settings
 import com.siulyn.kotolia.core.get
 import android.webkit.WebView
@@ -58,6 +59,26 @@ private fun WebMedia.startCaptions(store: LibraryStore, web: WebView, inPlayer: 
     }
 }
 
+// Buffered web audio uses the streaming worker, but its cues have media timestamps.
+internal enum class WebCaptionTiming {
+    Waiting, Timeline, Latest;
+
+    fun indices(timeline: CueTimeline, position: Long, offset: Long, showLatest: Boolean) = when (this) {
+        Waiting -> emptyList()
+        Timeline -> timeline.at(position, offset).active
+        Latest -> if (showLatest && timeline.rows.isNotEmpty()) listOf(timeline.rows.lastIndex) else emptyList()
+    }
+
+    companion object {
+        fun select(live: Boolean, readsAhead: Boolean, previous: String?, run: String) = when {
+            !live -> Timeline
+            previous == null || previous == run -> Waiting
+            readsAhead -> Timeline
+            else -> Latest
+        }
+    }
+}
+
 // Render in the app layer so that scripts on the page cannot read the transcript.
 @Composable
 internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
@@ -106,20 +127,20 @@ internal fun WebCaptions(store: LibraryStore, media: WebMedia, web: WebView) {
         }
     }
     if (frame.optInt("hide") == 1 || !frame.has("time")) return
-    val cursor = store.timeline.index.at(frame.optLong("time"), store.subtitleSnapshot.offsetMs)
+    val timing = WebCaptionTiming.select(store.webLive, store.webAudio?.readsAhead == true,
+        store.previousWebRun, store.subtitleVersion.run)
     val mode = store.prefs[Settings.subtitleMode].takeUnless { it == "hidden" } ?: "bilingual"
     // Recognition may finish after the spoken interval has passed on live streams.
     val rows = store.timeline.rows
-    val liveRow = if (store.webLive && store.previousWebRun != null &&
-        store.previousWebRun != store.subtitleVersion.run) rows.lastOrNull() else null
+    val liveRow = if (timing == WebCaptionTiming.Latest) rows.lastOrNull() else null
     var recent by remember(source) { mutableStateOf(false) }
     LaunchedEffect(liveRow?.startMs, liveRow?.translation) {
         recent = liveRow != null
         delay(5500)
         recent = false
     }
-    val active = if (!store.webLive) cursor.active.map { rows[it] }
-        else if (recent && liveRow != null && frame.optInt("playing") == 1) listOf(liveRow) else emptyList()
+    val active = timing.indices(store.timeline, frame.optLong("time"), store.subtitleSnapshot.offsetMs,
+        recent && frame.optInt("playing") == 1).map { rows[it] }
     val text = captionLines(active, mode, label = store::coreLabel).joinToString("\n")
     if (text.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {

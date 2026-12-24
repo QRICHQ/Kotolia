@@ -1,5 +1,6 @@
 package com.siulyn.kotolia.browser
 
+import com.siulyn.kotolia.core.CueTimeline
 import com.siulyn.kotolia.core.obj
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -44,6 +45,24 @@ class InlineVideoActionTest {
         assertNull(decode("save"))
         assertNull(decode("download"))
         assertNull(decode("download", url = source))
+    }
+
+    @Test fun bufferedCaptionsFollowTheClockAfterPauseSeekAndTranslation() {
+        val rows = listOf(obj("start" to 1000, "end" to 2000), obj("start" to 6000, "end" to 7000))
+        val timeline = CueTimeline(rows)
+        val timed = WebCaptionTiming.select(true, true, "old", "new")
+        assertEquals(emptyList<Int>(), timed.indices(timeline, 1000, 100, true))
+        assertEquals(listOf(0), timed.indices(timeline, 1100, 100, false))
+        assertEquals(emptyList<Int>(), timed.indices(timeline, 2100, 100, true))
+        val translated = CueTimeline(rows.map { it.put("translation", "done") }, timeline)
+        assertEquals(listOf(1), timed.indices(translated, 6100, 100, true))
+        assertEquals(listOf(0), timed.indices(translated, 1200, 100, true))
+        assertEquals(WebCaptionTiming.Waiting, WebCaptionTiming.select(true, true, "old", "old"))
+        assertEquals(WebCaptionTiming.Waiting, WebCaptionTiming.select(true, true, null, "old"))
+        val live = WebCaptionTiming.select(true, false, "old", "new")
+        assertEquals(listOf(1), live.indices(translated, 1200, 100, true))
+        assertEquals(emptyList<Int>(), live.indices(translated, 1200, 100, false))
+        assertEquals(WebCaptionTiming.Timeline, WebCaptionTiming.select(false, false, null, "old"))
     }
 
     @Test fun onlySavingRequiresDurationAndKeepsBothTimes() {

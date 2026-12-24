@@ -28,11 +28,12 @@
     for (let i=0;i<blob.size;i+=192*1024) chunks.push(blob.slice(i,i+192*1024));
   };
   let ready="",format="",bufferedAudio;
-  const audioInfo=()=>({format,startMs:bufferedAudio?Math.round(bufferedAudio.start*1000):-1});
+  const audioInfo=()=>({format,startMs:bufferedAudio?Math.round(bufferedAudio.start*1000):-1,
+    ahead:bufferedAudio?.ahead===true});
   const session={cancel,stop,audioInfo,read(){
     if (error || !state.valid()) return {error:true};
-    if (bufferedAudio && !done && !video.paused && buffered<192*1024) {
-      try { bufferedAudio.pump(put); } catch { fail();return {error:true}; }
+    if (bufferedAudio && !done && (bufferedAudio.ahead || !video.paused) && buffered<192*1024) {
+      try { done=bufferedAudio.pump(put); } catch { fail();return {error:true}; }
     }
     if (ready) {
       const data=ready;
@@ -211,7 +212,7 @@
       format="webm";
       put(bufferedAudio.header);
       video.addEventListener("ended",()=>{
-        try { bufferedAudio.pump(put);done=true; } catch { fail(); }
+        try { if (!done) bufferedAudio.pump(put);done=true; } catch { fail(); }
       },{signal});
     } else record(kind==="audio");
   }

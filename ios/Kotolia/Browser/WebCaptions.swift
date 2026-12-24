@@ -1,6 +1,25 @@
 import SwiftUI
 import WebKit
 
+// Buffered web audio uses the streaming worker, but its cues have media timestamps.
+enum WebCaptionTiming {
+  case waiting, timeline, latest
+
+  static func select(live: Bool, readsAhead: Bool, previous: String?, run: String) -> Self {
+    guard live else { return .timeline }
+    guard let previous, previous != run else { return .waiting }
+    return readsAhead ? .timeline : .latest
+  }
+
+  func indices(_ timeline: SubtitleTimeline, position: Int, offset: Int, showLatest: Bool) -> [Int] {
+    switch self {
+    case .waiting: return []
+    case .timeline: return timeline.selection(at: position - offset).active
+    case .latest: return showLatest && !timeline.rows.isEmpty ? [timeline.rows.count - 1] : []
+    }
+  }
+}
+
 // The web page supplies timing and geometry only. Keep transcript text in SwiftUI.
 struct WebCaptions: View {
   @ObservedObject var page: BrowserPage
@@ -58,6 +77,11 @@ struct WebCaptions: View {
     }
   }
 
+  private var timing: WebCaptionTiming {
+    .select(live: store.webLive, readsAhead: store.webAudio?.readsAhead == true,
+            previous: store.previousWebRun, run: store.subtitleVersion.run)
+  }
+
   private func follow(_ source: String) async {
     frame = [:]
     recent = ""
@@ -68,8 +92,7 @@ struct WebCaptions: View {
       let result = try? await page.web.evaluateJavaScript("document[Symbol.for('kotolia.\(player)')]?.frame()")
       guard !Task.isCancelled, store.webCaptionSource == source else { return }
       guard let row = result as? Record, row.s("source") == source else { store.close(); return }
-      if store.webLive, let previous = store.previousWebRun, previous != store.subtitleVersion.run,
-         let last = store.timeline.rows.last {
+      if timing == .latest, let last = store.timeline.rows.last {
         let key = String(last.startMs) + last.translation
         if recent != key { recent = key; expires = Date().addingTimeInterval(5.5) }
       }
@@ -84,12 +107,9 @@ struct WebCaptions: View {
   }
 
   private var captions: [CaptionLine] {
-    if store.webLive {
-      guard frame.n("playing") == 1, expires > Date(), !store.timeline.rows.isEmpty else { return [] }
-      return store.timeline.captions([store.timeline.rows.count - 1], mode: mode == "hidden" ? "bilingual" : mode)
-    }
-    let cursor = store.timeline.selection(at: frame.n("time") - store.subtitleSnapshot.offsetMs)
-    return store.timeline.captions(cursor.active, mode: mode == "hidden" ? "bilingual" : mode)
+    let active = timing.indices(store.timeline, position: frame.n("time"), offset: store.subtitleSnapshot.offsetMs,
+                                showLatest: frame.n("playing") == 1 && expires > Date())
+    return store.timeline.captions(active, mode: mode == "hidden" ? "bilingual" : mode)
   }
 
   var body: some View {

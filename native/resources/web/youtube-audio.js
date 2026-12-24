@@ -79,7 +79,9 @@
     const media=urls.get(video.currentSrc);
     const channel=current;
     if (!channel || channel.media!==media || video.mediaKeys || video.closest(".ad-showing")) return;
-    const {parts,header}=channel;
+    const {parts,header,buffer}=channel;
+    const details=video.closest("#movie_player")?.getPlayerResponse?.()?.videoDetails;
+    const ahead=Number.isFinite(video.duration) && video.duration>0 && !details?.isLive;
     function cluster() {
       for (let i=parts.length-1;i>=0;i--) {
         if (parts[i].cluster && parts[i].start<=video.currentTime+0.1) return parts[i];
@@ -88,19 +90,29 @@
     const first=cluster();
     if (!first) return;
     let next=first.id;
-    video.addEventListener("seeked",()=>{next=cluster()?.id ?? 0;},{signal});
-    return {header,start:first.start,pump(put) {
+    // A seek inside submitted audio only moves the caption cursor. Never decode
+    // the same WebM clusters twice into one run.
+    if (!ahead) video.addEventListener("seeked",()=>{next=cluster()?.id ?? 0;},{signal});
+    return {header,start:first.start,ahead,pump(put) {
       if (current!==channel || protectedMedia.has(media) || video.mediaKeys || video.closest(".ad-showing") ||
           !next || next<parts[0]?.id) throw Error();
-      if (video.seeking) return;
+      if (video.seeking) return false;
       const pending=[];
       for (let i=next-parts[0].id;i<parts.length;i++) {
         const part=parts[i];
-        if (!video.ended && part.start>video.currentTime+0.5) break;
+        if (!ahead && !video.ended && part.start>video.currentTime+0.5) break;
         pending.push(part.data);
         next=part.id+1;
       }
       if (pending.length) put(new Blob(pending));
+      // Flush the last utterance before playback ends. An empty queue alone
+      // only means we caught up with the network, not that this film is over.
+      if (!ahead || buffer.updating || media.readyState!=="ended") return false;
+      const ranges=buffer.buffered;
+      for (let i=0;i<ranges.length;i++) {
+        if (ranges.start(i)<=video.currentTime+0.1 && ranges.end(i)>=video.duration-0.1) return true;
+      }
+      return false;
     }};
   };
 })();
